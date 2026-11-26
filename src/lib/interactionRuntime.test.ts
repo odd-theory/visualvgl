@@ -1,0 +1,16 @@
+import {describe,expect,it} from 'vitest';
+import {executeInteractions} from './interactionRuntime';
+import {starterProject} from './model';
+
+describe('typed interaction runtime',()=>{
+ it('evaluates conditions and executes ordered variable/navigation actions',()=>{
+  const project=structuredClone(starterProject),button=project.screens[0].elements.find(element=>element.type==='button')!;project.screens.push({id:'screen-settings',name:'Settings',elements:[]});button.interactions=[{id:'flow',trigger:'tap',conditions:[{variable:'level',operator:'gte',value:60}],actions:[{type:'setVariable',variable:'level',value:42},{type:'navigate',screenId:'screen-settings'}]}];
+  const result=executeInteractions(project,'screen-1',button.id,'tap');expect(result.project.variables[0].value).toBe(42);expect(result.navigateTo).toBe('screen-settings');
+ });
+ it('supports toggle, local visibility, and declared hardware effects',()=>{
+  const project=structuredClone(starterProject),button=project.screens[0].elements[2];project.variables.push({name:'connected',type:'boolean',value:false});button.interactions=[{id:'flow',trigger:'tap',conditions:[],actions:[{type:'toggleVariable',variable:'connected'},{type:'setVisibility',elementId:'el-title',visible:false},{type:'playSound',assetId:'confirm'}]}];const result=executeInteractions(project,'screen-1',button.id,'tap');expect(result.project.variables.at(-1)?.value).toBe(true);expect(result.project.screens[0].elements[0].visible).toBe(false);expect(result.effects).toEqual([{type:'playSound',assetId:'confirm'}]);
+ });
+ it('does not evaluate conditions against values of incompatible types',()=>{
+  const project=structuredClone(starterProject),button=project.screens[0].elements[2];button.interactions=[{id:'flow',trigger:'tap',conditions:[{variable:'level',operator:'gt',value:'100'}],actions:[{type:'toggleVariable',variable:'missing'}]}];expect(executeInteractions(project,'screen-1',button.id,'tap').diagnostics).toEqual([]);expect(project.variables[0].value).toBe(68);
+ });
+});

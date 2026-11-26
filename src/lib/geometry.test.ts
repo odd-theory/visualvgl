@@ -1,0 +1,33 @@
+import {describe,expect,it} from 'vitest';
+import {clientToDesign,lineGeometryPatch,lineMetrics,moveSelectionMembers,nodesFromPolyline,pathFromNodes,transformElement} from './geometry';
+import {starterProject} from './model';
+
+const element=()=>structuredClone(starterProject.screens[0].elements.find(e=>e.type==='button')!);
+
+describe('vector geometry',()=>{
+ it('maps pointer coordinates through browser zoom to design pixels',()=>{
+  expect(clientToDesign({x:350,y:250},{left:100,top:50,width:500,height:500},{width:480,height:480})).toEqual({x:240,y:192});
+ });
+ it('does not move an element for a click with no pointer displacement',()=>{
+  const e=element(),op={mode:'move' as const,element:e,start:{x:42,y:42},startAngle:0};
+  expect(transformElement(op,{x:42,y:42})).toEqual({x:e.x,y:e.y});
+ });
+ it('resizes from a west handle while keeping the opposite edge fixed',()=>{
+  const e=element(),op={mode:'resize' as const,element:e,start:{x:0,y:0},handle:'w',startAngle:0};
+  const result=transformElement(op,{x:20,y:0});
+  expect(result.w).toBe(e.w-20);expect((result.x||0)+(result.w||0)).toBe(e.x+e.w);
+ });
+ it('resizes rotated shapes in their local coordinate system',()=>{
+  const e={...element(),rotation:90},op={mode:'resize' as const,element:e,start:{x:0,y:0},handle:'e',startAngle:Math.PI/2};
+  const result=transformElement(op,{x:0,y:20});expect(result.w).toBe(e.w+20);
+ });
+ it('converts editable path anchors and tangent handles to deterministic cubic SVG data',()=>{
+  const nodes=nodesFromPolyline([{x:0,y:0},{x:30,y:45},{x:90,y:20}]);expect(nodes).toHaveLength(3);expect(nodes[1].smooth).toBe(true);expect(pathFromNodes(nodes)).toContain(' C ');expect(pathFromNodes(nodes,true)).toMatch(/ Z$/);expect(pathFromNodes(nodes)).toBe(pathFromNodes(nodes));
+ });
+ it('captures only the clicked layer when pointer-down replaces a previous multi-selection',()=>{
+  const elements=structuredClone(starterProject.screens[0].elements);expect(moveSelectionMembers(elements,['el-title','el-arc'],'el-btn').map(item=>item.id)).toEqual(['el-btn']);expect(moveSelectionMembers(elements,['el-title','el-arc'],'el-arc').map(item=>item.id)).toEqual(['el-title','el-arc']);
+ });
+ it('keeps angle, length, and curve editable while resizing line bounds around the rendered curve',()=>{
+  const line={...element(),type:'line' as const,w:100,h:3,lineStartX:0,lineStartY:1,lineEndX:100,lineEndY:1,lineCurve:0,strokeWidth:4};const patch=lineGeometryPatch(line,{angle:90,length:100,curve:20}),changed={...line,...patch},metrics=lineMetrics(changed);expect(metrics.angle).toBeCloseTo(90);expect(metrics.length).toBeCloseTo(100);expect(changed.h).toBeGreaterThan(40);expect(changed.lineCurve).toBe(20);
+ });
+});

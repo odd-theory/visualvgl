@@ -1,0 +1,34 @@
+import {beforeEach,describe,expect,it} from 'vitest';
+import {starterProject} from './model';
+import {useEditor} from './store';
+
+describe('editor transactions and selection',()=>{
+ beforeEach(()=>useEditor.getState().setProject(structuredClone(starterProject)));
+ it('commits a drag as one undo operation',()=>{
+  const before=useEditor.getState().project.screens[0].elements[0];const editor=useEditor.getState();
+  editor.beginTransaction();useEditor.getState().updateElement(before.id,{x:10});useEditor.getState().updateElement(before.id,{x:20});useEditor.getState().commitTransaction();
+  expect(useEditor.getState().undoStack).toHaveLength(1);useEditor.getState().undo();
+  expect(useEditor.getState().project.screens[0].elements[0].x).toBe(before.x);
+ });
+ it('cancels an unmoved or cancelled transform without adding history',()=>{
+  const before=useEditor.getState().project.screens[0].elements[0];useEditor.getState().beginTransaction();useEditor.getState().updateElement(before.id,{x:22});useEditor.getState().cancelTransaction();
+  expect(useEditor.getState().project.screens[0].elements[0].x).toBe(before.x);expect(useEditor.getState().undoStack).toHaveLength(0);
+ });
+ it('supports additive selection with shift-click semantics',()=>{
+  const [a,b]=useEditor.getState().project.screens[0].elements;useEditor.getState().select(a.id);useEditor.getState().toggleSelection(b.id);
+  expect(useEditor.getState().selectedIds).toEqual([a.id,b.id]);useEditor.getState().toggleSelection(a.id);expect(useEditor.getState().selectedIds).toEqual([b.id]);
+ });
+ it('renames screens and reorders the page list without changing screen identity',()=>{
+  const editor=useEditor.getState();editor.addScreen();const second=useEditor.getState().screenId;editor.renameScreen('screen-1','Gauge');editor.moveScreen(second,0);const screens=useEditor.getState().project.screens;expect(screens.map(screen=>screen.id)).toEqual([second,'screen-1']);expect(screens[1].name).toBe('Gauge');expect(useEditor.getState().screenId).toBe(second);
+ });
+ it('preserves the initial screen and legacy navigation when pages are reordered and renamed',()=>{
+  const project=structuredClone(starterProject);project.screens.push({id:'settings',name:'Settings',elements:[]});useEditor.getState().setProject(project);useEditor.getState().moveScreen('settings',0);expect(useEditor.getState().project.startScreenId).toBe('screen-1');useEditor.getState().renameScreen('settings','Options');expect(useEditor.getState().project.screens.find(screen=>screen.id==='screen-1')!.elements.find(element=>element.id==='el-btn')!.action).toBe('Options');
+ });
+ it('reorders a group as a contiguous layer subtree',()=>{
+  const project=structuredClone(starterProject),[title,arc,button]=project.screens[0].elements;title.parentId='g';const group={...title,id:'g',name:'Group',type:'group' as const,parentId:undefined,x:0,y:0,w:1,h:1,fill:'#00000000',stroke:'#00000000',strokeWidth:0};project.screens[0].elements.unshift(group);useEditor.getState().setProject(project);useEditor.getState().moveLayer('g','front');const ordered=useEditor.getState().project.screens[0].elements;expect(ordered.slice(-2).map(element=>element.id)).toEqual(['g',title.id]);expect(ordered.at(-3)?.id).toBe(button.id);expect(arc.id).not.toBe(title.id);
+ });
+ it('updates a grouped transform atomically and recalculates group bounds',()=>{
+  const project=structuredClone(starterProject),[first,second]=project.screens[0].elements;first.parentId='g';second.parentId='g';const group={...first,id:'g',name:'Gauge group',type:'group' as const,parentId:undefined,x:0,y:0,w:1,h:1,fill:'#00000000',stroke:'#00000000',strokeWidth:0};project.screens[0].elements.unshift(group);useEditor.getState().setProject(project);const editor=useEditor.getState();editor.beginTransaction();editor.updateElements([{id:first.id,patch:{x:200,y:100}},{id:second.id,patch:{x:220,y:150}}]);editor.commitTransaction();
+  const state=useEditor.getState(),bounds=state.project.screens[0].elements.find(element=>element.id==='g')!;expect(bounds.x).toBe(200);expect(bounds.y).toBe(100);expect(bounds.w).toBe(190);expect(bounds.h).toBe(200);expect(state.undoStack).toHaveLength(1);state.undo();expect(useEditor.getState().project.screens[0].elements.find(element=>element.id==='g')!.x).toBe(0);
+ });
+});

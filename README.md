@@ -1,0 +1,49 @@
+# VisuaLGVL
+
+VisuaLGVL is a local-first SVG editor for designing LVGL display interfaces. It uses a versioned Zod project model, Zustand editor state, IndexedDB storage, a browser SVG renderer, and a deterministic LVGL 9.2.2 C exporter. It is an actively developed editor foundation, not a claim of full Figma feature parity or pixel-identical LVGL simulation.
+
+## Run it
+
+```sh
+npm install
+npm run dev
+```
+
+Next.js can be deployed to Vercel. Projects remain in the browser unless exported as portable JSON.
+
+## Implemented workflows
+
+- Create displays with configurable pixel dimensions and circular, rounded, or rectangular shape.
+- Add rectangles, ellipses, endpoint-based lines, text, Pen-created Bézier paths, polygons, arcs, buttons, sliders, switches, and groups.
+- Select one or multiple layers; drag, resize, rotate, align, group, ungroup, reorder, hide, lock, rename, duplicate, and delete. Keyboard shortcuts are displayed below toolbar icons and include undo/redo, duplicate, copy/paste, delete/backspace, group/ungroup, and tool switching. Right-click the workspace for a canvas context menu.
+- Place Pen anchors with clicks, pull tangent handles by dragging, close paths by clicking the first anchor, and finish by tapping the last anchor, pressing Enter/Escape, or double-clicking. Double-click an existing line/path/polygon to edit its nodes directly. Edit Bézier handles and polygon vertices on canvas, toggle smooth anchors, and edit SVG path data.
+- Zoom and pan the canvas, snap to artboard and peer edges, and use transform handles or drag/scroll number scrubbing in the inspector.
+- Style fills, strokes, line angle/curve/weight/dash/caps, opacity, typography size, corner radius, switch states, and button pressed state. Color fields include a color picker and editable hex value.
+- Create multiple screens and inspect them together in the Prototype graph. Drag a layer connector to a target screen to create a tap navigation flow, then edit its conditions and actions in the Prototype inspector. Preview supported interactions and keep simulation variable/visibility state separate from saved design state.
+- Define, rename, type, bound, and delete variables; bind them to supported previews and adjust values in simulation mode.
+- Save the current project in IndexedDB, migrate version 1 project files on load, import/export versioned JSON, or clear the local database and reset the editor from the toolbar.
+- Save selected layers as reusable component definitions, create multi-layer instances, update definitions from instances, and import/export component JSON.
+- Export readable LVGL 9.2.2 C, integration hooks, and build notes. Export diagnostics report unsupported behavior and visual properties.
+
+## LVGL export verification
+
+Run the TypeScript suite with `npm test` and `npm run typecheck`. With a pinned LVGL 9.2.2 checkout available, run:
+
+```sh
+LVGL_ROOT=/path/to/lvgl npm run test:lvgl
+```
+
+The compile fixture syntax-compiles screen navigation, visibility actions, variable-bound sliders, typed interaction actions, hardware hooks, and sampled multi-segment Bézier drawing against LVGL 9.2.2 headers using Clang `-std=c99 -Wall -Wextra -Werror`. It does not link an embedded application or verify target hardware behavior. CI checks out LVGL tag `v9.2.2` and runs the same fixture.
+
+## Known gaps
+
+- Pen paths support editable click anchors and drag-created tangent handles. Arbitrary SVG path text that has no editable nodes is preview-only and omitted by C export with a diagnostic.
+- LVGL path export draws cubic outlines as sampled line segments. Polygon and line stroke export use LVGL line widgets; polygon fill, closed-path fill, gradients, shadows, blend modes, and some alpha/compositing behavior are not exported. Export emits diagnostics where it can identify a loss; it is not a complete SVG-to-LVGL compiler.
+- Several registered widgets render in the editor but export as a basic LVGL object with a warning. Export diagnostics and coverage still need to expand for all visual properties, data bindings, and triggers. The fixture covers representative paths, events, navigation, variables, and hardware hooks rather than every schema combination.
+- Components support reusable multi-layer definitions and instances but not parameter editing, variants, nested instance propagation, or shared style/token libraries.
+- Prototype wires create tap-to-screen navigation and every screen is visible in the graph canvas; there is not yet a general-purpose visual node graph for arbitrary trigger/action chains. The interaction editor and simulator cover a subset of the complete trigger/action model. Timelines, gesture/swipe simulation, scripted scenarios, and live runtime widget references in generated C remain incomplete.
+- The simulator is SVG-based and is not pixel-parity verified against an LVGL renderer.
+
+## Architecture
+
+The UI, project schema/migration, widget registry, SVG renderer, interaction runtime, LVGL exporter, and IndexedDB persistence are separate modules. The current document schema is in `src/lib/model.ts`; pure geometry is in `src/lib/geometry.ts`; C generation is in `src/lib/exporter.ts`.
