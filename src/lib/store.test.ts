@@ -7,6 +7,9 @@ describe('editor transactions and selection',()=>{
  it('creates frameless workspaces by default and device screens explicitly',()=>{
   const editor=useEditor.getState();editor.addScreen();expect(useEditor.getState().project.screens.at(-1)?.kind).toBe('workspace');editor.addScreen('screen');expect(useEditor.getState().project.screens.at(-1)?.kind).toBe('screen');
  });
+ it('keeps a frame’s geometry independent of its child bounds',()=>{
+  const project=structuredClone(starterProject),child=project.screens[0].elements[0],frame={...child,id:'frame',type:'group' as const,frameShape:'rectangular' as const,x:0,y:0,w:400,h:300};child.parentId='frame';project.screens[0].elements.unshift(frame);useEditor.getState().setProject(project);useEditor.getState().updateElement(child.id,{x:22});const result=useEditor.getState().project.screens[0].elements.find(item=>item.id==='frame')!;expect([result.x,result.y,result.w,result.h]).toEqual([0,0,400,300]);
+ });
  it('commits a drag as one undo operation',()=>{
   const before=useEditor.getState().project.screens[0].elements[0];const editor=useEditor.getState();
   editor.beginTransaction();useEditor.getState().updateElement(before.id,{x:10});useEditor.getState().updateElement(before.id,{x:20});useEditor.getState().commitTransaction();
