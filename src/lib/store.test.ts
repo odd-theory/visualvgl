@@ -4,6 +4,9 @@ import {useEditor} from './store';
 
 describe('editor transactions and selection',()=>{
  beforeEach(()=>useEditor.getState().setProject(structuredClone(starterProject)));
+ it('creates frameless workspaces by default and device screens explicitly',()=>{
+  const editor=useEditor.getState();editor.addScreen();expect(useEditor.getState().project.screens.at(-1)?.kind).toBe('workspace');editor.addScreen('screen');expect(useEditor.getState().project.screens.at(-1)?.kind).toBe('screen');
+ });
  it('commits a drag as one undo operation',()=>{
   const before=useEditor.getState().project.screens[0].elements[0];const editor=useEditor.getState();
   editor.beginTransaction();useEditor.getState().updateElement(before.id,{x:10});useEditor.getState().updateElement(before.id,{x:20});useEditor.getState().commitTransaction();

@@ -63,11 +63,11 @@ export function transformElement(gesture:CanvasTransform,current:Point,minSize=4
 }
 
 /** Snap a moving selection to display and peer edges/centers in device-pixel space. */
-export function snapTranslation(moving:Element[],peers:Element[],delta:Point,display:{width:number;height:number},threshold:number):{delta:Point;guides:AlignmentGuide[]}{
+export function snapTranslation(moving:Element[],peers:Element[],delta:Point,display:{width:number;height:number}|null,threshold:number):{delta:Point;guides:AlignmentGuide[]}{
  if(!moving.length)return{delta,guides:[]};
  const bounds={left:Math.min(...moving.map(e=>e.x)),top:Math.min(...moving.map(e=>e.y)),right:Math.max(...moving.map(e=>e.x+e.w)),bottom:Math.max(...moving.map(e=>e.y+e.h))};
  const movingX=[bounds.left,(bounds.left+bounds.right)/2,bounds.right],movingY=[bounds.top,(bounds.top+bounds.bottom)/2,bounds.bottom];
- const targetsX=[0,display.width/2,display.width,...peers.flatMap(e=>[e.x,e.x+e.w/2,e.x+e.w])],targetsY=[0,display.height/2,display.height,...peers.flatMap(e=>[e.y,e.y+e.h/2,e.y+e.h])];
+ const targetsX=[...(display?[0,display.width/2,display.width]:[]),...peers.flatMap(e=>[e.x,e.x+e.w/2,e.x+e.w])],targetsY=[...(display?[0,display.height/2,display.height]:[]),...peers.flatMap(e=>[e.y,e.y+e.h/2,e.y+e.h])];
  const closest=(movingMarks:number[],targets:number[],offset:number)=>{let best:{adjust:number;position:number}|undefined;for(const mark of movingMarks){const projected=mark+offset;for(const target of targets){const adjust=target-projected;if(Math.abs(adjust)<=threshold&&(!best||Math.abs(adjust)<Math.abs(best.adjust)))best={adjust,position:target};}}return best;};
  const x=closest(movingX,targetsX,delta.x),y=closest(movingY,targetsY,delta.y);
  return{delta:{x:delta.x+(x?.adjust||0),y:delta.y+(y?.adjust||0)},guides:[...(x?[{axis:'x' as const,position:x.position}]:[]),...(y?[{axis:'y' as const,position:y.position}]:[])]};
