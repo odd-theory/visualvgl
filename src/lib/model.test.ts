@@ -4,7 +4,10 @@ import {parseProject,ProjectSchema,starterProject} from './model';
 describe('portable project schema',()=>{
  it('migrates version 1 projects without losing their geometry',()=>{
   const legacy=structuredClone(starterProject) as unknown as Record<string,unknown>;legacy.schemaVersion=1;
-  const result=parseProject(legacy);expect(result.schemaVersion).toBe(2);expect(result.screens[0].elements[0].x).toBe(145);expect(result.screens[0].elements[0].locked).toBe(false);expect(result.screens[0].elements[0].scaleX).toBe(1);
+  const result=parseProject(legacy);expect(result.schemaVersion).toBe(2);expect(result.screens[0].elements.find(element=>element.id==='el-title')!.x).toBe(145);expect(result.screens[0].elements.find(element=>element.id==='el-title')!.locked).toBe(false);expect(result.screens[0].elements.find(element=>element.id==='el-title')!.scaleX).toBe(1);
+ });
+ it('migrates the old implicit display to a selectable frame layer once',()=>{
+  const project=parseProject(structuredClone(starterProject));const frame=project.screens[0].elements[0];expect(frame.frameShape).toBe('circular');expect(frame.designOnly).toBe(true);expect(project.screens[0].frameMode).toBe('none');expect(parseProject(project).screens[0].elements.filter(element=>element.frameShape)).toHaveLength(1);
  });
  it('rejects malformed untrusted project JSON',()=>{
   expect(()=>parseProject({schemaVersion:2,screens:'not an array'})).toThrow();

@@ -1,8 +1,14 @@
 import {describe,expect,it} from 'vitest';
 import {starterProject,ProjectSchema} from './model';
-import {deleteLayers,groupLayers,ungroupLayer} from './documentTree';
+import {deleteLayers,groupLayers,reparentToFrames,ungroupLayer} from './documentTree';
 
 describe('document hierarchy commands',()=>{
+ it('parents layers dropped inside a frame and releases them outside it',()=>{
+  const base=structuredClone(starterProject.screens[0].elements[0]);const frame={...base,id:'frame',type:'group' as const,frameShape:'rectangular' as const,x:0,y:0,w:200,h:200};const child={...base,id:'child',x:50,y:50,w:20,h:20};let result=reparentToFrames([frame,child],['child']);expect(result[1].parentId).toBe('frame');result[1]={...result[1],x:300};result=reparentToFrames(result,['child']);expect(result[1].parentId).toBeUndefined();
+ });
+ it('does not parent a frame into its own descendants',()=>{
+  const base=structuredClone(starterProject.screens[0].elements[0]);const outer={...base,id:'outer',type:'group' as const,frameShape:'rectangular' as const,x:0,y:0,w:100,h:100},inner={...outer,id:'inner',parentId:'outer'};expect(reparentToFrames([outer,inner],['outer'])[0].parentId).toBeUndefined();
+ });
  it('groups siblings inside their parent and restores that parent on ungroup',()=>{
   const project=structuredClone(starterProject),[first,second]=project.screens[0].elements;const parent={...first,id:'parent',type:'group' as const,parentId:undefined};first.parentId='parent';second.parentId='parent';project.screens[0].elements.unshift(parent);const grouped=groupLayers(project.screens[0].elements,[first.id,second.id],'nested');expect(grouped.group.parentId).toBe('parent');project.screens[0].elements=grouped.elements;expect(ProjectSchema.safeParse(project).success).toBe(true);const ungrouped=ungroupLayer(grouped.elements,'nested');expect(ungrouped.elements.find(item=>item.id===first.id)?.parentId).toBe('parent');project.screens[0].elements=ungrouped.elements;expect(ProjectSchema.safeParse(project).success).toBe(true);
  });

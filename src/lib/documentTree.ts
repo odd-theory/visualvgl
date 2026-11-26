@@ -21,3 +21,20 @@ export function ungroupLayer(elements:Element[],id:string):{elements:Element[];s
  const group=elements.find(item=>item.id===id);if(!group||group.type!=='group')throw new Error('Select a group to ungroup.');
  const children=elements.filter(item=>item.parentId===id);return{elements:elements.filter(item=>item.id!==id).map(item=>item.parentId===id?{...item,parentId:group.parentId}:item),selectedIds:children.map(item=>item.id)};
 }
+
+/** Reparent moved root layers to the topmost containing frame without changing canvas coordinates. */
+export function reparentToFrames(elements:Element[],ids:readonly string[]):Element[]{
+ const roots=selectionRoots(elements,ids),byId=new Map(elements.map(item=>[item.id,item])),changes=new Map<string,string|undefined>();
+ for(const item of roots){
+  const parent=item.parentId?byId.get(item.parentId):undefined;if(parent&&!parent.frameShape)continue;
+  const descendants=subtreeIds(elements,[item.id]);const cx=item.x+item.w/2,cy=item.y+item.h/2;
+  const frame=[...elements].reverse().find(candidate=>{
+   if(!candidate.frameShape||!candidate.visible||candidate.locked||descendants.has(candidate.id))return false;
+   const angle=-candidate.rotation*Math.PI/180,dx=cx-(candidate.x+candidate.w/2),dy=cy-(candidate.y+candidate.h/2),x=dx*Math.cos(angle)-dy*Math.sin(angle),y=dx*Math.sin(angle)+dy*Math.cos(angle);
+   if(candidate.frameShape==='circular'&&candidate.w===candidate.h)return x*x+y*y<=(candidate.w/2)**2;
+   return Math.abs(x)<=candidate.w/2&&Math.abs(y)<=candidate.h/2;
+  });
+  const next=frame?.id;if(next!==item.parentId)changes.set(item.id,next);
+ }
+ return changes.size?elements.map(item=>changes.has(item.id)?{...item,parentId:changes.get(item.id)}:item):elements;
+}

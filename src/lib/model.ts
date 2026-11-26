@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import {reparentToFrames} from './documentTree';
 export const PathNodeSchema=z.object({x:z.number(),y:z.number(),inX:z.number(),inY:z.number(),outX:z.number(),outY:z.number(),smooth:z.boolean().default(true)});
 export type PathNode=z.infer<typeof PathNodeSchema>;
 export const InteractionTriggerSchema=z.enum(['tap','press','release','longPress','swipe','valueChanged','focus','screenLoaded','timer','variableChanged','hardwareEvent']);
@@ -20,8 +21,17 @@ export const starterProject:Project={schemaVersion:2,name:'Untitled Project',dis
 
 const LegacyElementSchema=z.object({id:z.string(),name:z.string(),type:z.enum(['rect','text','arc','button','circle','line','slider','switch']),x:z.number(),y:z.number(),w:z.number(),h:z.number(),rotation:z.number().default(0),fill:z.string().default('#2a3338'),pressedFill:z.string().optional(),onFill:z.string().optional(),knobFill:z.string().optional(),activeKnobFill:z.string().optional(),switchVariant:z.enum(['pill','square','outline']).optional(),stroke:z.string().default('#00000000'),opacity:z.number().default(1),text:z.string().default(''),fontSize:z.number().default(16),radius:z.number().default(4),variable:z.string().optional(),action:z.string().optional(),visible:z.boolean().default(true),componentId:z.string().optional(),overrides:z.record(z.unknown()).optional()});
 const ProjectV1Schema=z.object({schemaVersion:z.literal(1),name:z.string(),display:DisplaySchema,screens:z.array(z.object({id:z.string(),name:z.string(),elements:z.array(LegacyElementSchema)})),variables:z.array(VariableSchema),components:z.array(z.object({id:z.string(),name:z.string(),element:LegacyElementSchema})).default([])});
+/** Convert pre-frame-editor screen backgrounds into editable design layers. */
+export function migrateImplicitFrames(project:Project):Project{
+ return {...project,screens:project.screens.map(screen=>{
+  if(screen.kind==='workspace'||screen.frameMode!==undefined)return screen;
+  const used=new Set(screen.elements.map(element=>element.id));let id=`frame-${screen.id}`,suffix=1;while(used.has(id))id=`frame-${screen.id}-${suffix++}`;
+  const frame:Element={id,name:'Display frame',type:'group',frameShape:project.display.shape,x:0,y:0,w:project.display.width,h:project.display.height,rotation:0,locked:false,scaleX:1,scaleY:1,strokeWidth:1,fill:'#11161a',stroke:'#50595c',opacity:1,text:'',fontSize:16,radius:0,visible:true,designOnly:true};
+  return {...screen,frameMode:'none' as const,elements:reparentToFrames([frame,...screen.elements],screen.elements.filter(element=>!element.parentId).map(element=>element.id))};
+ })};
+}
 export function parseProject(input:unknown):Project{
- const current=ProjectSchema.safeParse(input);if(current.success)return current.data;
- const legacy=ProjectV1Schema.safeParse(input);if(legacy.success){const migrated={...legacy.data,schemaVersion:2 as const,screens:legacy.data.screens.map(screen=>({...screen,elements:screen.elements.map(element=>ElementSchema.parse({...element,locked:false,scaleX:1,scaleY:1,strokeWidth:1}))})),components:legacy.data.components.map(component=>({...component,element:ElementSchema.parse({...component.element,locked:false,scaleX:1,scaleY:1,strokeWidth:1})}))};return ProjectSchema.parse(migrated)}
+ const current=ProjectSchema.safeParse(input);if(current.success)return migrateImplicitFrames(current.data);
+ const legacy=ProjectV1Schema.safeParse(input);if(legacy.success){const migrated={...legacy.data,schemaVersion:2 as const,screens:legacy.data.screens.map(screen=>({...screen,elements:screen.elements.map(element=>ElementSchema.parse({...element,locked:false,scaleX:1,scaleY:1,strokeWidth:1}))})),components:legacy.data.components.map(component=>({...component,element:ElementSchema.parse({...component.element,locked:false,scaleX:1,scaleY:1,strokeWidth:1})}))};return migrateImplicitFrames(ProjectSchema.parse(migrated))}
  throw new Error([...current.error.issues,...legacy.error.issues].map(issue=>`${issue.path.join('.')}: ${issue.message}`).join('\n'));
 }
