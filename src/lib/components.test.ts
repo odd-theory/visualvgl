@@ -1,9 +1,12 @@
 import {describe,expect,it} from 'vitest';
 import {starterProject} from './model';
-import {detachComponent,resolveComponentElement} from './components';
+import {detachComponent,propagateComponentChildren,resolveComponentElement} from './components';
 import {generateLvgl} from './exporter';
 
 describe('component resolution',()=>{
+ it('propagates child default changes while preserving instance edits and identity',()=>{
+  const project=structuredClone(starterProject),base=project.screens[0].elements[0];const root={...base,id:'root-a',type:'group' as const,componentId:'c',x:100,y:100};const peer={...root,id:'root-b',x:300,y:100};const child={...base,id:'source-child',x:5,y:6,fill:'#111111',text:'Old',parentId:'definition'};const a={...child,id:'a',x:105,y:106,parentId:'root-a',componentSourceId:child.id,componentInstanceId:root.id};const b={...child,id:'b',x:305,y:106,parentId:'root-b',componentSourceId:child.id,componentInstanceId:peer.id,text:'Custom'};project.screens[0].elements=[root,a,peer,b];project.components=[{id:'c',name:'Example',element:{...root,id:'definition',componentId:undefined,x:0,y:0},elements:[child],properties:{}}];const updated={...child,fill:'#abcdef',text:'New',x:15};const next=propagateComponentChildren(project,'c',root.id,[updated]);const result=next.screens[0].elements.find(item=>item.id==='b')!;expect(result.fill).toBe('#abcdef');expect(result.text).toBe('Custom');expect(result.x).toBe(315);expect(result.id).toBe('b');expect(next.screens[0].elements.find(item=>item.id==='a')!.fill).toBe('#111111');
+ });
  it('uses definition changes and instance overrides in preview, detach and export',()=>{
   const project=structuredClone(starterProject),button=project.screens[0].elements.find(item=>item.type==='button')!;
   project.components.push({id:'button-component',name:'Button',properties:{},element:{...button,id:'source',fill:'#112233',text:'Source'}});
