@@ -12,7 +12,7 @@ export function validateExport(project:Project):ExportDiagnostic[]{
  if(project.startScreenId&&!screens.has(project.startScreenId))report('missing-start-screen','The starting screen no longer exists.');
  for(const screen of project.screens){
   const elements=new Set(screen.elements.map(element=>element.id));
-  for(const original of screen.elements){
+  for(const original of screen.elements.filter(item=>!item.designOnly)){
    const element=resolveComponentElement(project,original);
    const fail=(code:string,message:string)=>report(code,`${screen.name} / ${element.name}: ${message}`,screen.id,element.id);
    if(original.componentId&&!project.components.some(component=>component.id===original.componentId))fail('missing-component',`Component definition ${original.componentId} does not exist.`);
@@ -28,7 +28,7 @@ export function validateExport(project:Project):ExportDiagnostic[]{
     for(const condition of flow.conditions){const variable=variables.get(condition.variable);if(!variable||!['integer','float','boolean'].includes(variable.type)||typeof condition.value!==typeof variable.value)fail('unsupported-condition',`Condition on ${condition.variable} cannot be exported.`)}
     for(const action of flow.actions){
      if(action.type==='navigate'&&!screens.has(action.screenId))fail('missing-target','Navigation target does not exist.');
-     if(action.type==='setVisibility'){const target=screen.elements.find(item=>item.id===action.elementId);if(!target)fail('missing-target','Visibility target does not exist.');else if(target.type==='group'||target.parentId)fail('unsupported-visibility','Visibility actions on groups or grouped layers cannot be exported yet.');else if((target.type==='path'&&(!target.pathNodes||target.pathNodes.length<2))||(target.type==='polygon'&&(!target.polygonPoints||target.polygonPoints.length<3)))fail('unsupported-visibility','Visibility target has no exportable geometry.');}
+     if(action.type==='setVisibility'){const target=screen.elements.find(item=>item.id===action.elementId&&!item.designOnly);if(!target)fail('missing-target','Visibility target does not exist.');else if(target.type==='group'||target.parentId)fail('unsupported-visibility','Visibility actions on groups or grouped layers cannot be exported yet.');else if((target.type==='path'&&(!target.pathNodes||target.pathNodes.length<2))||(target.type==='polygon'&&(!target.polygonPoints||target.polygonPoints.length<3)))fail('unsupported-visibility','Visibility target has no exportable geometry.');}
      if(action.type==='setVariable'){const variable=variables.get(action.variable);if(!variable||!['integer','float','boolean'].includes(variable.type)||typeof action.value!==typeof variable.value)fail('unsupported-action',`Set-variable action on ${action.variable} cannot be exported.`)}
      if(action.type==='toggleVariable'&&variables.get(action.variable)?.type!=='boolean')fail('unsupported-action',`Toggle action requires a boolean variable: ${action.variable}.`);
     }

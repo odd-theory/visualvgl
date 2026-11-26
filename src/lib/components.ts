@@ -41,16 +41,16 @@ export function createComponentFromSelection(elements:Element[],selectedIds:stri
  const members=elements.filter(item=>selected.has(item.id));if(!members.length)throw new Error('Select at least one layer.');
  const x=Math.min(...members.map(item=>item.x)),y=Math.min(...members.map(item=>item.y)),right=Math.max(...members.map(item=>item.x+item.w)),bottom=Math.max(...members.map(item=>item.y+item.h));
  const id=makeId();
- if(members.length===1){const item=members[0];return{id,name,element:{...item,id:makeId(),name,x:0,y:0,parentId:undefined,componentId:undefined,componentSourceId:undefined,componentInstanceId:undefined,overrides:undefined},properties:{}}}
+ if(members.length===1){const item=members[0];return{id,name,element:{...item,id:makeId(),name,x:0,y:0,parentId:undefined,componentId:undefined,componentSourceId:undefined,componentInstanceId:undefined,designOnly:undefined,overrides:undefined},properties:{}}}
  const root:Element={id:makeId(),name,type:'group',x:0,y:0,w:right-x,h:bottom-y,rotation:0,locked:false,scaleX:1,scaleY:1,strokeWidth:0,fill:'#00000000',stroke:'#00000000',opacity:1,text:'',fontSize:16,radius:0,visible:true};
  const ids=new Map(members.map(item=>[item.id,makeId()]));
- const children=members.map(item=>({...item,id:ids.get(item.id)!,x:item.x-x,y:item.y-y,parentId:item.parentId&&ids.has(item.parentId)?ids.get(item.parentId):root.id,componentId:undefined,componentSourceId:undefined,componentInstanceId:undefined,overrides:undefined}));
+ const children=members.map(item=>({...item,id:ids.get(item.id)!,x:item.x-x,y:item.y-y,parentId:item.parentId&&ids.has(item.parentId)?ids.get(item.parentId):root.id,componentId:undefined,componentSourceId:undefined,componentInstanceId:undefined,designOnly:undefined,overrides:undefined}));
  return{id,name,element:root,elements:children,properties:{}};
 }
 
 export function instantiateComponent(component:Project['components'][number],x:number,y:number,makeId:()=>string,name:string):Element[]{
- const root:Element={...component.element,id:makeId(),name,x,y,parentId:undefined,componentId:component.id,overrides:{}};
+ const root:Element={...component.element,id:makeId(),name,x,y,parentId:undefined,componentId:component.id,designOnly:undefined,overrides:{}};
  const ids=new Map((component.elements||[]).map(item=>[item.id,makeId()]));
- const children=(component.elements||[]).map(item=>({...item,id:ids.get(item.id)!,x:x+item.x,y:y+item.y,parentId:item.parentId===component.element.id?root.id:ids.get(item.parentId||'')||root.id,componentId:undefined,componentSourceId:item.id,componentInstanceId:root.id,overrides:undefined}));
+ const children=(component.elements||[]).map(item=>({...item,id:ids.get(item.id)!,x:x+item.x,y:y+item.y,parentId:item.parentId===component.element.id?root.id:ids.get(item.parentId||'')||root.id,componentId:undefined,componentSourceId:item.id,componentInstanceId:root.id,designOnly:undefined,overrides:undefined}));
  return [root,...children];
 }

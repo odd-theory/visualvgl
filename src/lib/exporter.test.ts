@@ -3,6 +3,9 @@ import {generateLvgl} from './exporter';
 import {starterProject} from './model';
 
 describe('LVGL source export',()=>{
+ it('omits workspace component sources from LVGL output',()=>{
+  const project=structuredClone(starterProject);project.screens[0].elements.push({...project.screens[0].elements[0],id:'source-only',name:'Source only',text:'SOURCE_ONLY',designOnly:true});const output=generateLvgl(project);expect(output.files['visualvgl_ui.c']).not.toContain('SOURCE_ONLY');
+ });
  it('generates deterministic LVGL 9 project files for the starter',()=>{
   const first=generateLvgl(starterProject),second=generateLvgl(starterProject);
   expect(first.files['visualvgl_ui.c']).toBe(second.files['visualvgl_ui.c']);
