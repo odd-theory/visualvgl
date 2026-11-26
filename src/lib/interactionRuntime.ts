@@ -29,6 +29,7 @@ function applyAction(project:Project,screenId:string,action:InteractionAction):I
   if(value===undefined||!valueMatches(variable,value)){result.diagnostics.push(`Action value does not match the type of ${action.variable}.`);return result}
   result.project={...project,variables:project.variables.map(item=>item.name===variable.name?{...item,value}:item)};
  }else if(action.type==='setVisibility'){
+  if(!project.screens.find(screen=>screen.id===screenId)?.elements.some(element=>element.id===action.elementId)){result.diagnostics.push(`Visibility target ${action.elementId} does not exist.`);return result}
   result.project={...project,screens:project.screens.map(screen=>screen.id===screenId?{...screen,elements:screen.elements.map(element=>element.id===action.elementId?{...element,visible:action.visible}:element)}:screen)};
  }else if(action.type==='callback')result.effects.push({type:'callback',name:action.name});
  else if(action.type==='playSound')result.effects.push({type:'playSound',assetId:action.assetId});

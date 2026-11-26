@@ -38,3 +38,14 @@ export function reparentToFrames(elements:Element[],ids:readonly string[]):Eleme
  }
  return changes.size?elements.map(item=>changes.has(item.id)?{...item,parentId:changes.get(item.id)}:item):elements;
 }
+
+/** Move a layer and its descendants within its own sibling stack. */
+export function reorderLayer(elements:Element[],id:string,placement:'front'|'back'):Element[]{
+ const layer=elements.find(item=>item.id===id);if(!layer)return elements;
+ const siblings=elements.filter(item=>item.parentId===layer.parentId&&item.id!==id);if(!siblings.length)return elements;
+ const moving=subtreeIds(elements,[id]),block=elements.filter(item=>moving.has(item.id)),rest=elements.filter(item=>!moving.has(item.id));
+ const anchor=placement==='back'?siblings[0]:siblings[siblings.length-1],anchorIds=subtreeIds(rest,[anchor.id]);
+ const indices=rest.map((item,index)=>anchorIds.has(item.id)?index:-1).filter(index=>index>=0);
+ const position=placement==='back'?Math.min(...indices):Math.max(...indices)+1;
+ return [...rest.slice(0,position),...block,...rest.slice(position)];
+}

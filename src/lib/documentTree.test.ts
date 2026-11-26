@@ -1,8 +1,11 @@
 import {describe,expect,it} from 'vitest';
 import {starterProject,ProjectSchema} from './model';
-import {deleteLayers,groupLayers,reparentToFrames,ungroupLayer} from './documentTree';
+import {deleteLayers,groupLayers,reorderLayer,reparentToFrames,ungroupLayer} from './documentTree';
 
 describe('document hierarchy commands',()=>{
+ it('reorders only among siblings and moves group descendants as one block',()=>{
+  const base=structuredClone(starterProject.screens[0].elements[0]),group={...base,id:'group',type:'group' as const},a={...base,id:'a',parentId:'group'},b={...base,id:'b',parentId:'group'},outside={...base,id:'outside'};const result=reorderLayer([group,a,b,outside],'a','front');expect(result.map(item=>item.id)).toEqual(['group','b','a','outside']);const next=reorderLayer(result,'group','front');expect(next.map(item=>item.id)).toEqual(['outside','group','b','a']);
+ });
  it('parents layers dropped inside a frame and releases them outside it',()=>{
   const base=structuredClone(starterProject.screens[0].elements[0]);const frame={...base,id:'frame',type:'group' as const,frameShape:'rectangular' as const,x:0,y:0,w:200,h:200};const child={...base,id:'child',x:50,y:50,w:20,h:20};let result=reparentToFrames([frame,child],['child']);expect(result[1].parentId).toBe('frame');result[1]={...result[1],x:300};result=reparentToFrames(result,['child']);expect(result[1].parentId).toBeUndefined();
  });

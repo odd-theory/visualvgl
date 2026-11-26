@@ -3,6 +3,9 @@ import {executeInteractions} from './interactionRuntime';
 import {starterProject} from './model';
 
 describe('typed interaction runtime',()=>{
+ it('reports visibility actions that reference deleted layers',()=>{
+  const project=structuredClone(starterProject),button=project.screens[0].elements.find(element=>element.type==='button')!;button.interactions=[{id:'flow',trigger:'tap',conditions:[],actions:[{type:'setVisibility',elementId:'deleted',visible:true}]}];const result=executeInteractions(project,'screen-1',button.id,'tap');expect(result.diagnostics).toEqual(['Visibility target deleted does not exist.']);
+ });
  it('does not navigate to an editor workspace',()=>{
   const project=structuredClone(starterProject),button=project.screens[0].elements.find(element=>element.type==='button')!;project.screens.push({id:'assets',name:'Components',kind:'workspace',elements:[]});button.interactions=[{id:'flow',trigger:'tap',conditions:[],actions:[{type:'navigate',screenId:'assets'}]}];const result=executeInteractions(project,'screen-1',button.id,'tap');expect(result.navigateTo).toBeNull();expect(result.diagnostics).toHaveLength(1);
  });
