@@ -1,4 +1,4 @@
-import type {Project} from './model';
+import {isDeviceScreen,type Project} from './model';
 import {resolveComponentElement} from './components';
 
 export type ExportDiagnostic={severity:'error'|'warning';code:string;message:string;screenId?:string;elementId?:string};
@@ -7,15 +7,17 @@ export type ExportDiagnostic={severity:'error'|'warning';code:string;message:str
 export function validateExport(project:Project):ExportDiagnostic[]{
  const diagnostics:ExportDiagnostic[]=[];
  const report=(code:string,message:string,screenId?:string,elementId?:string)=>diagnostics.push({severity:'error',code,message,screenId,elementId});
- const screens=new Set(project.screens.map(screen=>screen.id));
+ const screens=new Set(project.screens.filter(isDeviceScreen).map(screen=>screen.id));
  const variables=new Map(project.variables.map(variable=>[variable.name,variable]));
  if(project.startScreenId&&!screens.has(project.startScreenId))report('missing-start-screen','The starting screen no longer exists.');
- for(const screen of project.screens){
+ if(!screens.size)report('missing-screen','Create at least one device screen.');
+ for(const screen of project.screens.filter(isDeviceScreen)){
   const elements=new Set(screen.elements.map(element=>element.id));
   for(const original of screen.elements.filter(item=>!item.designOnly)){
    const element=resolveComponentElement(project,original);
    const fail=(code:string,message:string)=>report(code,`${screen.name} / ${element.name}: ${message}`,screen.id,element.id);
    if(original.componentId&&!project.components.some(component=>component.id===original.componentId))fail('missing-component',`Component definition ${original.componentId} does not exist.`);
+   if(element.type==='button'&&element.action&&project.screens.some(page=>page.name===element.action&&!isDeviceScreen(page)))fail('missing-target',`Navigation target ${element.action} is an editor page, not a device screen.`);
    if(element.w<=0||element.h<=0)fail('invalid-size','Width and height must be positive.');
    if(element.variable&&!variables.has(element.variable))fail('missing-binding',`Variable ${element.variable} does not exist.`);
    if(element.variable&&variables.has(element.variable)){

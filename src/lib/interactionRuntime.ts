@@ -1,4 +1,4 @@
-import {Interaction,InteractionAction,InteractionTrigger,Project,Variable} from './model';
+import {Interaction,InteractionAction,InteractionTrigger,Project,Variable,isDeviceScreen} from './model';
 
 export type RuntimeEffect={type:'callback';name:string}|{type:'playSound';assetId:string}|{type:'gpio';pin:number;value:boolean}|{type:'hardwareEvent';name:string};
 export type InteractionResult={project:Project;navigateTo:string|null;effects:RuntimeEffect[];diagnostics:string[]};
@@ -22,7 +22,7 @@ export function executeInteractions(project:Project,screenId:string,elementId:st
 }
 function applyAction(project:Project,screenId:string,action:InteractionAction):InteractionResult{
  const result:InteractionResult={project,navigateTo:null,effects:[],diagnostics:[]};
- if(action.type==='navigate'){if(project.screens.some(screen=>screen.id===action.screenId))result.navigateTo=action.screenId;else result.diagnostics.push(`Navigation target ${action.screenId} does not exist.`)}
+ if(action.type==='navigate'){if(project.screens.some(screen=>screen.id===action.screenId&&isDeviceScreen(screen)))result.navigateTo=action.screenId;else result.diagnostics.push(`Navigation target ${action.screenId} does not exist.`)}
  else if(action.type==='setVariable'||action.type==='toggleVariable'){
   const variable=project.variables.find(item=>item.name===action.variable);if(!variable){result.diagnostics.push(`Variable ${action.variable} does not exist.`);return result}
   const value=action.type==='toggleVariable'?(typeof variable.value==='boolean'?!variable.value:undefined):action.value;

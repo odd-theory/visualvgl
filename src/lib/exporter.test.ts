@@ -3,6 +3,9 @@ import {generateLvgl} from './exporter';
 import {starterProject} from './model';
 
 describe('LVGL source export',()=>{
+ it('excludes design workspaces and blocks navigation to them',()=>{
+  const project=structuredClone(starterProject);project.screens.push({id:'assets',name:'Components',kind:'workspace',elements:[{...project.screens[0].elements[0],id:'source',text:'WORKSPACE_ONLY'}]});const output=generateLvgl(project);expect(output.files['visualvgl_ui.c']).not.toContain('WORKSPACE_ONLY');expect(output.files['visualvgl_ui.c']).not.toContain('create_components');const button=project.screens[0].elements.find(item=>item.type==='button')!;button.interactions=[{id:'nav',trigger:'tap',conditions:[],actions:[{type:'navigate',screenId:'assets'}]}];expect(()=>generateLvgl(project)).toThrow('Navigation target does not exist');
+ });
  it('omits workspace component sources from LVGL output',()=>{
   const project=structuredClone(starterProject);project.screens[0].elements.push({...project.screens[0].elements[0],id:'source-only',name:'Source only',text:'SOURCE_ONLY',designOnly:true});const output=generateLvgl(project);expect(output.files['visualvgl_ui.c']).not.toContain('SOURCE_ONLY');
  });

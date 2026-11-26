@@ -3,6 +3,9 @@ import {executeInteractions} from './interactionRuntime';
 import {starterProject} from './model';
 
 describe('typed interaction runtime',()=>{
+ it('does not navigate to an editor workspace',()=>{
+  const project=structuredClone(starterProject),button=project.screens[0].elements.find(element=>element.type==='button')!;project.screens.push({id:'assets',name:'Components',kind:'workspace',elements:[]});button.interactions=[{id:'flow',trigger:'tap',conditions:[],actions:[{type:'navigate',screenId:'assets'}]}];const result=executeInteractions(project,'screen-1',button.id,'tap');expect(result.navigateTo).toBeNull();expect(result.diagnostics).toHaveLength(1);
+ });
  it('evaluates conditions and executes ordered variable/navigation actions',()=>{
   const project=structuredClone(starterProject),button=project.screens[0].elements.find(element=>element.type==='button')!;project.screens.push({id:'screen-settings',name:'Settings',elements:[]});button.interactions=[{id:'flow',trigger:'tap',conditions:[{variable:'level',operator:'gte',value:60}],actions:[{type:'setVariable',variable:'level',value:42},{type:'navigate',screenId:'screen-settings'}]}];
   const result=executeInteractions(project,'screen-1',button.id,'tap');expect(result.project.variables[0].value).toBe(42);expect(result.navigateTo).toBe('screen-settings');

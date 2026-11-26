@@ -13,7 +13,7 @@ export function PrototypeCanvas({project,activeScreenId,onSelectScreen,onSelectE
  const links:Link[]=project.screens.flatMap(screen=>connectable(screen.id).flatMap((element,sourceIndex)=>{
   const targets=(element.interactions||[]).flatMap(flow=>flow.actions.flatMap(action=>action.type==='navigate'?[action.screenId]:[]));
   const legacy=element.type==='button'?project.screens.find(target=>target.name===element.action)?.id:undefined;
-  return [...targets,...(legacy?[legacy]:[])].map(targetScreenId=>({sourceScreenId:screen.id,sourceElementId:element.id,sourceIndex,targetScreenId}));
+  return [...targets,...(legacy?[legacy]:[])].filter(targetScreenId=>project.screens.some(screen=>screen.id===targetScreenId)).map(targetScreenId=>({sourceScreenId:screen.id,sourceElementId:element.id,sourceIndex,targetScreenId}));
  }));
  const pos=(index:number)=>{const screen=project.screens[index];return screen?(positions[screen.id]||screen.prototypePosition||{x:LEFT+index*STEP,y:TOP}):{x:LEFT,y:TOP}};
  const findScreen=(id:string)=>project.screens.findIndex(screen=>screen.id===id);
