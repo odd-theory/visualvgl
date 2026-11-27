@@ -21,7 +21,7 @@ Next.js can be deployed to Vercel. Projects remain in the browser unless exporte
 - Style fills, strokes, line angle/curve/weight/dash/caps, opacity, typography size, corner radius, switch states, and button pressed state. Color fields include a color picker and editable hex value.
 - Mark a frame as a device screen in its inspector, set a starting frame, and connect layers to destination frames in the Prototype graph or Behavior inspector. Preview supported frame navigation and keep simulation variable/visibility state separate from saved design state. Legacy page navigation is migrated when its destination is unambiguous.
 - Define, rename, type, bound, and delete variables; bind them to supported previews and adjust values in simulation mode.
-- Save the current project in IndexedDB, migrate version 1 project files on load, import/export versioned JSON, or clear the local database and reset the editor from the toolbar.
+- Keep multiple local projects in IndexedDB; open, rename, duplicate, and delete them from the project library. Existing single-project data is migrated without deleting the original record. Import/export versioned JSON or clear the local database from the toolbar.
 - Save selected layers as reusable component definitions, create multi-layer instances, update definitions from instances, and import/export component JSON.
 - Export readable LVGL 9.2.2 C, integration hooks, and build notes. Export diagnostics report unsupported behavior and visual properties.
 

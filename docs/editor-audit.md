@@ -2,6 +2,10 @@
 
 Snapshot: 2026-11-25. Based on source inspection and the linked documentation. Browser interaction and target hardware were not tested. Statements about behavior describe what the code implements, not a guarantee of visual parity.
 
+## Implementation update: local project library
+
+IndexedDB now stores multiple local projects with open, rename, duplicate, and delete actions. The former active record is preserved during migration, and autosave identifies the project explicitly. Storage tests use an in-memory IndexedDB mock; browser persistence and multi-tab concurrency have not been verified.
+
 ## Implementation update: linked LVGL fixture
 
 The fixture now verifies the LVGL version, syntax-checks generated code, links against LVGL 9.2.2 sources, and runs a headless host test of frame navigation, bindings, visibility, and callbacks. Device drivers, hardware behavior, rendering parity, and broad fixture coverage remain unverified.
