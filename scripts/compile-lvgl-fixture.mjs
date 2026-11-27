@@ -1,4 +1,4 @@
-import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
+import {mkdtempSync,rmSync,writeFileSync,readdirSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {spawnSync} from 'node:child_process';
@@ -6,6 +6,7 @@ import exporter from '../src/lib/exporter.ts';
 import model from '../src/lib/model.ts';
 
 const lvglRoot=resolve(process.env.LVGL_ROOT||'.deps/lvgl');
+const version=readFileSync(join(lvglRoot,'lv_version.h'),'utf8');for(const [part,value] of [['MAJOR',9],['MINOR',2],['PATCH',2]])if(!new RegExp(`#define\\s+LVGL_VERSION_${part}\\s+${value}\\b`).test(version))throw new Error('LVGL_ROOT must point to LVGL 9.2.2.');
 const fixture=mkdtempSync(join(tmpdir(),'visualvgl-lvgl-fixture-'));
 try{
  const project=structuredClone(model.starterProject);
@@ -26,5 +27,62 @@ try{
  for(const [name,contents] of Object.entries(exporter.generateLvgl(project).files))writeFileSync(join(fixture,name),contents);
  const compile=spawnSync('clang',['-fsyntax-only','-std=c99','-Wall','-Wextra','-Werror','-DLV_CONF_SKIP','-I',join(lvglRoot,'src'),join(fixture,'visualvgl_ui.c'),join(fixture,'visualvgl_integration.c')],{encoding:'utf8'});
  if(compile.error)throw compile.error;if(compile.status!==0)throw new Error(`${compile.stdout}${compile.stderr}`);
- process.stdout.write('Generated interaction fixture compiles against LVGL 9.2.2 headers with -Wall -Wextra -Werror.\n');
+ writeFileSync(join(fixture,'runtime.c'),`#include "visualvgl_ui.h"
+#include <assert.h>
+#include <string.h>
+static unsigned gpio_calls;
+void visualvgl_invoke_callback(const char * name) { (void)name; }
+void visualvgl_play_sound(const char * asset) { (void)asset; }
+void visualvgl_gpio_write(uint32_t pin, bool value) { assert(pin == 4 && value); gpio_calls++; }
+void visualvgl_emit_hardware_event(const char * name) { (void)name; }
+static lv_obj_t * find_class(lv_obj_t * root, const lv_obj_class_t * type) {
+    if (lv_obj_check_type(root, type)) return root;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(root); i++) {
+        lv_obj_t * found = find_class(lv_obj_get_child(root, (int32_t)i), type);
+        if (found) return found;
+    }
+    return NULL;
+}
+static lv_obj_t * find_label(lv_obj_t * root, const char * text) {
+    if (lv_obj_check_type(root, &lv_label_class) && strcmp(lv_label_get_text(root), text) == 0) return root;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(root); i++) {
+        lv_obj_t * found = find_label(lv_obj_get_child(root, (int32_t)i), text);
+        if (found) return found;
+    }
+    return NULL;
+}
+int main(void) {
+    lv_init();
+    assert(lv_display_create(480, 480));
+    visualvgl_init();
+    lv_obj_t * initial = lv_screen_active();
+    lv_obj_t * arc = find_class(initial, &lv_arc_class);
+    lv_obj_t * slider = find_class(initial, &lv_slider_class);
+    lv_obj_t * button = find_class(initial, &lv_button_class);
+    assert(arc && slider && button);
+    lv_obj_t * title = find_label(initial, "Welcome");
+    lv_obj_t * message = find_label(initial, "Ready");
+    assert(title && message && lv_obj_has_flag(title, LV_OBJ_FLAG_HIDDEN));
+    visualvgl_set_level(200);
+    assert(visualvgl_get_level() == 100);
+    assert(lv_arc_get_value(arc) == 8000);
+    assert(lv_slider_get_value(slider) == 100);
+    assert(!visualvgl_set_mode("invalid"));
+    assert(strcmp(visualvgl_get_mode(), "Drive") == 0);
+    assert(lv_obj_send_event(button, LV_EVENT_CLICKED, NULL) == LV_RESULT_OK);
+    assert(gpio_calls == 1);
+    assert(visualvgl_get_level() == 75);
+    assert(strcmp(visualvgl_get_mode(), "Park") == 0);
+    assert(strcmp(visualvgl_get_message(), "Parked") == 0);
+    assert(strcmp(lv_label_get_text(message), "Parked") == 0);
+    assert(!lv_obj_has_flag(title, LV_OBJ_FLAG_HIDDEN));
+    assert(lv_screen_active() != initial);
+    return 0;
+}
+`);
+ const sourceFiles=[];const collect=dir=>{for(const entry of readdirSync(dir,{withFileTypes:true})){const path=join(dir,entry.name);if(entry.isDirectory())collect(path);else if(entry.name.endsWith('.c'))sourceFiles.push(path)}};collect(join(lvglRoot,'src'));sourceFiles.sort();
+ const executable=join(fixture,'runtime-fixture');const link=spawnSync('clang',['-std=c99','-O0','-w','-DLV_CONF_SKIP','-I',lvglRoot,'-I',join(lvglRoot,'src'),'-I',fixture,...sourceFiles,join(fixture,'visualvgl_ui.c'),join(fixture,'visualvgl_integration.c'),join(fixture,'runtime.c'),'-lm','-o',executable],{encoding:'utf8'});
+ if(link.error)throw link.error;if(link.status!==0)throw new Error(`LVGL link failed:\n${link.stdout}${link.stderr}`);
+ const run=spawnSync(executable,[],{encoding:'utf8',timeout:30000});if(run.error)throw run.error;if(run.status!==0)throw new Error(`LVGL runtime fixture failed (${run.status}):\n${run.stdout}${run.stderr}`);
+ process.stdout.write('Generated fixture syntax-checks, links, and passes runtime assertions against LVGL 9.2.2.\n');
 }finally{rmSync(fixture,{recursive:true,force:true})}

@@ -33,7 +33,7 @@ Run the TypeScript suite with `npm test` and `npm run typecheck`. With a pinned 
 LVGL_ROOT=/path/to/lvgl npm run test:lvgl
 ```
 
-The compile fixture syntax-compiles screen navigation, visibility actions, variable-bound sliders, typed interaction actions, hardware hooks, and sampled multi-segment Bézier drawing against LVGL 9.2.2 headers using Clang `-std=c99 -Wall -Wextra -Werror`. It does not link an embedded application or verify target hardware behavior. CI checks out LVGL tag `v9.2.2` and runs the same fixture.
+The fixture syntax-checks generated C using Clang `-std=c99 -Wall -Wextra -Werror`, links it with LVGL 9.2.2 sources, and runs a headless host application. It checks frame navigation, visibility, mapped arc and slider updates, typed variables, and interaction callbacks. This does not test the ESP32-P4, display driver, or visual parity. CI checks out LVGL tag `v9.2.2` and runs the same fixture.
 
 ## Known gaps
 
@@ -48,4 +48,4 @@ The compile fixture syntax-compiles screen navigation, visibility actions, varia
 
 The UI, project schema/migration, widget registry, SVG renderer, interaction runtime, LVGL exporter, and IndexedDB persistence are separate modules. The current document schema is in `src/lib/model.ts`; pure geometry is in `src/lib/geometry.ts`; C generation is in `src/lib/exporter.ts`.
 
-Device-frame export currently requires unrotated frames matching the project display dimensions. Frame borders and opacity are not exported; differing frame/display shapes receive a warning. Generated frame code is syntax-compiled against LVGL headers in the fixture, but it has not been verified against a physical device or a pixel-identical LVGL simulator.
+Device-frame export currently requires unrotated frames matching the project display dimensions. Frame borders and opacity are not exported; differing frame/display shapes receive a warning. Generated frame code is linked and exercised in a headless LVGL fixture, but it has not been verified against a physical device or a pixel-identical LVGL simulator.
