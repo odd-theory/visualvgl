@@ -6,6 +6,9 @@ describe('typed interaction runtime',()=>{
  it('reports visibility actions that reference deleted layers',()=>{
   const project=structuredClone(starterProject),button=project.screens[0].elements.find(element=>element.type==='button')!;button.interactions=[{id:'flow',trigger:'tap',conditions:[],actions:[{type:'setVisibility',elementId:'deleted',visible:true}]}];const result=executeInteractions(project,'screen-1',button.id,'tap');expect(result.diagnostics).toEqual(['Visibility target deleted does not exist.']);
  });
+ it('clamps interaction updates to the declared variable range',()=>{
+  const project=structuredClone(starterProject),button=project.screens[0].elements.find(element=>element.type==='button')!;button.interactions=[{id:'flow',trigger:'tap',conditions:[],actions:[{type:'setVariable',variable:'level',value:900}]}];expect(executeInteractions(project,'screen-1',button.id,'tap').project.variables[0].value).toBe(100);
+ });
  it('evaluates later flow conditions against changes made by earlier flows',()=>{
   const project=structuredClone(starterProject),button=project.screens[0].elements.find(element=>element.type==='button')!;button.interactions=[{id:'first',trigger:'tap',conditions:[],actions:[{type:'setVariable',variable:'level',value:5}]},{id:'second',trigger:'tap',conditions:[{variable:'level',operator:'eq',value:5}],actions:[{type:'setVariable',variable:'level',value:7}]}];expect(executeInteractions(project,'screen-1',button.id,'tap').project.variables[0].value).toBe(7);
  });

@@ -1,5 +1,6 @@
 import {Interaction,InteractionAction,InteractionTrigger,Project,Variable} from './model';
 import {findPrototypeTarget} from './prototypeTargets';
+import {normalizeRuntimeValue} from './runtimeValues';
 
 export type RuntimeEffect={type:'callback';name:string}|{type:'playSound';assetId:string}|{type:'gpio';pin:number;value:boolean}|{type:'hardwareEvent';name:string};
 export type InteractionResult={project:Project;navigateTo:string|null;navigateFrameId?:string;effects:RuntimeEffect[];diagnostics:string[]};
@@ -8,7 +9,7 @@ const compare=(left:Variable['value'],operator:string,right:Variable['value'])=>
  if(typeof left!=='number'||typeof right!=='number')return false;
  if(operator==='gt')return left>right;if(operator==='gte')return left>=right;if(operator==='lt')return left<right;return left<=right;
 };
-const valueMatches=(variable:Variable,value:Variable['value'])=>typeof variable.value===typeof value&&(variable.type!=='integer'||typeof value==='number'&&Number.isInteger(value)&&value>=-2147483648&&value<=2147483647)&&(typeof value!=='string'||!value.includes('\0')&&new TextEncoder().encode(value).length<=255)&&(variable.type!=='enum'||typeof value==='string'&&!!variable.options?.includes(value));
+
 
 /** Execute a validated interaction without dynamic evaluation or device-side assumptions. */
 export function executeInteractions(project:Project,screenId:string,elementId:string,trigger:InteractionTrigger):InteractionResult{
@@ -27,8 +28,8 @@ function applyAction(project:Project,screenId:string,action:InteractionAction):I
  else if(action.type==='setVariable'||action.type==='toggleVariable'){
   const variable=project.variables.find(item=>item.name===action.variable);if(!variable){result.diagnostics.push(`Variable ${action.variable} does not exist.`);return result}
   const value=action.type==='toggleVariable'?(typeof variable.value==='boolean'?!variable.value:undefined):action.value;
-  if(value===undefined||!valueMatches(variable,value)){result.diagnostics.push(`Action value does not match the type of ${action.variable}.`);return result}
-  result.project={...project,variables:project.variables.map(item=>item.name===variable.name?{...item,value}:item)};
+  if(value===undefined){result.diagnostics.push(`Action value does not match the type of ${action.variable}.`);return result}const normalized=normalizeRuntimeValue(variable,value);if(!normalized.ok){result.diagnostics.push(normalized.message);return result}
+  result.project={...project,variables:project.variables.map(item=>item.name===variable.name?{...item,value:normalized.value}:item)};
  }else if(action.type==='setVisibility'){
   if(!project.screens.find(screen=>screen.id===screenId)?.elements.some(element=>element.id===action.elementId)){result.diagnostics.push(`Visibility target ${action.elementId} does not exist.`);return result}
   result.project={...project,screens:project.screens.map(screen=>screen.id===screenId?{...screen,elements:screen.elements.map(element=>element.id===action.elementId?{...element,visible:action.visible}:element)}:screen)};
