@@ -1,7 +1,8 @@
-import {Interaction,InteractionAction,InteractionTrigger,Project,Variable,isDeviceScreen} from './model';
+import {Interaction,InteractionAction,InteractionTrigger,Project,Variable} from './model';
+import {findPrototypeTarget} from './prototypeTargets';
 
 export type RuntimeEffect={type:'callback';name:string}|{type:'playSound';assetId:string}|{type:'gpio';pin:number;value:boolean}|{type:'hardwareEvent';name:string};
-export type InteractionResult={project:Project;navigateTo:string|null;effects:RuntimeEffect[];diagnostics:string[]};
+export type InteractionResult={project:Project;navigateTo:string|null;navigateFrameId?:string;effects:RuntimeEffect[];diagnostics:string[]};
 const compare=(left:Variable['value'],operator:string,right:Variable['value'])=>{
  if(operator==='eq')return left===right;if(operator==='neq')return left!==right;
  if(typeof left!=='number'||typeof right!=='number')return false;
@@ -11,18 +12,18 @@ const valueMatches=(variable:Variable,value:Variable['value'])=>typeof variable.
 
 /** Execute a validated interaction without dynamic evaluation or device-side assumptions. */
 export function executeInteractions(project:Project,screenId:string,elementId:string,trigger:InteractionTrigger):InteractionResult{
- let next=project,navigateTo:string|null=null;const effects:RuntimeEffect[]=[],diagnostics:string[]=[];
+ let next=project,navigateTo:string|null=null,navigateFrameId:string|undefined;const effects:RuntimeEffect[]=[],diagnostics:string[]=[];
  const screen=project.screens.find(item=>item.id===screenId),element=screen?.elements.find(item=>item.id===elementId);if(!element)return{project,navigateTo,effects,diagnostics:['Interaction source element does not exist.']};
  const flows:Interaction[]=element.interactions||[];
  const active=flows.filter(flow=>flow.trigger===trigger&&flow.conditions.every(condition=>{const variable=next.variables.find(item=>item.name===condition.variable);return variable&&compare(variable.value,condition.operator,condition.value)}));
  for(const flow of active)for(const action of flow.actions){
-  const result=applyAction(next,screenId,action);next=result.project;navigateTo=result.navigateTo||navigateTo;effects.push(...result.effects);diagnostics.push(...result.diagnostics);
+  const result=applyAction(next,screenId,action);next=result.project;if(result.navigateTo){navigateTo=result.navigateTo;navigateFrameId=result.navigateFrameId}effects.push(...result.effects);diagnostics.push(...result.diagnostics);
  }
- return{project:next,navigateTo,effects,diagnostics};
+ return{project:next,navigateTo,navigateFrameId,effects,diagnostics};
 }
 function applyAction(project:Project,screenId:string,action:InteractionAction):InteractionResult{
  const result:InteractionResult={project,navigateTo:null,effects:[],diagnostics:[]};
- if(action.type==='navigate'){if(action.frameId){result.diagnostics.push('Frame navigation is not yet available in simulation.');return result}if(project.screens.some(screen=>screen.id===action.screenId&&isDeviceScreen(screen)))result.navigateTo=action.screenId;else result.diagnostics.push(`Navigation target ${action.screenId} does not exist.`)}
+ if(action.type==='navigate'){const target=findPrototypeTarget(project,action.screenId,action.frameId);if(target){result.navigateTo=target.pageId;result.navigateFrameId=target.frameId}else result.diagnostics.push(`Navigation target ${action.screenId} does not exist or is ambiguous.`)}
  else if(action.type==='setVariable'||action.type==='toggleVariable'){
   const variable=project.variables.find(item=>item.name===action.variable);if(!variable){result.diagnostics.push(`Variable ${action.variable} does not exist.`);return result}
   const value=action.type==='toggleVariable'?(typeof variable.value==='boolean'?!variable.value:undefined):action.value;

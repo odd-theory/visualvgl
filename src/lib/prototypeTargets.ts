@@ -1,4 +1,4 @@
-import {isDeviceScreen,type Element,type Project} from './model';
+import {isDeviceScreen,type Element,type Project,type InteractionAction} from './model';
 import {subtreeIds} from './documentTree';
 
 export type PrototypeTarget={pageId:string;frameId?:string;name:string;frame?:Element};
@@ -17,5 +17,29 @@ export function findPrototypeTarget(project:Project,pageId:string,frameId?:strin
 export function frameMembers(project:Project,target:PrototypeTarget):Element[]{
  const page=project.screens.find(item=>item.id===target.pageId);if(!page)return[];
  if(!target.frameId)return page.elements.filter(item=>!item.designOnly);
- const ids=subtreeIds(page.elements,[target.frameId]);return page.elements.filter(item=>item.id!==target.frameId&&ids.has(item.id)&&!item.designOnly);
+ const ids=subtreeIds(page.elements,[target.frameId]),byId=new Map(page.elements.map(item=>[item.id,item]));return page.elements.filter(item=>{if(item.id===target.frameId||!ids.has(item.id)||item.designOnly)return false;let parent=item.parentId;while(parent&&parent!==target.frameId){const ancestor=byId.get(parent);if(ancestor?.frameRole==='screen')return false;parent=ancestor?.parentId}return parent===target.frameId});
+}
+
+/** Lower frame screens into the existing LVGL screen representation. */
+export function lowerPrototypeProject(project:Project,strict=true):Project{
+ const targets=prototypeTargets(project);if(!targets.length)throw new Error('Mark at least one frame as a device screen before preview or export.');
+ const key=(pageId:string,frameId?:string)=>JSON.stringify([pageId,frameId||null]);
+ const ids=new Map<string,string>();const occupied=new Set(project.screens.map(page=>page.id));
+ targets.forEach((target,index)=>{let id=target.frameId?`__visualvgl_frame_${index}`:target.pageId;while(target.frameId&&occupied.has(id))id+='_';occupied.add(id);ids.set(key(target.pageId,target.frameId),id)});
+ const lowerAction=(action:InteractionAction):InteractionAction=>{
+  if(action.type!=='navigate')return action;
+  const target=findPrototypeTarget(project,action.screenId,action.frameId);
+  if(!target){if(strict)throw new Error(`Navigation target ${action.screenId}${action.frameId?` / ${action.frameId}`:''} is missing or ambiguous.`);return action}
+  return {...action,screenId:ids.get(key(target.pageId,target.frameId))!,frameId:undefined};
+ };
+ const screens=targets.map((target,index)=>{
+  const page=project.screens.find(item=>item.id===target.pageId)!;if(!target.frame)return {...page,id:ids.get(key(target.pageId))!};
+  const frame=target.frame;if(strict&&frame.rotation!==0)throw new Error(`${target.name}: rotate device frames to 0° before export.`);
+  if(strict&&(frame.w!==project.display.width||frame.h!==project.display.height))throw new Error(`${target.name}: device frame must match the project display size before export.`);
+  const members=frameMembers(project,target),memberIds=new Set(members.map(item=>item.id));
+  return {id:ids.get(key(target.pageId,target.frameId))!,name:`${target.name} · ${index+1}`,background:frame.fill,prototypeWidth:frame.w,prototypeHeight:frame.h,prototypeShape:frame.frameShape,prototypePosition:frame.prototypePosition,elements:members.map(item=>({...item,x:item.x-frame.x,y:item.y-frame.y,parentId:item.parentId&&memberIds.has(item.parentId)?item.parentId:undefined}))};
+ });
+ const loweredScreens=screens.map(page=>({...page,elements:page.elements.map(item=>{const original=item.action&&!(item.interactions||[]).some(flow=>flow.trigger==='tap')?project.screens.find(candidate=>candidate.name===item.action):undefined;const target=original?findPrototypeTarget(project,original.id):undefined;if(strict&&original&&!target)throw new Error(`Navigation target ${item.action} is missing or ambiguous.`);const loweredName=target?screens.find(candidate=>candidate.id===ids.get(key(target.pageId,target.frameId)))?.name:undefined;return {...item,action:loweredName||item.action,interactions:item.interactions?.map(flow=>({...flow,actions:flow.actions.map(lowerAction)}))}})}));
+ const first=project.startScreenId?findPrototypeTarget(project,project.startScreenId,project.startFrameId):undefined;if(strict&&project.startFrameId&&!first)throw new Error('The starting frame is missing or no longer a device screen.');
+ return {...project,screens:loweredScreens,startFrameId:undefined,startScreenId:first?ids.get(key(first.pageId,first.frameId)):loweredScreens[0]?.id};
 }

@@ -9,6 +9,9 @@ describe('portable project schema',()=>{
  it('migrates the old implicit display to a selectable frame layer once',()=>{
   const project=parseProject(structuredClone(starterProject));const frame=project.screens[0].elements[0];expect(frame.frameShape).toBe('circular');expect(frame.designOnly).toBe(true);expect(project.screens[0].frameMode).toBe('none');expect(parseProject(project).screens[0].elements.filter(element=>element.frameShape)).toHaveLength(1);
  });
+ it('restores a previously migrated implicit frame as a screen target',()=>{
+  const project=parseProject(structuredClone(starterProject)),frame=project.screens[0].elements.find(item=>item.frameShape)!;frame.frameRole=undefined;const reopened=parseProject(project);expect(reopened.screens[0].elements.find(item=>item.id===frame.id)?.frameRole).toBe('screen');
+ });
  it('rejects malformed untrusted project JSON',()=>{
   expect(()=>parseProject({schemaVersion:2,screens:'not an array'})).toThrow();
  });
