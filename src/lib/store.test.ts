@@ -13,6 +13,9 @@ describe('editor transactions and selection',()=>{
  it('clamps simulation changes and rejects non-finite values',()=>{
   useEditor.getState().setVariable('level',300);expect(useEditor.getState().runtimeVariables.level).toBe(100);useEditor.getState().setVariable('level',NaN);expect(useEditor.getState().runtimeVariables.level).toBe(100);expect(useEditor.getState().runtimeDiagnostics.at(-1)).toContain('valid integer');
  });
+ it('adds widgets inside the selected frame and exposes their parent relationship',()=>{
+  const project=structuredClone(starterProject),base=project.screens[0].elements[0],frame={...base,id:'frame',type:'group' as const,frameShape:'rectangular' as const,x:800,y:200,w:400,h:300};project.screens[0].elements=[frame];useEditor.getState().setProject(project);useEditor.getState().select('frame');useEditor.getState().addElement('button');const button=useEditor.getState().project.screens[0].elements.find(item=>item.type==='button')!;expect(button.parentId).toBe('frame');expect(button.x).toBeGreaterThan(800);expect(button.y).toBeGreaterThan(200);
+ });
  it('commits a drag as one undo operation',()=>{
   const before=useEditor.getState().project.screens[0].elements[0];const editor=useEditor.getState();
   editor.beginTransaction();useEditor.getState().updateElement(before.id,{x:10});useEditor.getState().updateElement(before.id,{x:20});useEditor.getState().commitTransaction();
