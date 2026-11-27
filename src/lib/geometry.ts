@@ -72,3 +72,20 @@ export function snapTranslation(moving:Element[],peers:Element[],delta:Point,dis
  const x=closest(movingX,targetsX,delta.x),y=closest(movingY,targetsY,delta.y);
  return{delta:{x:delta.x+(x?.adjust||0),y:delta.y+(y?.adjust||0)},guides:[...(x?[{axis:'x' as const,position:x.position}]:[]),...(y?[{axis:'y' as const,position:y.position}]:[])]};
 }
+
+const lerpPoint=(a:Point,b:Point,t:number):Point=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
+/** Split the closest cubic segment using de Casteljau, retaining the exact curve. */
+export function insertPathNode(nodes:PathNode[],point:Point,closed=false,maxDistance=Infinity):{nodes:PathNode[];index:number}|null{
+ if(nodes.length<2)return null;let best:{index:number;t:number;distance:number}|undefined;
+ const count=nodes.length-1+(closed?1:0);
+ for(let i=0;i<count;i++){const a=nodes[i],b=nodes[(i+1)%nodes.length];for(let step=1;step<100;step++){const t=step/100,u=1-t,x=u*u*u*a.x+3*u*u*t*a.outX+3*u*t*t*b.inX+t*t*t*b.x,y=u*u*u*a.y+3*u*u*t*a.outY+3*u*t*t*b.inY+t*t*t*b.y,distance=Math.hypot(point.x-x,point.y-y);if(!best||distance<best.distance)best={index:i,t,distance}}}
+ if(!best||best.distance>maxDistance)return null;
+ const next=nodes.map(node=>({...node})),a=next[best.index],b=next[(best.index+1)%next.length],t=best.t,p0={x:a.x,y:a.y},p1={x:a.outX,y:a.outY},p2={x:b.inX,y:b.inY},p3={x:b.x,y:b.y},q0=lerpPoint(p0,p1,t),q1=lerpPoint(p1,p2,t),q2=lerpPoint(p2,p3,t),r0=lerpPoint(q0,q1,t),r1=lerpPoint(q1,q2,t),anchor=lerpPoint(r0,r1,t);
+ a.outX=q0.x;a.outY=q0.y;b.inX=q2.x;b.inY=q2.y;const index=best.index+1;next.splice(index,0,{x:anchor.x,y:anchor.y,inX:r0.x,inY:r0.y,outX:r1.x,outY:r1.y,smooth:true});return{nodes:next,index};
+}
+/** Insert a vertex projected onto the nearest polygon edge. */
+export function insertPolygonPoint(points:Point[],point:Point,maxDistance=Infinity):{points:Point[];index:number}|null{
+ if(points.length<3)return null;let best:{index:number;point:Point;distance:number}|undefined;
+ for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length],dx=b.x-a.x,dy=b.y-a.y,length=dx*dx+dy*dy,t=length?Math.max(0,Math.min(1,((point.x-a.x)*dx+(point.y-a.y)*dy)/length)):0,projection={x:a.x+t*dx,y:a.y+t*dy},distance=Math.hypot(point.x-projection.x,point.y-projection.y);if(!best||distance<best.distance)best={index:i+1,point:projection,distance}}
+ if(!best||best.distance>maxDistance)return null;const next=points.map(item=>({...item}));next.splice(best.index,0,best.point);return{points:next,index:best.index};
+}

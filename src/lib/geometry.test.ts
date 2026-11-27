@@ -1,10 +1,16 @@
 import {describe,expect,it} from 'vitest';
-import {clientToDesign,lineGeometryPatch,lineMetrics,moveSelectionMembers,nodesFromPolyline,pathFromNodes,transformElement} from './geometry';
+import {clientToDesign,insertPathNode,insertPolygonPoint,lineGeometryPatch,lineMetrics,moveSelectionMembers,nodesFromPolyline,pathFromNodes,transformElement} from './geometry';
 import {starterProject} from './model';
 
 const element=()=>structuredClone(starterProject.screens[0].elements.find(e=>e.type==='button')!);
 
 describe('vector geometry',()=>{
+ it('splits a Bézier segment without changing its curve',()=>{
+  const nodes=[{x:0,y:0,inX:0,inY:0,outX:0,outY:100,smooth:false},{x:100,y:0,inX:100,inY:100,outX:100,outY:0,smooth:false}];const result=insertPathNode(nodes,{x:50,y:75},false,1)!;expect(result.index).toBe(1);expect(result.nodes).toHaveLength(3);expect(result.nodes[1].x).toBeCloseTo(50);expect(result.nodes[1].y).toBeCloseTo(75);expect(result.nodes[0].outY).toBeCloseTo(50);expect(result.nodes[2].inY).toBeCloseTo(50);expect(nodes[0].outY).toBe(100);expect(insertPathNode(nodes,{x:500,y:500},false,5)).toBeNull();
+ });
+ it('inserts polygon vertices on the nearest edge including the closing edge',()=>{
+  const points=[{x:0,y:0},{x:100,y:0},{x:100,y:100}];const result=insertPolygonPoint(points,{x:48,y:52},5)!;expect(result.index).toBe(3);expect(result.points[3]).toEqual({x:50,y:50});expect(points).toHaveLength(3);
+ });
  it('maps pointer coordinates through browser zoom to design pixels',()=>{
   expect(clientToDesign({x:350,y:250},{left:100,top:50,width:500,height:500},{width:480,height:480})).toEqual({x:240,y:192});
  });
