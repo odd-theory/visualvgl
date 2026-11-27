@@ -8,16 +8,16 @@ const compare=(left:Variable['value'],operator:string,right:Variable['value'])=>
  if(typeof left!=='number'||typeof right!=='number')return false;
  if(operator==='gt')return left>right;if(operator==='gte')return left>=right;if(operator==='lt')return left<right;return left<=right;
 };
-const valueMatches=(variable:Variable,value:Variable['value'])=>typeof variable.value===typeof value;
+const valueMatches=(variable:Variable,value:Variable['value'])=>typeof variable.value===typeof value&&(variable.type!=='integer'||typeof value==='number'&&Number.isInteger(value)&&value>=-2147483648&&value<=2147483647)&&(typeof value!=='string'||!value.includes('\0')&&new TextEncoder().encode(value).length<=255)&&(variable.type!=='enum'||typeof value==='string'&&!!variable.options?.includes(value));
 
 /** Execute a validated interaction without dynamic evaluation or device-side assumptions. */
 export function executeInteractions(project:Project,screenId:string,elementId:string,trigger:InteractionTrigger):InteractionResult{
  let next=project,navigateTo:string|null=null,navigateFrameId:string|undefined;const effects:RuntimeEffect[]=[],diagnostics:string[]=[];
  const screen=project.screens.find(item=>item.id===screenId),element=screen?.elements.find(item=>item.id===elementId);if(!element)return{project,navigateTo,effects,diagnostics:['Interaction source element does not exist.']};
  const flows:Interaction[]=element.interactions||[];
- const active=flows.filter(flow=>flow.trigger===trigger&&flow.conditions.every(condition=>{const variable=next.variables.find(item=>item.name===condition.variable);return variable&&compare(variable.value,condition.operator,condition.value)}));
- for(const flow of active)for(const action of flow.actions){
-  const result=applyAction(next,screenId,action);next=result.project;if(result.navigateTo){navigateTo=result.navigateTo;navigateFrameId=result.navigateFrameId}effects.push(...result.effects);diagnostics.push(...result.diagnostics);
+ for(const flow of flows){
+  if(flow.trigger!==trigger||!flow.conditions.every(condition=>{const variable=next.variables.find(item=>item.name===condition.variable);return variable&&compare(variable.value,condition.operator,condition.value)}))continue;
+  for(const action of flow.actions){const result=applyAction(next,screenId,action);next=result.project;if(result.navigateTo){navigateTo=result.navigateTo;navigateFrameId=result.navigateFrameId}effects.push(...result.effects);diagnostics.push(...result.diagnostics)}
  }
  return{project:next,navigateTo,navigateFrameId,effects,diagnostics};
 }

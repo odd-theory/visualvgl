@@ -8,7 +8,9 @@ export function validateExport(project:Project):ExportDiagnostic[]{
  const diagnostics:ExportDiagnostic[]=[];
  const report=(code:string,message:string,screenId?:string,elementId?:string)=>diagnostics.push({severity:'error',code,message,screenId,elementId});
  const screens=new Set(project.screens.filter(isDeviceScreen).map(screen=>screen.id));
- const variables=new Map(project.variables.map(variable=>[variable.name,variable]));
+ const variables=new Map(project.variables.filter(variable=>variable.category!=='token').map(variable=>[variable.name,variable]));
+ const validText=(value:string)=>!value.includes('\0')&&new TextEncoder().encode(value).length<=255;
+ for(const variable of variables.values()){const value=variable.value;if(variable.type==='boolean'&&typeof value!=='boolean'||(variable.type==='integer'||variable.type==='float')&&(typeof value!=='number'||!Number.isFinite(value))||(['string','enum'].includes(variable.type)&&typeof value!=='string'))report('invalid-variable',`Variable ${variable.name} has a value that does not match its type.`);else if(variable.type==='integer'&&typeof value==='number'&&(!Number.isInteger(value)||value< -2147483648||value>2147483647))report('invalid-variable',`Integer variable ${variable.name} must fit in a signed 32-bit integer.`);else if(typeof value==='string'&&!validText(value))report('invalid-variable',`Variable ${variable.name} must contain at most 255 UTF-8 bytes and no null character.`);else if(variable.type==='enum'&&(!variable.options?.length||!variable.options.includes(String(value))))report('invalid-variable',`Enum variable ${variable.name} must have options and a default value among them.`);else if(variable.type==='enum'&&variable.options?.some(option=>!validText(option)))report('invalid-variable',`Enum options for ${variable.name} must contain at most 255 UTF-8 bytes and no null character.`);}
  if(project.startScreenId&&!screens.has(project.startScreenId))report('missing-start-screen','The starting screen no longer exists.');
  if(!screens.size)report('missing-screen','Create at least one device screen.');
  for(const screen of project.screens.filter(isDeviceScreen)){
@@ -19,19 +21,20 @@ export function validateExport(project:Project):ExportDiagnostic[]{
    if(original.componentId&&!project.components.some(component=>component.id===original.componentId))fail('missing-component',`Component definition ${original.componentId} does not exist.`);
    if(element.type==='button'&&element.action&&project.screens.some(page=>page.name===element.action&&!isDeviceScreen(page)))fail('missing-target',`Navigation target ${element.action} is an editor page, not a device screen.`);
    if(element.w<=0||element.h<=0)fail('invalid-size','Width and height must be positive.');
+   if(element.fillVariable){const token=project.variables.find(item=>item.name===element.fillVariable);if(!token||token.category!=='token'||token.tokenType!=='color'||typeof token.value!=='string')fail('missing-token',`Color token ${element.fillVariable} does not exist or is not a color.`)}
    if(element.variable&&!variables.has(element.variable))fail('missing-binding',`Variable ${element.variable} does not exist.`);
    if(element.variable&&variables.has(element.variable)){
     const variable=variables.get(element.variable)!;
-    const allowed=element.type==='switch'?['boolean']:element.type==='arc'||element.type==='slider'?['integer','float']:element.type==='text'?['integer','float','boolean']:[];
+    const allowed=element.type==='switch'?['boolean']:element.type==='arc'||element.type==='slider'?['integer','float']:element.type==='text'?['integer','float','boolean','string','enum']:[];
     if(!allowed.includes(variable.type))fail('unsupported-binding',`${element.type} cannot export a ${variable.type} binding.`);
    }
    for(const flow of element.interactions||[]){
     if(!['tap','press','release','longPress','valueChanged','focus'].includes(flow.trigger))fail('unsupported-trigger',`Trigger ${flow.trigger} cannot be exported.`);
-    for(const condition of flow.conditions){const variable=variables.get(condition.variable);if(!variable||!['integer','float','boolean'].includes(variable.type)||typeof condition.value!==typeof variable.value)fail('unsupported-condition',`Condition on ${condition.variable} cannot be exported.`)}
+    for(const condition of flow.conditions){const variable=variables.get(condition.variable);if(!variable||typeof condition.value!==typeof variable.value||(['string','enum','boolean'].includes(variable.type)&&!['eq','neq'].includes(condition.operator))||(typeof condition.value==='string'&&!validText(condition.value)))fail('unsupported-condition',`Condition on ${condition.variable} cannot be exported.`)}
     for(const action of flow.actions){
      if(action.type==='navigate'&&!screens.has(action.screenId))fail('missing-target','Navigation target does not exist.');
      if(action.type==='setVisibility'){const target=screen.elements.find(item=>item.id===action.elementId&&!item.designOnly);if(!target)fail('missing-target','Visibility target does not exist.');else if(target.type==='group'||target.parentId)fail('unsupported-visibility','Visibility actions on groups or grouped layers cannot be exported yet.');else if((target.type==='path'&&(!target.pathNodes||target.pathNodes.length<2))||(target.type==='polygon'&&(!target.polygonPoints||target.polygonPoints.length<3)))fail('unsupported-visibility','Visibility target has no exportable geometry.');}
-     if(action.type==='setVariable'){const variable=variables.get(action.variable);if(!variable||!['integer','float','boolean'].includes(variable.type)||typeof action.value!==typeof variable.value)fail('unsupported-action',`Set-variable action on ${action.variable} cannot be exported.`)}
+     if(action.type==='setVariable'){const variable=variables.get(action.variable);if(!variable||typeof action.value!==typeof variable.value||(typeof action.value==='string'&&!validText(action.value))||(variable.type==='enum'&&!variable.options?.includes(String(action.value)))||(variable.type==='integer'&&typeof action.value==='number'&&(!Number.isInteger(action.value)||action.value< -2147483648||action.value>2147483647)))fail('unsupported-action',`Set-variable action on ${action.variable} cannot be exported.`)}
      if(action.type==='toggleVariable'&&variables.get(action.variable)?.type!=='boolean')fail('unsupported-action',`Toggle action requires a boolean variable: ${action.variable}.`);
     }
    }

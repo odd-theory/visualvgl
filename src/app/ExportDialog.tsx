@@ -9,6 +9,7 @@ import {lowerPrototypeProject,prototypeTargets} from '@/lib/prototypeTargets';
 
 function guidance(item:ExportDiagnostic):string|undefined{
  switch(item.code){
+  case 'missing-token':return 'Choose an existing color token or detach the color source.';
   case 'missing-binding':return 'Choose an existing variable in Data binding, or remove the binding.';
   case 'unsupported-binding':return 'Choose a compatible variable type or remove the binding.';
   case 'unsupported-trigger':return 'Choose a supported trigger in the layer’s Behavior section.';

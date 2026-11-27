@@ -2,6 +2,10 @@
 
 Snapshot: 2026-11-25. Based on source inspection and the linked documentation. Browser interaction and target hardware were not tested. Statements about behavior describe what the code implements, not a guarantee of visual parity.
 
+## Implementation update: typed runtime variables
+
+The exporter now emits bool, int32_t, double, and bounded string/enum accessors. String and enum labels update through their setters; invalid defaults and unsupported conditions are blocked before export. Design tokens no longer generate runtime numeric accessors. The simulator evaluates each flow's conditions after earlier flows have run. The fixture syntax-compiles string, enum, numeric and boolean integration against LVGL 9.2.2; linking and hardware behavior remain unverified. Numeric mapping, formatting beyond integer display, and runtime enforcement of variable minimum/maximum values remain open.
+
 ## Implementation update: component root resolution
 
 Preview, inspector, export validation, and C generation now resolve component root definitions and instance overrides consistently. Instances can be detached; removing a definition detaches its screen instances first. This does not implement shared propagation of copied child layers, nested instances, variants, or editable component behaviors.
