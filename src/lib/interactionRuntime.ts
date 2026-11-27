@@ -22,7 +22,7 @@ export function executeInteractions(project:Project,screenId:string,elementId:st
 }
 function applyAction(project:Project,screenId:string,action:InteractionAction):InteractionResult{
  const result:InteractionResult={project,navigateTo:null,effects:[],diagnostics:[]};
- if(action.type==='navigate'){if(project.screens.some(screen=>screen.id===action.screenId&&isDeviceScreen(screen)))result.navigateTo=action.screenId;else result.diagnostics.push(`Navigation target ${action.screenId} does not exist.`)}
+ if(action.type==='navigate'){if(action.frameId){result.diagnostics.push('Frame navigation is not yet available in simulation.');return result}if(project.screens.some(screen=>screen.id===action.screenId&&isDeviceScreen(screen)))result.navigateTo=action.screenId;else result.diagnostics.push(`Navigation target ${action.screenId} does not exist.`)}
  else if(action.type==='setVariable'||action.type==='toggleVariable'){
   const variable=project.variables.find(item=>item.name===action.variable);if(!variable){result.diagnostics.push(`Variable ${action.variable} does not exist.`);return result}
   const value=action.type==='toggleVariable'?(typeof variable.value==='boolean'?!variable.value:undefined):action.value;
