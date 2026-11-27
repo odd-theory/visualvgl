@@ -16,6 +16,8 @@ function guidance(item:ExportDiagnostic):string|undefined{
   case 'unsupported-condition':return 'Use a numeric or boolean condition with a matching value type.';
   case 'missing-target':return 'Choose an existing target in the interaction editor.';
   case 'unsupported-visibility':return 'Target a standalone, exportable layer instead of a group or grouped layer.';
+  case 'invalid-mapping':return 'Set distinct, finite endpoints for the input and output ranges.';
+  case 'unsupported-mapping':case 'unsupported-format':return 'Bind a numeric variable to an arc or text layer, or remove the mapping or formatting.';
   case 'invalid-size':return 'Set a positive width and height in the geometry inspector.';
   case 'missing-start-screen':return 'Restore the missing starting screen in the project data.';
   case 'missing-component':return 'Restore the component definition or detach the instance.';

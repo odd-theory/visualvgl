@@ -16,7 +16,7 @@ try{
  project.screens[0].elements.push({id:'compile-carousel',name:'Compile wheel',type:'carousel',x:280,y:100,w:150,h:180,rotation:0,locked:false,scaleX:1,scaleY:1,strokeWidth:1,fill:'#20272b',stroke:'#454e52',opacity:1,text:'',fontSize:16,radius:8,visible:true,carouselItems:['Drive','Comfort','Display','Sound'],carouselItemSpacing:38,carouselScaleFalloff:.16,carouselOpacityFalloff:.28});
  project.screens[0].elements.push({...project.screens[0].elements[0],id:'compile-slider',name:'Compile slider',type:'slider',variable:'level'});
  project.screens[0].elements[0].visible=false;
- const compileArc=project.screens[0].elements.find(element=>element.type==='arc');Object.assign(compileArc,{arcStartAngle:200,arcEndAngle:35,arcRangeMin:0,arcRangeMax:8000,arcLineWidth:14,arcShowValue:true,arcCap:'round'});
+ const compileArc=project.screens[0].elements.find(element=>element.type==='arc');Object.assign(compileArc,{bindingMap:{inputMin:0,inputMax:100,outputMin:0,outputMax:8000,clamp:true},numberFormat:{decimals:1,prefix:'',suffix:' rpm'},arcStartAngle:200,arcEndAngle:35,arcRangeMin:0,arcRangeMax:8000,arcLineWidth:14,arcShowValue:true,arcCap:'round'});
  const button=project.screens[0].elements.find(element=>element.type==='button');
  button.interactions=[{id:'compile-flow',trigger:'tap',conditions:[{variable:'level',operator:'gte',value:10}],actions:[{type:'setVariable',variable:'level',value:75},{type:'navigate',screenId:'settings'},{type:'gpio',pin:4,value:true},{type:'setVisibility',elementId:'el-title',visible:true}]}];
  project.variables.push({name:'mode',type:'enum',value:'Drive',options:['Drive','Park']},{name:'message',type:'string',value:'Ready'},{name:'enabled',type:'boolean',value:true});
