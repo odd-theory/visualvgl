@@ -89,6 +89,10 @@ describe('LVGL source export',()=>{
   project.screens.push({id:'settings',name:'Settings',elements:[]});
   const output=generateLvgl(project);expect(output.files['visualvgl_ui.c']).toContain('lv_button_create');expect(output.files['visualvgl_ui.c']).toContain('lv_screen_load(screen_settings)');
  });
+ it('exports primitive corner radii, borders, and button text styling',()=>{
+  const project=structuredClone(starterProject),base=project.screens[0].elements[0];project.screens[0].elements=[{...base,id:'shape',name:'Shape',type:'rect',fill:'#ff0080',stroke:'#123456',strokeWidth:3,radius:14},{...base,id:'btn',name:'Control',type:'button',fill:'#22bb33',stroke:'#00000000',radius:9,text:'Go'}];
+  const result=generateLvgl(project),source=result.files['visualvgl_ui.c'];expect(source).toContain('lv_obj_set_style_radius(shape, 14, LV_PART_MAIN)');expect(source).toContain('lv_obj_set_style_border_width(shape, 3, LV_PART_MAIN)');expect(source).toContain('lv_obj_set_style_radius(control, 9, LV_PART_MAIN)');expect(source).toContain('lv_obj_set_style_text_color(control_label, lv_color_hex(0x101414)');expect(result.warnings.join(' ')).toContain('drawn inside its bounds');
+ });
  it('exports switches as native LVGL switches with checked-state parts',()=>{
   const project=structuredClone(starterProject);project.screens[0].elements.push({id:'switch',name:'Power switch',type:'switch',x:10,y:10,w:64,h:32,rotation:0,locked:false,scaleX:1,scaleY:1,strokeWidth:1,fill:'#384048',onFill:'#8bd14a',knobFill:'#ffffff',activeKnobFill:'#102030',switchVariant:'pill',stroke:'#00000000',opacity:1,text:'',fontSize:16,radius:16,variable:'enabled',visible:true});project.variables.push({name:'enabled',type:'boolean',value:true});
   const source=generateLvgl(project).files['visualvgl_ui.c'];expect(source).toContain('lv_switch_create');expect(source).toContain('LV_PART_INDICATOR | LV_STATE_CHECKED');expect(source).toContain('LV_PART_KNOB | LV_STATE_CHECKED');expect(source).toContain('lv_obj_add_state(power_switch');

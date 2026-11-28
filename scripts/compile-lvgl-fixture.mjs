@@ -15,6 +15,7 @@ try{
  project.screens[0].elements.push({id:'compile-line',name:'Compile line',type:'line',x:160,y:80,w:100,h:40,lineStartX:0,lineStartY:0,lineEndX:100,lineEndY:40,lineCurve:18,lineCap:'round',strokeStyle:'dashed',strokeWidth:3,rotation:0,locked:false,scaleX:1,scaleY:1,fill:'#00000000',stroke:'#ff5050',opacity:1,text:'',fontSize:16,radius:0,visible:true});
  project.screens[0].elements.push({id:'compile-polygon',name:'Compile polygon',type:'polygon',x:20,y:160,w:80,h:70,polygonPoints:[{x:40,y:0},{x:80,y:70},{x:0,y:70}],rotation:0,locked:false,scaleX:1,scaleY:1,strokeWidth:2,fill:'#0088ff',stroke:'#87c8ff',opacity:1,text:'',fontSize:16,radius:0,visible:true});
  project.screens[0].elements.push({id:'compile-carousel',name:'Compile wheel',type:'carousel',x:280,y:100,w:150,h:180,rotation:0,locked:false,scaleX:1,scaleY:1,strokeWidth:1,fill:'#20272b',stroke:'#454e52',opacity:1,text:'',fontSize:16,radius:8,visible:true,carouselItems:['Drive','Comfort','Display','Sound'],carouselItemSpacing:38,carouselScaleFalloff:.16,carouselOpacityFalloff:.28});
+ project.screens[0].elements.push({...project.screens[0].elements[0],id:'compile-rect',name:'Rounded rectangle',type:'rect',x:380,y:300,w:70,h:60,radius:20,fill:'#ff0080',stroke:'#00000000',visible:true});
  project.screens[0].elements.push({...project.screens[0].elements[0],id:'compile-slider',name:'Compile slider',type:'slider',variable:'level'});
  project.screens[0].elements[0].visible=false;
  const compileArc=project.screens[0].elements.find(element=>element.type==='arc');Object.assign(compileArc,{bindingMap:{inputMin:0,inputMax:100,outputMin:0,outputMax:8000,clamp:true},numberFormat:{decimals:1,prefix:'',suffix:' rpm'},arcStartAngle:200,arcEndAngle:35,arcRangeMin:0,arcRangeMax:8000,arcLineWidth:14,arcShowValue:true,arcCap:'round'});
@@ -70,11 +71,14 @@ int main(void) {
     lv_refr_now(display);
     assert(pixels[200 * 480 + 60] == lv_color_to_u16(lv_color_hex(0x0088FF)));
     assert(pixels[60 * 480 + 90] == lv_color_to_u16(lv_color_hex(0xAA5522)));
+    assert(pixels[330 * 480 + 415] == lv_color_to_u16(lv_color_hex(0xFF0080)));
+    assert(pixels[300 * 480 + 380] != lv_color_to_u16(lv_color_hex(0xFF0080)));
     lv_obj_t * initial = lv_screen_active();
     lv_obj_t * arc = find_class(initial, &lv_arc_class);
     lv_obj_t * slider = find_class(initial, &lv_slider_class);
     lv_obj_t * button = find_class(initial, &lv_button_class);
     assert(arc && slider && button);
+    assert(lv_obj_get_style_radius(button, LV_PART_MAIN) == 8);
     lv_obj_t * title = find_label(initial, "Welcome");
     lv_obj_t * message = find_label(initial, "Ready");
     assert(title && message && lv_obj_has_flag(title, LV_OBJ_FLAG_HIDDEN));
