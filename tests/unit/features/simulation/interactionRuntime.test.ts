@@ -5,8 +5,43 @@ import {
 } from '../../../../src/application/features/simulation/interactionRuntime';
 import { starterProject } from '../../../../src/application/project/schema';
 import { instantiateComponent } from '../../../../src/application/features/components/componentLibrary';
+import { swipeDirectionFromDelta } from '../../../../src/application/features/simulation/gestures';
 
 describe('typed interaction runtime', () => {
+  it('dispatches only matching directional and any-direction swipe flows', () => {
+    const project = structuredClone(starterProject);
+    const button = project.screens[0].elements.find((item) => item.type === 'button')!;
+    button.interactions = [
+      {
+        id: 'left',
+        trigger: 'swipe',
+        swipeDirection: 'left',
+        conditions: [],
+        actions: [{ type: 'setVariable', variable: 'level', value: 20 }],
+      },
+      {
+        id: 'right',
+        trigger: 'swipe',
+        swipeDirection: 'right',
+        conditions: [],
+        actions: [{ type: 'setVariable', variable: 'level', value: 80 }],
+      },
+    ];
+    expect(
+      executeInteractions(project, 'screen-1', button.id, 'swipe', undefined, 'left').project
+        .variables[0].value,
+    ).toBe(20);
+    expect(
+      executeInteractions(project, 'screen-1', button.id, 'swipe', undefined, 'right').project
+        .variables[0].value,
+    ).toBe(80);
+    expect(
+      executeInteractions(project, 'screen-1', button.id, 'swipe', undefined, 'up').project
+        .variables[0].value,
+    ).toBe(project.variables[0].value);
+    expect(swipeDirectionFromDelta(-100, 20)).toBe('left');
+    expect(swipeDirectionFromDelta(10, -10)).toBe('up');
+  });
   it('executes component interactions against each instance’s own layers', () => {
     const project = structuredClone(starterProject),
       base = project.screens[0].elements[0];

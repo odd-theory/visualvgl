@@ -180,6 +180,13 @@ try {
     conditions: [],
     actions: [{ type: 'setVariable', variable: 'level', value: 55 }],
   });
+  button.interactions.push({
+    id: 'swipe-left-flow',
+    trigger: 'swipe',
+    swipeDirection: 'left',
+    conditions: [],
+    actions: [{ type: 'setVariable', variable: 'direction_value', value: 7 }],
+  });
   project.variables.push(
     { name: 'mode', type: 'enum', value: 'Drive', options: ['Drive', 'Park'] },
     { name: 'message', type: 'string', value: 'Ready' },
@@ -187,6 +194,7 @@ try {
     { name: 'loaded', type: 'boolean', value: false },
     { name: 'needle_angle', type: 'integer', value: 50, min: 0, max: 100 },
     { name: 'timer_value', type: 'integer', value: 0, min: 0, max: 100 },
+    { name: 'direction_value', type: 'integer', value: 0, min: 0, max: 100 },
   );
   project.screens[0].elements.push({
     ...project.screens[0].elements[0],
@@ -635,6 +643,30 @@ int main(void) {
     assert(!lv_obj_has_flag(button, LV_OBJ_FLAG_GESTURE_BUBBLE));
     assert(lv_obj_send_event(button, LV_EVENT_GESTURE, NULL) == LV_RESULT_OK);
     assert(visualvgl_get_level() == 55);
+    assert(visualvgl_get_direction_value() == 0);
+    lv_area_t button_area;
+    lv_obj_get_coords(button, &button_area);
+    touch_x = button_area.x1 + 5;
+    touch_y = (button_area.y1 + button_area.y2) / 2;
+    touch_state = LV_INDEV_STATE_PRESSED;
+    lv_indev_read(touch);
+    lv_tick_inc(30);
+    touch_x += 80;
+    lv_indev_read(touch);
+    touch_state = LV_INDEV_STATE_RELEASED;
+    lv_indev_read(touch);
+    assert(visualvgl_get_direction_value() == 0);
+    assert(strcmp(visualvgl_get_mode(), "Drive") == 0);
+    touch_x = button_area.x2 - 5;
+    touch_y = (button_area.y1 + button_area.y2) / 2;
+    touch_state = LV_INDEV_STATE_PRESSED;
+    lv_indev_read(touch);
+    lv_tick_inc(30);
+    touch_x -= 80;
+    lv_indev_read(touch);
+    touch_state = LV_INDEV_STATE_RELEASED;
+    lv_indev_read(touch);
+    assert(visualvgl_get_direction_value() == 7);
     assert(!visualvgl_set_mode("invalid"));
     assert(strcmp(visualvgl_get_mode(), "Drive") == 0);
     assert(lv_obj_send_event(button, LV_EVENT_CLICKED, NULL) == LV_RESULT_OK);

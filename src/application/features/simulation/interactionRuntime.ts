@@ -60,6 +60,7 @@ export function executeInteractions(
   elementId: string,
   trigger: InteractionTrigger,
   flowId?: string,
+  swipeDirection?: Interaction['swipeDirection'],
 ): InteractionResult {
   let next = project,
     navigateTo: string | null = null,
@@ -80,6 +81,7 @@ export function executeInteractions(
     if (
       flow.trigger !== trigger ||
       (flowId !== undefined && flow.id !== flowId) ||
+      (trigger === 'swipe' && flow.swipeDirection && flow.swipeDirection !== swipeDirection) ||
       !flow.conditions.every((condition) => {
         const variable = next.variables.find((item) => item.name === condition.variable);
         return variable && compare(variable.value, condition.operator, condition.value);

@@ -314,6 +314,7 @@ export function generateLvgl(project: Project) {
     }),
   );
   if (legacyNavigation) c.push('static void navigate_event(lv_event_t * e);');
+  let usesSwipe = false;
   const emitInteractionFlags = (
     element: Project['screens'][number]['elements'][number],
     symbol: string,
@@ -324,7 +325,11 @@ export function generateLvgl(project: Project) {
     )
       c.push(`    lv_obj_add_flag(${symbol}, LV_OBJ_FLAG_CLICKABLE);`);
     if (flows.some((flow) => flow.trigger === 'swipe')) {
+      usesSwipe = true;
       c.push(`    lv_obj_remove_flag(${symbol}, LV_OBJ_FLAG_GESTURE_BUBBLE);`);
+      c.push(
+        `    lv_obj_add_event_cb(${symbol}, visualvgl_suppress_swipe_click, LV_EVENT_GESTURE, NULL);`,
+      );
       warnings.push(
         `Swipe on ${element.name} uses LVGL's input gesture thresholds; detection may differ from the editor preview.`,
       );
@@ -394,6 +399,12 @@ export function generateLvgl(project: Project) {
     callbackDefinitions.push(
       `static void ${fn}(lv_event_t * e) {`,
       '    (void)e;',
+      ...(flow.trigger === 'swipe' && flow.swipeDirection
+        ? [
+            '    lv_indev_t * indev = (lv_indev_t *)lv_event_get_param(e);',
+            `    if (!indev || lv_indev_get_gesture_dir(indev) != LV_DIR_${{ left: 'LEFT', right: 'RIGHT', up: 'TOP', down: 'BOTTOM' }[flow.swipeDirection]}) return;`,
+          ]
+        : []),
       ...body.map((line) => `    ${line}`),
       '}',
     );
@@ -431,6 +442,7 @@ export function generateLvgl(project: Project) {
     c.push(
       `static void create_${sn}(void) {`,
       `    screen_${sn} = lv_obj_create(NULL);`,
+      `    lv_obj_remove_flag(screen_${sn}, LV_OBJ_FLAG_SCROLLABLE);`,
       `    lv_obj_set_style_bg_color(screen_${sn}, lv_color_hex(${color(screen.background || '#11161A', screen.name)}), 0);`,
     );
     for (const original of visible) {
@@ -1131,6 +1143,15 @@ export function generateLvgl(project: Project) {
       '    lv_timer_t * timer = (lv_timer_t *)lv_event_get_user_data(e);',
       '    if (lv_event_get_code(e) == LV_EVENT_SCREEN_LOADED) { lv_timer_reset(timer); lv_timer_resume(timer); }',
       '    else if (lv_event_get_code(e) == LV_EVENT_SCREEN_UNLOADED) lv_timer_pause(timer);',
+      '}',
+    );
+  }
+  if (usesSwipe) {
+    callbackDeclarations.unshift('static void visualvgl_suppress_swipe_click(lv_event_t * e);');
+    callbackDefinitions.push(
+      'static void visualvgl_suppress_swipe_click(lv_event_t * e) {',
+      '    lv_indev_t * indev = (lv_indev_t *)lv_event_get_param(e);',
+      '    if (indev) lv_indev_wait_release(indev);',
       '}',
     );
   }

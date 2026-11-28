@@ -9,7 +9,8 @@ import { reparentToFrames, subtreeIds } from '@/application/project/layerTree';
 import { mapNumeric, formatNumeric } from '@/application/features/simulation/numericBinding';
 import { useEditor } from '@/application/state/store';
 import { dispatchPreviewInteraction } from '@/application/features/simulation/previewDispatch';
-import { InteractionTrigger } from '@/application/project/schema';
+import { swipeDirectionFromDelta } from '@/application/features/simulation/gestures';
+import { Interaction, InteractionTrigger } from '@/application/project/schema';
 import {
   AlignmentGuide,
   CanvasTransform,
@@ -141,7 +142,13 @@ export function SvgArtboard({
   const carouselDrag = useRef<{ id: string; y: number; index: number } | null>(null);
   const [carouselIndex, setCarouselIndex] = useState<Record<string, number>>({});
   const activePress = useRef<Element | null>(null);
-  const swipe = useRef<{ element: Element; x: number; y: number; moved: boolean } | null>(null);
+  const swipe = useRef<{
+    element: Element;
+    x: number;
+    y: number;
+    moved: boolean;
+    direction?: Interaction['swipeDirection'];
+  } | null>(null);
   const suppressClick = useRef(false);
   const longPressTimer = useRef<number | null>(null);
   const panning = useRef<{ x: number; y: number; pan: { x: number; y: number } } | null>(null);
@@ -673,6 +680,11 @@ export function SvgArtboard({
       swipe.current &&
       Math.hypot(e.clientX - swipe.current.x, e.clientY - swipe.current.y) >= 30 * zoom
     ) {
+      if (!swipe.current.moved)
+        swipe.current.direction = swipeDirectionFromDelta(
+          e.clientX - swipe.current.x,
+          e.clientY - swipe.current.y,
+        );
       swipe.current.moved = true;
       if (longPressTimer.current !== null) {
         window.clearTimeout(longPressTimer.current);
@@ -904,7 +916,12 @@ export function SvgArtboard({
       swipe.current = null;
       if (gesture.moved || Math.hypot(e.clientX - gesture.x, e.clientY - gesture.y) >= 30 * zoom) {
         suppressClick.current = true;
-        fireInteraction(gesture.element, 'swipe');
+        fireInteraction(
+          gesture.element,
+          'swipe',
+          gesture.direction ??
+            swipeDirectionFromDelta(e.clientX - gesture.x, e.clientY - gesture.y),
+        );
       }
     }
     if (carouselDrag.current) {
@@ -1026,8 +1043,11 @@ export function SvgArtboard({
       ? (editor.runtimeVariables[e.variable] ??
         project.variables.find((v) => v.name === e.variable)?.value)
       : undefined;
-  const fireInteraction = (element: Element, trigger: InteractionTrigger) =>
-    dispatchPreviewInteraction(project, screenId, element.id, trigger);
+  const fireInteraction = (
+    element: Element,
+    trigger: InteractionTrigger,
+    direction?: Interaction['swipeDirection'],
+  ) => dispatchPreviewInteraction(project, screenId, element.id, trigger, undefined, direction);
   const activate = (element: Element) => {
     const explicit = (element.interactions || []).some((flow) => flow.trigger === 'tap');
     if (explicit) fireInteraction(element, 'tap');

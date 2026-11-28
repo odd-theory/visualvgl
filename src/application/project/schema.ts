@@ -45,6 +45,7 @@ export const InteractionSchema = z.object({
   trigger: InteractionTriggerSchema,
   intervalMs: z.number().int().min(10).max(86400000).optional(),
   eventName: z.string().min(1).max(128).optional(),
+  swipeDirection: z.enum(['left', 'right', 'up', 'down']).optional(),
   conditions: z.array(InteractionConditionSchema).default([]),
   actions: z.array(InteractionActionSchema).default([]),
 });

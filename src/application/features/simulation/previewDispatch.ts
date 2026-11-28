@@ -1,4 +1,4 @@
-import type { InteractionTrigger, Project } from '../../project/schema';
+import type { Interaction, InteractionTrigger, Project } from '../../project/schema';
 import { useEditor } from '../../state/store';
 import { executeInteractions, projectRuntimeState } from './interactionRuntime';
 
@@ -9,6 +9,7 @@ export function dispatchPreviewInteraction(
   elementId: string,
   trigger: InteractionTrigger,
   flowId?: string,
+  swipeDirection?: Interaction['swipeDirection'],
 ) {
   const editor = useEditor.getState();
   const runtimeProject = projectRuntimeState(
@@ -16,7 +17,14 @@ export function dispatchPreviewInteraction(
     editor.runtimeVariables,
     editor.runtimeVisibility,
   );
-  const result = executeInteractions(runtimeProject, screenId, elementId, trigger, flowId);
+  const result = executeInteractions(
+    runtimeProject,
+    screenId,
+    elementId,
+    trigger,
+    flowId,
+    swipeDirection,
+  );
   if (result.diagnostics.length) editor.reportRuntimeDiagnostics(result.diagnostics);
   for (const variable of result.project.variables) {
     const before = runtimeProject.variables.find((item) => item.name === variable.name);

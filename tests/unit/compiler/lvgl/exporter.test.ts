@@ -755,6 +755,7 @@ describe('LVGL source export', () => {
       {
         id: 'swipe',
         trigger: 'swipe',
+        swipeDirection: 'left',
         conditions: [],
         actions: [{ type: 'setVariable', variable: 'level', value: 55 }],
       },
@@ -763,6 +764,7 @@ describe('LVGL source export', () => {
       source = result.files['visualvgl_ui.c'];
     expect(source).toContain('LV_EVENT_GESTURE');
     expect(source).toContain('LV_OBJ_FLAG_GESTURE_BUBBLE');
+    expect(source).toContain('lv_indev_get_gesture_dir(indev) != LV_DIR_LEFT');
     expect(source).toContain('visualvgl_set_level(55.0)');
   });
   it('centers exported labels in their layer boxes with explicit clipping diagnostics', () => {

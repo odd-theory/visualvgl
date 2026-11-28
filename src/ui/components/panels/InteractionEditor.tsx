@@ -189,6 +189,28 @@ export function InteractionEditor({ element, project, screenId, onChange }: Prop
               />
             </label>
           )}
+          {flow.trigger === 'swipe' && (
+            <label className="field-label">
+              Swipe direction
+              <select
+                className="field small-field"
+                value={flow.swipeDirection ?? ''}
+                onChange={(event) =>
+                  update(index, {
+                    ...flow,
+                    swipeDirection: (event.target.value ||
+                      undefined) as Interaction['swipeDirection'],
+                  })
+                }
+              >
+                <option value="">Any direction</option>
+                <option value="left">Left</option>
+                <option value="right">Right</option>
+                <option value="up">Up</option>
+                <option value="down">Down</option>
+              </select>
+            </label>
+          )}
           {flow.conditions.map((condition, ci) => (
             <div className="flow-row" key={`condition-${ci}`}>
               <select
