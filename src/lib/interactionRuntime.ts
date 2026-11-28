@@ -1,6 +1,7 @@
 import {Interaction,InteractionAction,InteractionTrigger,Project,Variable} from './model';
 import {findPrototypeTarget} from './prototypeTargets';
 import {normalizeRuntimeValue} from './runtimeValues';
+import {resolveComponentElement} from './components';
 
 export type RuntimeEffect={type:'callback';name:string}|{type:'playSound';assetId:string}|{type:'gpio';pin:number;value:boolean}|{type:'hardwareEvent';name:string};
 export type InteractionResult={project:Project;navigateTo:string|null;navigateFrameId?:string;effects:RuntimeEffect[];diagnostics:string[]};
@@ -11,11 +12,16 @@ const compare=(left:Variable['value'],operator:string,right:Variable['value'])=>
 };
 
 
+/** Overlay transient simulation state on the document without changing the saved project. */
+export function projectRuntimeState(project:Project,values:Record<string,Variable['value']>,visibility:Record<string,boolean>):Project{
+ return {...project,variables:project.variables.map(variable=>({...variable,value:values[variable.name]??variable.value})),screens:project.screens.map(screen=>({...screen,elements:screen.elements.map(element=>({...element,visible:visibility[`${screen.id}:${element.id}`]??element.visible}))}))};
+}
+
 /** Execute a validated interaction without dynamic evaluation or device-side assumptions. */
 export function executeInteractions(project:Project,screenId:string,elementId:string,trigger:InteractionTrigger):InteractionResult{
  let next=project,navigateTo:string|null=null,navigateFrameId:string|undefined;const effects:RuntimeEffect[]=[],diagnostics:string[]=[];
  const screen=project.screens.find(item=>item.id===screenId),element=screen?.elements.find(item=>item.id===elementId);if(!element)return{project,navigateTo,effects,diagnostics:['Interaction source element does not exist.']};
- const flows:Interaction[]=element.interactions||[];
+ const flows:Interaction[]=resolveComponentElement(project,element).interactions||[];
  for(const flow of flows){
   if(flow.trigger!==trigger||!flow.conditions.every(condition=>{const variable=next.variables.find(item=>item.name===condition.variable);return variable&&compare(variable.value,condition.operator,condition.value)}))continue;
   for(const action of flow.actions){const result=applyAction(next,screenId,action);next=result.project;if(result.navigateTo){navigateTo=result.navigateTo;navigateFrameId=result.navigateFrameId}effects.push(...result.effects);diagnostics.push(...result.diagnostics)}

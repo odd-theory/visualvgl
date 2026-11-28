@@ -1,8 +1,21 @@
 import {describe,expect,it} from 'vitest';
-import {executeInteractions} from './interactionRuntime';
+import {executeInteractions,projectRuntimeState} from './interactionRuntime';
 import {starterProject} from './model';
+import {instantiateComponent} from './components';
 
 describe('typed interaction runtime',()=>{
+ it('executes component interactions against each instance’s own layers',()=>{
+  const project=structuredClone(starterProject),base=project.screens[0].elements[0];
+  const root={...base,id:'root',type:'group' as const,interactions:[{id:'tap',trigger:'tap' as const,conditions:[],actions:[{type:'setVisibility' as const,elementId:'child',visible:false}]}]};
+  const component={id:'component',name:'Example',element:root,elements:[{...base,id:'child',parentId:'root'}],properties:{}};project.components=[component];let index=0;const first=instantiateComponent(component,0,0,()=>`id-${++index}`,'First'),second=instantiateComponent(component,100,0,()=>`id-${++index}`,'Second');project.screens[0].elements=[...first,...second];
+  const result=executeInteractions(project,project.screens[0].id,first[0].id,'tap');
+  expect(result.diagnostics).toEqual([]);expect(result.project.screens[0].elements.find(item=>item.id===first[1].id)?.visible).toBe(false);expect(result.project.screens[0].elements.find(item=>item.id===second[1].id)?.visible).toBe(true);
+ });
+ it('applies actions against current preview visibility without changing the saved project',()=>{
+  const project=structuredClone(starterProject),button=project.screens[0].elements[2];button.interactions=[{id:'show',trigger:'tap',conditions:[],actions:[{type:'setVisibility',elementId:'el-title',visible:true}]}];
+  const runtime=projectRuntimeState(project,{level:12},{'screen-1:el-title':false});const result=executeInteractions(runtime,'screen-1',button.id,'tap');
+  expect(runtime.variables[0].value).toBe(12);expect(runtime.screens[0].elements[0].visible).toBe(false);expect(result.project.screens[0].elements[0].visible).toBe(true);expect(project.variables[0].value).toBe(68);
+ });
  it('reports visibility actions that reference deleted layers',()=>{
   const project=structuredClone(starterProject),button=project.screens[0].elements.find(element=>element.type==='button')!;button.interactions=[{id:'flow',trigger:'tap',conditions:[],actions:[{type:'setVisibility',elementId:'deleted',visible:true}]}];const result=executeInteractions(project,'screen-1',button.id,'tap');expect(result.diagnostics).toEqual(['Visibility target deleted does not exist.']);
  });
