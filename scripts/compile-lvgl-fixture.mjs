@@ -92,6 +92,24 @@ try {
   });
   project.screens[0].elements.push({
     ...project.screens[0].elements[0],
+    id: 'square-cap',
+    name: 'Square cap line',
+    type: 'line',
+    x: 10,
+    y: 350,
+    w: 70,
+    h: 8,
+    lineStartX: 0,
+    lineStartY: 4,
+    lineEndX: 70,
+    lineEndY: 4,
+    lineCap: 'square',
+    strokeWidth: 8,
+    stroke: '#ff00ff',
+    visible: true,
+  });
+  project.screens[0].elements.push({
+    ...project.screens[0].elements[0],
     id: 'nested-gradient-frame',
     name: 'Nested gradient frame',
     type: 'group',
@@ -752,6 +770,7 @@ int main(void) {
     assert((pixels[410 * 480 + 205] & 0x001F) > (pixels[410 * 480 + 155] & 0x001F));
     assert(pixels[430 * 480 + 260] == lv_color_to_u16(lv_color_hex(0x00FFFF)));
     assert(pixels[405 * 480 + 312] == lv_color_to_u16(lv_color_hex(0xFFFF00)));
+    assert(pixels[354 * 480 + 8] == lv_color_to_u16(lv_color_hex(0xFF00FF)));
     assert(pixels[425 * 480 + 335] == lv_color_to_u16(lv_color_hex(0x11161A)));
     lv_obj_t * initial = lv_screen_active();
     lv_obj_t * arc = find_class(initial, &lv_arc_class);

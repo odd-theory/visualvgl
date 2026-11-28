@@ -3,6 +3,33 @@ import { generateLvgl } from '../../../../src/application/compiler/lvgl/exporter
 import { starterProject } from '../../../../src/application/project/schema';
 
 describe('LVGL source export', () => {
+  it('matches the editor default round line caps and approximates square caps', () => {
+    const project = structuredClone(starterProject);
+    const base = project.screens[0].elements[0];
+    project.screens[0].elements.push(
+      { ...base, id: 'round-line', name: 'Round line', type: 'line', lineCap: undefined },
+      {
+        ...base,
+        id: 'square-line',
+        name: 'Square line',
+        type: 'line',
+        lineCap: 'square',
+        strokeWidth: 8,
+      },
+    );
+    const output = generateLvgl(project);
+    expect(output.files['visualvgl_ui.c']).toContain(
+      'lv_obj_set_style_line_rounded(round_line, true, LV_PART_MAIN)',
+    );
+    expect(output.files['visualvgl_ui.c']).toContain(
+      'lv_obj_set_style_line_rounded(square_line, false, LV_PART_MAIN)',
+    );
+    expect(
+      output.warnings.some((warning) =>
+        warning.includes('Square line caps on Square line use extended endpoints'),
+      ),
+    ).toBe(true);
+  });
   it('exports supported native-object rotation with an explicit transform warning', () => {
     const project = structuredClone(starterProject);
     const base = project.screens[0].elements[0];

@@ -9,6 +9,7 @@ import { validateExport } from './exportValidation';
 import { triangulatePolygon } from '../../common/geometry/triangulate';
 import { lowerPrototypeProject, prototypeTargets } from '../../features/prototype/targets';
 import { resolveComponentElement } from '../../features/components/componentLibrary';
+import { extendSquareLineCaps } from '../../features/canvas/strokeGeometry';
 
 const id = (value: string) => value.replace(/[^a-zA-Z0-9_]/g, '_').replace(/^[0-9]/, '_$&');
 const cKeywords = new Set([
@@ -851,7 +852,7 @@ export function generateLvgl(project: Project) {
           cx = (sx + ex) / 2 - (dy / length) * curve,
           cy = (sy + ey) / 2 + (dx / length) * curve,
           samples = curve === 0 ? 2 : 25,
-          points = Array.from({ length: samples }, (_, index) => {
+          sampled = Array.from({ length: samples }, (_, index) => {
             const t = index / (samples - 1),
               u = 1 - t;
             return {
@@ -859,6 +860,11 @@ export function generateLvgl(project: Project) {
               y: Math.round(u * u * sy + 2 * u * t * cy + t * t * ey),
             };
           }),
+          squarePoints =
+            element.lineCap === 'square'
+              ? extendSquareLineCaps(sampled, element.strokeWidth)
+              : null,
+          points = squarePoints || sampled,
           minX = Math.min(...points.map((point) => point.x)),
           minY = Math.min(...points.map((point) => point.y)),
           pad = Math.ceil(element.strokeWidth / 2) + 1,
@@ -883,7 +889,7 @@ export function generateLvgl(project: Project) {
           `    lv_obj_set_style_line_color(${en}, lv_color_hex(${lineStroke}), LV_PART_MAIN);`,
           `    lv_obj_set_style_line_width(${en}, ${Math.max(1, Math.round(element.strokeWidth))}, LV_PART_MAIN);`,
           `    lv_obj_set_style_line_opa(${en}, ${Math.round(element.opacity * 255)}, LV_PART_MAIN);`,
-          `    lv_obj_set_style_line_rounded(${en}, ${element.lineCap === 'round' ? 'true' : 'false'}, LV_PART_MAIN);`,
+          `    lv_obj_set_style_line_rounded(${en}, ${!element.lineCap || element.lineCap === 'round' ? 'true' : 'false'}, LV_PART_MAIN);`,
           ...(dash
             ? [
                 `    lv_obj_set_style_line_dash_width(${en}, ${dash}, LV_PART_MAIN);`,
@@ -902,9 +908,13 @@ export function generateLvgl(project: Project) {
             `Needle ${element.name} uses LVGL object transforms and tenths of a degree; target transform support and rendering must be verified.`,
           );
         }
-        if (element.lineCap === 'square')
+        if (element.lineCap === 'square' && !squarePoints)
           warnings.push(
-            `Square line caps on ${element.name} are approximated as butt caps in LVGL 9.2.2.`,
+            `Square line caps on ${element.name} cannot be generated for a zero-length line.`,
+          );
+        else if (element.lineCap === 'square')
+          warnings.push(
+            `Square line caps on ${element.name} use extended endpoints rounded to LVGL pixels${element.strokeStyle && element.strokeStyle !== 'solid' ? '; dash placement may differ' : ''}.`,
           );
       } else if (element.type === 'text') {
         c.push(
