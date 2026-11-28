@@ -102,6 +102,29 @@ describe('editor transactions and selection', () => {
     expect(screens[1].name).toBe('Gauge');
     expect(useEditor.getState().screenId).toBe(second);
   });
+  it('updates legacy navigation in component definitions and instance overrides', () => {
+    const project = structuredClone(starterProject),
+      base = project.screens[0].elements[0];
+    project.screens.push({ id: 'settings', name: 'Settings', elements: [] });
+    project.components = [
+      {
+        id: 'c',
+        name: 'Control',
+        element: { ...base, id: 'root', type: 'group', action: 'Settings' },
+        elements: [{ ...base, id: 'child', parentId: 'root', action: 'Settings' }],
+        properties: {},
+      },
+    ];
+    project.screens[0].elements[0].overrides = { action: 'Settings' };
+    useEditor.getState().setProject(project);
+    useEditor.getState().renameScreen('settings', 'Options');
+    const updated = useEditor.getState().project;
+    expect(updated.components[0].element.action).toBe('Options');
+    expect(updated.components[0].elements?.[0].action).toBe('Options');
+    expect(updated.screens[0].elements[0].overrides?.action).toBe('Options');
+    useEditor.getState().renameScreen('missing', 'Broken');
+    expect(useEditor.getState().project).toEqual(updated);
+  });
   it('preserves the initial screen and legacy navigation when pages are reordered and renamed', () => {
     const project = structuredClone(starterProject);
     project.screens.push({ id: 'settings', name: 'Settings', elements: [] });

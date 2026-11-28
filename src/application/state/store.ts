@@ -1,4 +1,5 @@
 'use client';
+import { renamePage } from '../features/prototype/targets';
 import { create } from 'zustand';
 import { Element, Project, starterProject, Variable, isDeviceScreen } from '../project/schema';
 import { widgetDefaultSize } from '../features/widgets/widgetRegistry';
@@ -265,27 +266,9 @@ export const useEditor = create<EditorState>((set, get) => ({
     set({ screenId: id, selected: null, selectedIds: [] });
   },
   renameScreen: (id, name) => {
-    const normalized = name.trim();
-    if (!normalized) return;
-    get().mutate((project) =>
-      project.screens.some(
-        (screen) => screen.id !== id && screen.name.toLowerCase() === normalized.toLowerCase(),
-      )
-        ? project
-        : {
-            ...project,
-            screens: project.screens
-              .map((screen) => (screen.id === id ? { ...screen, name: normalized } : screen))
-              .map((screen) => ({
-                ...screen,
-                elements: screen.elements.map((element) =>
-                  element.action === project.screens.find((item) => item.id === id)?.name
-                    ? { ...element, action: normalized }
-                    : element,
-                ),
-              })),
-          },
-    );
+    const current = get().project,
+      next = renamePage(current, id, name);
+    if (next !== current) get().mutate(() => next);
   },
   moveScreen: (id, index) =>
     get().mutate((project) => {

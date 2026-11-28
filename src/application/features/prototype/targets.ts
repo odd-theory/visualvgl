@@ -58,6 +58,44 @@ export function frameMembers(project: Project, target: PrototypeTarget): Element
   });
 }
 
+/** Keep legacy name-based links consistent while documents are migrated to ID-based interactions. */
+export function renamePage(project: Project, id: string, name: string): Project {
+  const normalized = name.trim(),
+    target = project.screens.find((page) => page.id === id);
+  if (
+    !target ||
+    !normalized ||
+    project.screens.some(
+      (page) => page.id !== id && page.name.toLowerCase() === normalized.toLowerCase(),
+    )
+  )
+    return project;
+  const update = (element: Element): Element => {
+    const overrides =
+      element.overrides?.action === target.name
+        ? { ...element.overrides, action: normalized }
+        : element.overrides;
+    return {
+      ...element,
+      action: element.action === target.name ? normalized : element.action,
+      overrides,
+    };
+  };
+  return {
+    ...project,
+    screens: project.screens.map((page) => ({
+      ...page,
+      name: page.id === id ? normalized : page.name,
+      elements: page.elements.map(update),
+    })),
+    components: project.components.map((component) => ({
+      ...component,
+      element: update(component.element),
+      elements: component.elements?.map(update),
+    })),
+  };
+}
+
 /** Lower frame screens into the existing LVGL screen representation. */
 export function lowerPrototypeProject(project: Project, strict = true): Project {
   const targets = prototypeTargets(project);
