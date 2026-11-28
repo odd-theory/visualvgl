@@ -14,6 +14,37 @@ import {
 import { generateLvgl } from '../../../../src/application/compiler/lvgl/exporter';
 
 describe('component resolution', () => {
+  it('rejects updating a component whose source interaction targets a deleted layer', () => {
+    const project = structuredClone(starterProject);
+    const base = project.screens[0].elements[0];
+    const component = {
+      id: 'c',
+      name: 'C',
+      element: { ...base, id: 'root', type: 'group' as const },
+      elements: [],
+      properties: {},
+    };
+    let id = 0;
+    const makeId = () => `instance-${++id}`;
+    const source = instantiateComponent(component, 0, 0, makeId, 'Source');
+    source[0].overrides = {
+      interactions: [
+        {
+          id: 'hide',
+          trigger: 'tap',
+          conditions: [],
+          actions: [{ type: 'setVisibility', elementId: 'deleted', visible: false }],
+        },
+      ],
+    };
+    project.components = [component];
+    project.screens[0].elements = source;
+    const before = structuredClone(project);
+    expect(() =>
+      updateComponentFromInstance(project, project.screens[0].id, source[0].id, makeId),
+    ).toThrow('targets a missing layer');
+    expect(project).toEqual(before);
+  });
   it('retains a removed child when an instance override still targets it', () => {
     const project = structuredClone(starterProject);
     const base = project.screens[0].elements[0];

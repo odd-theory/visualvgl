@@ -294,6 +294,14 @@ export function updateComponentFromInstance(
     descendantIds = subtreeIds(screen.elements, [element.id]);
   descendantIds.delete(element.id);
   const children = screen.elements.filter((item) => descendantIds.has(item.id));
+  const screenIds = new Set(screen.elements.map((item) => item.id));
+  for (const item of [element, ...children])
+    for (const flow of item.interactions || [])
+      for (const action of flow.actions)
+        if (action.type === 'setVisibility' && !screenIds.has(action.elementId))
+          throw new Error(
+            `Interaction on ${item.name} targets a missing layer. Repair it before updating the component.`,
+          );
   if (children.some((item) => item.componentId))
     throw new Error(
       'Updating a component containing another component instance is not supported yet. Detach the nested instance first; the component has not been changed.',
