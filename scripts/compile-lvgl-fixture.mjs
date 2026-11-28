@@ -246,6 +246,7 @@ try {
   const compileArc = project.screens[0].elements.find((element) => element.type === 'arc');
   Object.assign(compileArc, {
     opacity: 0.5,
+    valueThreshold: { at: 75, color: '#ff0000' },
     bindingMap: { inputMin: 0, inputMax: 100, outputMin: 0, outputMax: 8000, clamp: true },
     numberFormat: { decimals: 1, prefix: '', suffix: ' rpm' },
     arcStartAngle: 200,
@@ -336,6 +337,17 @@ try {
         actions: [{ type: 'setVariable', variable: 'enabled', value: false }],
       },
     ],
+  });
+  project.screens[0].elements.push({
+    ...project.screens[0].elements[0],
+    id: 'threshold-label',
+    name: 'Threshold label',
+    type: 'text',
+    x: 620,
+    y: 180,
+    variable: 'level',
+    valueThreshold: { at: 75, color: '#ff0000' },
+    visible: true,
   });
   project.screens[0].elements.push({
     ...project.screens[0].elements[0],
@@ -838,6 +850,10 @@ int main(void) {
     assert(lv_obj_get_style_radius(button, LV_PART_MAIN) == 8);
     lv_obj_t * title = find_label(initial, "Welcome");
     lv_obj_t * message = find_label(initial, "Ready");
+    lv_obj_t * threshold_label = find_label(initial, "68");
+    assert(threshold_label);
+    assert(lv_color_eq(lv_obj_get_style_text_color(threshold_label, LV_PART_MAIN), lv_color_hex(0xEAF0EE)));
+    assert(lv_color_eq(lv_obj_get_style_arc_color(arc, LV_PART_INDICATOR), lv_color_hex(0xB5EC64)));
     assert(title && message && lv_obj_has_flag(title, LV_OBJ_FLAG_HIDDEN));
     assert(lv_obj_get_style_text_font(message, LV_PART_MAIN) == &lv_font_montserrat_16);
     lv_obj_t * group_label = find_label(initial, "Inside");
@@ -885,9 +901,13 @@ int main(void) {
     assert(visualvgl_get_level() == 100);
     assert(lv_arc_get_value(arc) == 8000);
     assert(lv_slider_get_value(slider) == 100);
+    assert(lv_color_eq(lv_obj_get_style_text_color(threshold_label, LV_PART_MAIN), lv_color_hex(0xFF0000)));
+    assert(lv_color_eq(lv_obj_get_style_arc_color(arc, LV_PART_INDICATOR), lv_color_hex(0xFF0000)));
     assert(!lv_obj_has_flag(button, LV_OBJ_FLAG_GESTURE_BUBBLE));
     assert(lv_obj_send_event(button, LV_EVENT_GESTURE, NULL) == LV_RESULT_OK);
     assert(visualvgl_get_level() == 55);
+    assert(lv_color_eq(lv_obj_get_style_text_color(threshold_label, LV_PART_MAIN), lv_color_hex(0xEAF0EE)));
+    assert(lv_color_eq(lv_obj_get_style_arc_color(arc, LV_PART_INDICATOR), lv_color_hex(0xB5EC64)));
     assert(visualvgl_get_direction_value() == 0);
     lv_area_t button_area;
     lv_obj_get_coords(button, &button_area);
