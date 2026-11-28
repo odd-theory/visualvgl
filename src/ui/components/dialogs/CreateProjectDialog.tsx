@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { starterProject, type Project } from '@/application/project/schema';
 import { useAppDialog } from './AppDialog';
+import { CapabilityFields } from '../controls/CapabilityFields';
 
 export function CreateProjectDialog({
   onClose,
@@ -14,9 +15,12 @@ export function CreateProjectDialog({
   const [newName, setNewName] = useState('New Interface');
   const [shape, setShape] = useState<Project['display']['shape']>('circular');
   const [dim, setDim] = useState({ width: 480, height: 480 });
+  const [capabilities, setCapabilities] = useState<NonNullable<Project['display']['capabilities']>>(
+    {},
+  );
   return (
     <div className="modal-backdrop">
-      <div className="modal">
+      <div className="modal" style={{ maxHeight: 'calc(100vh - 32px)', overflowY: 'auto' }}>
         <h2>Create a display project</h2>
         <p>Set a project name and target screen profile.</p>
         <label className="field-label">Project name</label>
@@ -51,6 +55,7 @@ export function CreateProjectDialog({
           <option value="rectangular">Rectangular</option>
           <option value="rounded">Rounded rectangle</option>
         </select>
+        <CapabilityFields value={capabilities} onChange={setCapabilities} />
         <div className="modal-actions">
           <button className="pill-btn" onClick={() => onClose()}>
             Cancel
@@ -61,7 +66,7 @@ export function CreateProjectDialog({
               const p = {
                 ...starterProject,
                 name: newName,
-                display: { ...starterProject.display, ...dim, shape },
+                display: { ...starterProject.display, ...dim, shape, capabilities },
                 screens: [
                   {
                     id: crypto.randomUUID(),

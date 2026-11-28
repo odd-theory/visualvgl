@@ -2,6 +2,7 @@
 import { downloadText } from '@/ui/utils/download';
 import { convertWheelToLayers } from '@/application/features/widgets/convertWheel';
 import { ColorField } from '../controls/ColorField';
+import { CapabilityFields } from '../controls/CapabilityFields';
 import {
   applyBooleanOperation,
   type BooleanOperation,
@@ -866,7 +867,16 @@ function Editor() {
               <ChevronDown size={12} />
             </button>
             {profileOpen && (
-              <div className="sim-panel" style={{ top: 38, right: 0, width: 230 }}>
+              <div
+                className="sim-panel"
+                style={{
+                  top: 38,
+                  right: 0,
+                  width: 230,
+                  maxHeight: 'calc(100vh - 80px)',
+                  overflowY: 'auto',
+                }}
+              >
                 <h4>Display profile</h4>
                 <div className="field-row">
                   <input
@@ -909,6 +919,12 @@ function Editor() {
                   <option value="rectangular">Rectangular</option>
                   <option value="rounded">Rounded</option>
                 </select>
+                <CapabilityFields
+                  value={project.display.capabilities}
+                  onChange={(capabilities) =>
+                    state.mutate((p) => ({ ...p, display: { ...p.display, capabilities } }))
+                  }
+                />
                 {!preview && (
                   <button
                     className="pill-btn"

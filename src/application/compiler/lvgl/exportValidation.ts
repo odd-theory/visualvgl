@@ -213,6 +213,14 @@ export function validateExport(project: Project): ExportDiagnostic[] {
             'invalid-event-name',
             'Hardware event names must contain no null character and at most 255 UTF-8 bytes.',
           );
+        if (
+          flow.trigger === 'hardwareEvent' &&
+          project.display.capabilities?.hardwareInput === false
+        )
+          fail(
+            'unavailable-hardware',
+            'Hardware input is disabled in the display profile. Enable it or remove this trigger.',
+          );
         for (const condition of flow.conditions) {
           const variable = variables.get(condition.variable);
           if (
@@ -225,6 +233,16 @@ export function validateExport(project: Project): ExportDiagnostic[] {
             fail('unsupported-condition', `Condition on ${condition.variable} cannot be exported.`);
         }
         for (const action of flow.actions) {
+          if (action.type === 'playSound' && project.display.capabilities?.audio === false)
+            fail(
+              'unavailable-hardware',
+              'Audio is disabled in the display profile. Enable it or remove this action.',
+            );
+          if (action.type === 'gpio' && project.display.capabilities?.gpio === false)
+            fail(
+              'unavailable-hardware',
+              'GPIO is disabled in the display profile. Enable it or remove this action.',
+            );
           if (action.type === 'gpio' && action.pin > 4294967295)
             fail(
               'invalid-hardware-action',

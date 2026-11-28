@@ -3,6 +3,36 @@ import { starterProject, parseProject } from '../../../../src/application/projec
 import { validateExport } from '../../../../src/application/compiler/lvgl/exportValidation';
 
 describe('export preflight', () => {
+  it('blocks actions for explicitly unavailable capabilities while allowing unknown targets', () => {
+    const project = structuredClone(starterProject);
+    const button = project.screens[0].elements.find((item) => item.type === 'button')!;
+    button.interactions = [
+      {
+        id: 'audio',
+        trigger: 'tap',
+        conditions: [],
+        actions: [
+          { type: 'playSound', assetId: 'confirm' },
+          { type: 'gpio', pin: 2, value: true },
+        ],
+      },
+      { id: 'input', trigger: 'hardwareEvent', eventName: 'button_a', conditions: [], actions: [] },
+    ];
+    expect(validateExport(project).some((item) => item.code === 'unavailable-hardware')).toBe(
+      false,
+    );
+    project.display.capabilities = { audio: false, gpio: false, hardwareInput: false };
+    expect(parseProject(JSON.parse(JSON.stringify(project))).display.capabilities).toEqual(
+      project.display.capabilities,
+    );
+    expect(
+      validateExport(project).filter((item) => item.code === 'unavailable-hardware'),
+    ).toHaveLength(3);
+    project.display.capabilities = { audio: true, gpio: true, hardwareInput: true };
+    expect(validateExport(project).some((item) => item.code === 'unavailable-hardware')).toBe(
+      false,
+    );
+  });
   it('rejects hardware arguments that the integration interface cannot represent', () => {
     const project = structuredClone(starterProject);
     const button = project.screens[0].elements.find((item) => item.type === 'button')!;

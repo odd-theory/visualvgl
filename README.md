@@ -52,3 +52,5 @@ The fixture syntax-checks generated C using Clang `-std=c99 -Wall -Wextra -Werro
 Next.js routes live in `src/app`; the editor UI is organized under `src/ui/components` by canvas, controls, dialogs, and panels. The `src/application` tree contains hooks, shared types, project schema and layers, feature logic, LVGL compilation, persistence, and editor state. Tests are kept separately under `tests`.
 
 Device-frame export currently requires unrotated frames matching the project display dimensions. Frame borders and opacity are not exported; differing frame/display shapes receive a warning. Generated frame code is linked and exercised in a headless LVGL fixture, but it has not been verified against a physical device or a pixel-identical LVGL simulator.
+
+Display profiles can declare audio output, GPIO output and external hardware input as available, unavailable or unspecified. Export blocks interactions that require explicitly unavailable capabilities and reports the target hooks that must be implemented. Existing projects default to unspecified capabilities.

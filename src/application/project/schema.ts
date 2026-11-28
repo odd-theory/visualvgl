@@ -239,6 +239,13 @@ const DisplaySchema = z.object({
   colorDepth: z.number().int().positive(),
   orientation: z.enum(['landscape', 'portrait']),
   touch: z.boolean(),
+  capabilities: z
+    .object({
+      audio: z.boolean().optional(),
+      gpio: z.boolean().optional(),
+      hardwareInput: z.boolean().optional(),
+    })
+    .optional(),
 });
 const ProjectBaseSchema = z.object({
   schemaVersion: z.literal(2),
