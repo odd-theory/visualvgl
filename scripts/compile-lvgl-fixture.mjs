@@ -203,6 +203,7 @@ try {
     id: 'message-label',
     name: 'Message label',
     type: 'text',
+    fontSize: 16,
     variable: 'message',
     visible: true,
     interactions: [
@@ -568,6 +569,7 @@ try {
       '-Wextra',
       '-Werror',
       '-DLV_CONF_SKIP',
+      '-DLV_FONT_MONTSERRAT_16=1',
       '-I',
       join(lvglRoot, 'src'),
       join(fixture, 'visualvgl_ui.c'),
@@ -673,6 +675,7 @@ int main(void) {
     lv_obj_t * title = find_label(initial, "Welcome");
     lv_obj_t * message = find_label(initial, "Ready");
     assert(title && message && lv_obj_has_flag(title, LV_OBJ_FLAG_HIDDEN));
+    assert(lv_obj_get_style_text_font(message, LV_PART_MAIN) == &lv_font_montserrat_16);
     lv_obj_t * group_label = find_label(initial, "Inside");
     lv_obj_t * hidden_child = find_label(initial, "Hidden child");
     assert(group_label && hidden_child);
@@ -786,6 +789,7 @@ int main(void) {
       '-O0',
       '-w',
       '-DLV_CONF_SKIP',
+      '-DLV_FONT_MONTSERRAT_16=1',
       '-I',
       lvglRoot,
       '-I',
