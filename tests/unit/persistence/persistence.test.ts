@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { starterProject } from '../../../src/project/schema';
+import { starterProject } from '../../../src/application/project/schema';
 
 const fake = vi.hoisted(() => ({
   stores: new Map<string, Map<IDBValidKey, unknown>>(),
@@ -57,7 +57,7 @@ describe('local project library', () => {
   it('migrates the previous active project without deleting its original record', async () => {
     fake.stores.set('projects', new Map([['active', structuredClone(starterProject)]]));
     fake.version = 1;
-    const storage = await import('../../../src/persistence/persistence');
+    const storage = await import('../../../src/application/persistence/persistence');
     const project = await storage.loadProject();
     expect(project?.name).toBe(starterProject.name);
     expect(fake.stores.get('projects')?.has('active')).toBe(true);
@@ -65,7 +65,7 @@ describe('local project library', () => {
     expect(storage.activeProjectId()).toBeTruthy();
   });
   it('keeps projects separate when saving and switching', async () => {
-    const storage = await import('../../../src/persistence/persistence'),
+    const storage = await import('../../../src/application/persistence/persistence'),
       first = await storage.createLocalProject(structuredClone(starterProject)),
       second = await storage.createLocalProject({
         ...structuredClone(starterProject),
@@ -82,7 +82,7 @@ describe('local project library', () => {
   it('preserves invalid saved data for recovery', async () => {
     fake.stores.set('projects', new Map([['active', { invalid: true }]]));
     fake.version = 1;
-    const storage = await import('../../../src/persistence/persistence');
+    const storage = await import('../../../src/application/persistence/persistence');
     await expect(storage.loadProject()).rejects.toThrow('preserved');
     expect(await storage.readSavedProject()).toEqual({ invalid: true });
   });

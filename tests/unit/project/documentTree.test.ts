@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { starterProject, ProjectSchema } from '../../../src/project/schema';
+import { starterProject, ProjectSchema } from '../../../src/application/project/schema';
 import {
   deleteLayers,
   groupLayers,
   reorderLayer,
   reparentToFrames,
   ungroupLayer,
-} from '../../../src/project/layerTree';
+} from '../../../src/application/project/layerTree';
 
 describe('document hierarchy commands', () => {
   it('reorders only among siblings and moves group descendants as one block', () => {

@@ -1,7 +1,7 @@
 'use client';
-import { useCanvasPreferences } from '@/hooks/useCanvasPreferences';
-import type { DrawTool } from '@/types/editor';
-import { createGaugeScale } from '@/features/gauges/gaugePreset';
+import { useCanvasPreferences } from '@/application/hooks/useCanvasPreferences';
+import type { DrawTool } from '@/application/types/editor';
+import { createGaugeScale } from '@/application/features/gauges/gaugePreset';
 import { createPortal } from 'react-dom';
 import { NumberScrub } from './controls/NumberScrub';
 import { ColorField } from './controls/ColorField';
@@ -22,14 +22,14 @@ import {
   reparentToFrames,
   subtreeIds,
   ungroupLayer,
-} from '@/project/layerTree';
+} from '@/application/project/layerTree';
 import { ExportDialog } from './dialogs/ExportDialog';
 import { ProjectLibrary } from './dialogs/ProjectLibrary';
 import {
   prototypeTargets,
   findPrototypeTarget,
   lowerPrototypeProject,
-} from '@/features/prototype/targets';
+} from '@/application/features/prototype/targets';
 import { AppDialogProvider, useAppDialog } from './dialogs/AppDialog';
 import {
   createComponentFromSelection,
@@ -39,7 +39,7 @@ import {
   remapLayerReferences,
   removeComponent,
   resolveComponentElement,
-} from '@/features/components/componentLibrary';
+} from '@/application/features/components/componentLibrary';
 import { SvgArtboard } from './canvas/SvgArtboard';
 import {
   clearProjectStorage,
@@ -51,9 +51,9 @@ import {
   listLocalProjects,
   readSavedProject,
   saveProject,
-} from '@/persistence/persistence';
+} from '@/application/persistence/persistence';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useEditor } from '@/state/store';
+import { useEditor } from '@/application/state/store';
 import {
   ComponentSchema,
   Element,
@@ -62,9 +62,13 @@ import {
   isDeviceScreen,
   parseProject,
   starterProject,
-} from '@/project/schema';
-import { widgetRegistry, widgetTypes } from '@/features/widgets/widgetRegistry';
-import { lineGeometryPatch, lineMetrics, pathFromNodes } from '@/features/canvas/geometry';
+} from '@/application/project/schema';
+import { widgetRegistry, widgetTypes } from '@/application/features/widgets/widgetRegistry';
+import {
+  lineGeometryPatch,
+  lineMetrics,
+  pathFromNodes,
+} from '@/application/features/canvas/geometry';
 import {
   ArrowDownToLine,
   ArrowUpFromLine,

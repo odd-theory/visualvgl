@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createGaugeScale } from '../../../../src/features/gauges/gaugePreset';
-import { generateLvgl } from '../../../../src/compiler/lvgl/exporter';
-import { starterProject } from '../../../../src/project/schema';
+import { createGaugeScale } from '../../../../src/application/features/gauges/gaugePreset';
+import { generateLvgl } from '../../../../src/application/compiler/lvgl/exporter';
+import { starterProject } from '../../../../src/application/project/schema';
 
 describe('editable gauge scale preset', () => {
   it('builds a grouped scale with individual editable ticks and labels that exports', () => {

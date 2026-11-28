@@ -1,14 +1,17 @@
 'use client';
-import type { DrawTool } from '@/types/editor';
+import type { DrawTool } from '@/application/types/editor';
 import { useEffect, useId, useRef, useState } from 'react';
-import { Element, isDeviceScreen } from '@/project/schema';
-import { resolveComponentElement } from '@/features/components/componentLibrary';
-import { findPrototypeTarget } from '@/features/prototype/targets';
-import { reparentToFrames, subtreeIds } from '@/project/layerTree';
-import { mapNumeric, formatNumeric } from '@/features/simulation/numericBinding';
-import { useEditor } from '@/state/store';
-import { executeInteractions, projectRuntimeState } from '@/features/simulation/interactionRuntime';
-import { InteractionTrigger } from '@/project/schema';
+import { Element, isDeviceScreen } from '@/application/project/schema';
+import { resolveComponentElement } from '@/application/features/components/componentLibrary';
+import { findPrototypeTarget } from '@/application/features/prototype/targets';
+import { reparentToFrames, subtreeIds } from '@/application/project/layerTree';
+import { mapNumeric, formatNumeric } from '@/application/features/simulation/numericBinding';
+import { useEditor } from '@/application/state/store';
+import {
+  executeInteractions,
+  projectRuntimeState,
+} from '@/application/features/simulation/interactionRuntime';
+import { InteractionTrigger } from '@/application/project/schema';
 import {
   AlignmentGuide,
   CanvasTransform,
@@ -22,8 +25,8 @@ import {
   pathFromNodes,
   snapTranslation,
   transformElement,
-} from '@/features/canvas/geometry';
-import { PathNode } from '@/project/schema';
+} from '@/application/features/canvas/geometry';
+import { PathNode } from '@/application/project/schema';
 
 type Drag = CanvasTransform & { id: string; members: Element[]; moved: boolean };
 const edgeHandles = [

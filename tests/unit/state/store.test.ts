@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { starterProject } from '../../../src/project/schema';
-import { useEditor } from '../../../src/state/store';
+import { starterProject } from '../../../src/application/project/schema';
+import { useEditor } from '../../../src/application/state/store';
 
 describe('editor transactions and selection', () => {
   beforeEach(() => useEditor.getState().setProject(structuredClone(starterProject)));

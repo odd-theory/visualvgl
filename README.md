@@ -28,7 +28,9 @@ Next.js can be deployed to Vercel. Projects remain in the browser unless exporte
 
 ## LVGL export verification
 
-Run the TypeScript suite with `npm test` and `npm run typecheck`. With a pinned LVGL 9.2.2 checkout available, run:
+Run `npm test` for the unit and IndexedDB integration suites, `npm run lint` for ESLint, `npm run format:check` for Prettier, and `npm run typecheck` for TypeScript. To run the browser scenarios locally, install Chromium with `npx playwright install chromium`, then run `npm run test:e2e`; the Playwright server starts automatically. CI runs these checks and browser scenarios separately.
+
+With a pinned LVGL 9.2.2 checkout available, run:
 
 ```sh
 LVGL_ROOT=/path/to/lvgl npm run test:lvgl
@@ -47,6 +49,6 @@ The fixture syntax-checks generated C using Clang `-std=c99 -Wall -Wextra -Werro
 
 ## Architecture
 
-Next.js routes live in `src/app`; the editor UI is organized under `src/components` by canvas, controls, dialogs, and panels. Shared hooks and types live in `src/hooks` and `src/types`. Project schema and layer hierarchy live in `src/project`; canvas geometry, reusable components, prototypes, gauges, and simulation live in named folders under `src/features`, C generation and validation in `src/compiler/lvgl`, persistence in `src/persistence`, and editor state in `src/state`. Tests are kept separately under `tests`.
+Next.js routes live in `src/app`; the editor UI is organized under `src/ui/components` by canvas, controls, dialogs, and panels. The `src/application` tree contains hooks, shared types, project schema and layers, feature logic, LVGL compilation, persistence, and editor state. Tests are kept separately under `tests`.
 
 Device-frame export currently requires unrotated frames matching the project display dimensions. Frame borders and opacity are not exported; differing frame/display shapes receive a warning. Generated frame code is linked and exercised in a headless LVGL fixture, but it has not been verified against a physical device or a pixel-identical LVGL simulator.

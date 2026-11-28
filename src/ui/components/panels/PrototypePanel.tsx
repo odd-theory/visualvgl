@@ -1,7 +1,7 @@
 'use client';
 import { ArrowRight, MousePointer2, Plus } from 'lucide-react';
-import { Element, Project, isDeviceScreen } from '@/project/schema';
-import { findPrototypeTarget } from '@/features/prototype/targets';
+import { Element, Project, isDeviceScreen } from '@/application/project/schema';
+import { findPrototypeTarget } from '@/application/features/prototype/targets';
 import { InteractionEditor } from './InteractionEditor';
 
 export function PrototypePanel({

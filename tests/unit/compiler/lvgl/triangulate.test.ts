@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { triangulatePolygon } from '../../../../src/compiler/lvgl/triangulate';
+import { triangulatePolygon } from '../../../../src/application/compiler/lvgl/triangulate';
 describe('polygon triangulation', () => {
   it('preserves area of concave polygons in either winding', () => {
     const p = [

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { starterProject, parseProject } from '../../../../src/project/schema';
-import { validateExport } from '../../../../src/compiler/lvgl/exportValidation';
+import { starterProject, parseProject } from '../../../../src/application/project/schema';
+import { validateExport } from '../../../../src/application/compiler/lvgl/exportValidation';
 
 describe('export preflight', () => {
   it('identifies missing bindings and unsupported triggers at the affected layer', () => {

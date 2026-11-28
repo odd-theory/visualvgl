@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   executeInteractions,
   projectRuntimeState,
-} from '../../../../src/features/simulation/interactionRuntime';
-import { starterProject } from '../../../../src/project/schema';
-import { instantiateComponent } from '../../../../src/features/components/componentLibrary';
+} from '../../../../src/application/features/simulation/interactionRuntime';
+import { starterProject } from '../../../../src/application/project/schema';
+import { instantiateComponent } from '../../../../src/application/features/components/componentLibrary';
 
 describe('typed interaction runtime', () => {
   it('executes component interactions against each instance’s own layers', () => {

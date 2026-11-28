@@ -1,10 +1,10 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
-import { useEditor } from '@/state/store';
+import { useEditor } from '@/application/state/store';
 import { useAppDialog } from '../dialogs/AppDialog';
 import { ColorField } from '../controls/ColorField';
-import { Element, Project, Variable } from '@/project/schema';
+import { Element, Project, Variable } from '@/application/project/schema';
 
 function renameElementReferences(element: Element, from: string, to: string): Element {
   return {

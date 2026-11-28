@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Copy, FolderOpen, Pencil, Trash2, X } from 'lucide-react';
-import { listLocalProjects, type LocalProject } from '@/persistence/persistence';
+import { listLocalProjects, type LocalProject } from '@/application/persistence/persistence';
 import { useAppDialog } from './AppDialog';
 
 export function ProjectLibrary({

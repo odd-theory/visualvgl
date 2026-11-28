@@ -10,8 +10,8 @@ import {
   nodesFromPolyline,
   pathFromNodes,
   transformElement,
-} from '../../../../src/features/canvas/geometry';
-import { starterProject } from '../../../../src/project/schema';
+} from '../../../../src/application/features/canvas/geometry';
+import { starterProject } from '../../../../src/application/project/schema';
 
 const element = () =>
   structuredClone(starterProject.screens[0].elements.find((e) => e.type === 'button')!);

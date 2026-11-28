@@ -1,5 +1,5 @@
 'use client';
-import type { Element, Variable } from '@/project/schema';
+import type { Element, Variable } from '@/application/project/schema';
 import { NumberScrub } from './NumberScrub';
 export function NumericBindingEditor({
   element,

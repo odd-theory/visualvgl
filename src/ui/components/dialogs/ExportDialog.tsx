@@ -2,10 +2,13 @@
 import { useMemo, useState } from 'react';
 import JSZip from 'jszip';
 import { AlertCircle, AlertTriangle, CheckCircle2, Download, X } from 'lucide-react';
-import { isDeviceScreen, type Project } from '@/project/schema';
-import { generateLvgl } from '@/compiler/lvgl/exporter';
-import { validateExport, type ExportDiagnostic } from '@/compiler/lvgl/exportValidation';
-import { lowerPrototypeProject, prototypeTargets } from '@/features/prototype/targets';
+import { isDeviceScreen, type Project } from '@/application/project/schema';
+import { generateLvgl } from '@/application/compiler/lvgl/exporter';
+import {
+  validateExport,
+  type ExportDiagnostic,
+} from '@/application/compiler/lvgl/exportValidation';
+import { lowerPrototypeProject, prototypeTargets } from '@/application/features/prototype/targets';
 
 function guidance(item: ExportDiagnostic): string | undefined {
   switch (item.code) {

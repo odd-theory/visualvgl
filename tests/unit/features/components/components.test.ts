@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { starterProject } from '../../../../src/project/schema';
+import { starterProject } from '../../../../src/application/project/schema';
 import {
   createComponentFromSelection,
   detachComponent,
@@ -8,8 +8,8 @@ import {
   propagateComponentChildren,
   removeComponent,
   resolveComponentElement,
-} from '../../../../src/features/components/componentLibrary';
-import { generateLvgl } from '../../../../src/compiler/lvgl/exporter';
+} from '../../../../src/application/features/components/componentLibrary';
+import { generateLvgl } from '../../../../src/application/compiler/lvgl/exporter';
 
 describe('component resolution', () => {
   it('propagates child default changes while preserving instance edits and identity', () => {
