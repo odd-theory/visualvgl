@@ -36,7 +36,7 @@ With a pinned LVGL 9.2.2 checkout available, run:
 LVGL_ROOT=/path/to/lvgl npm run test:lvgl
 ```
 
-The fixture syntax-checks generated C using Clang `-std=c99 -Wall -Wextra -Werror`, links it with LVGL 9.2.2 sources, and runs a headless host application. It checks frame navigation, visibility, mapped arc and slider updates, typed variables, interaction callbacks, a generated gesture event, and selected primitive pixels. This does not test the ESP32-P4, display driver, or visual parity. CI checks out LVGL tag `v9.2.2` and runs the same fixture.
+The fixture syntax-checks generated C using Clang `-std=c99 -Wall -Wextra -Werror`, links it with LVGL 9.2.2 sources, and runs a headless host application. It checks frame navigation, nested-group visibility, mapped arc and slider updates, typed variables, interaction callbacks, a generated gesture event, and selected primitive pixels. This does not test the ESP32-P4, display driver, or visual parity. CI checks out LVGL tag `v9.2.2` and runs the same fixture.
 
 ## Known gaps
 

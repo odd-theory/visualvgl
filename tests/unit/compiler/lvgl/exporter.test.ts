@@ -267,7 +267,39 @@ describe('LVGL source export', () => {
     expect(source).toContain('lv_obj_set_style_line_dash_width(dash_line');
     expect(source).toContain('triangle_points');
   });
-  it('omits hidden group contents as a unit without emitting a black backing object', () => {
+  it('creates nested parents before children and uses parent-relative geometry', () => {
+    const project = structuredClone(starterProject),
+      base = project.screens[0].elements[0];
+    const group = {
+      ...base,
+      id: 'group',
+      name: 'Parent group',
+      type: 'group' as const,
+      x: 100,
+      y: 100,
+      w: 120,
+      h: 80,
+    };
+    const child = {
+      ...base,
+      id: 'child',
+      name: 'Child label',
+      parentId: 'group',
+      x: 180,
+      y: 120,
+      w: 50,
+      h: 20,
+    };
+    project.screens[0].elements = [child, group];
+    const source = generateLvgl(project).files['visualvgl_ui.c'];
+    expect(source.indexOf('lv_obj_t * parent_group')).toBeLessThan(
+      source.indexOf('lv_obj_t * child_label'),
+    );
+    expect(source).toContain('lv_label_create(parent_group)');
+    expect(source).toContain('lv_obj_set_pos(child_label, 80, 30 - lv_font_get_line_height');
+    expect(source).toContain('lv_obj_add_flag(parent_group, LV_OBJ_FLAG_OVERFLOW_VISIBLE)');
+  });
+  it('keeps hidden group contents in a transparent parent container', () => {
     const project = structuredClone(starterProject),
       child = project.screens[0].elements[0];
     child.parentId = 'hidden-group';
@@ -280,8 +312,9 @@ describe('LVGL source export', () => {
       visible: false,
     });
     const source = generateLvgl(project).files['visualvgl_ui.c'];
-    expect(source).not.toContain('lv_obj_t * hidden_group =');
-    expect(source).not.toContain('lv_label_set_text(welcome');
+    expect(source).toContain('lv_obj_remove_style_all(hidden_group)');
+    expect(source).toContain('lv_obj_add_flag(hidden_group, LV_OBJ_FLAG_HIDDEN)');
+    expect(source).toContain('lv_label_create(hidden_group)');
   });
   it('emits real LVGL screen navigation callbacks', () => {
     const project = structuredClone(starterProject);
@@ -362,7 +395,7 @@ describe('LVGL source export', () => {
       'lv_slider_set_value(binding_screen_1_slider, (int32_t)value, LV_ANIM_OFF)',
     );
   });
-  it('refuses visibility actions targeting a group', () => {
+  it('emits visibility actions targeting a group', () => {
     const project = structuredClone(starterProject),
       button = project.screens[0].elements.find((item) => item.type === 'button')!,
       target = project.screens[0].elements[0];
@@ -375,7 +408,8 @@ describe('LVGL source export', () => {
         actions: [{ type: 'setVisibility', elementId: target.id, visible: true }],
       },
     ];
-    expect(() => generateLvgl(project)).toThrow('Visibility actions on groups');
+    const source = generateLvgl(project).files['visualvgl_ui.c'];
+    expect(source).toContain('lv_obj_remove_flag(visibility_home_0, LV_OBJ_FLAG_HIDDEN)');
   });
   it('creates hidden targets and emits visibility actions', () => {
     const project = structuredClone(starterProject),

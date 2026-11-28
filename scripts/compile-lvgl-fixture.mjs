@@ -209,6 +209,13 @@ try {
         actions: [{ type: 'toggleVariable', variable: 'enabled' }],
       },
       {
+        id: 'show-group',
+        trigger: 'hardwareEvent',
+        eventName: 'show_group',
+        conditions: [],
+        actions: [{ type: 'setVisibility', elementId: 'hidden-group', visible: true }],
+      },
+      {
         id: 'label-tap',
         trigger: 'tap',
         conditions: [],
@@ -229,6 +236,50 @@ try {
         actions: [{ type: 'setVariable', variable: 'loaded', value: true }],
       },
     ],
+  });
+  project.screens[0].elements.push(
+    {
+      ...project.screens[0].elements[0],
+      id: 'hidden-group',
+      name: 'Hidden group',
+      type: 'group',
+      x: 40,
+      y: 270,
+      w: 120,
+      h: 60,
+      visible: false,
+    },
+    {
+      ...project.screens[0].elements[0],
+      id: 'group-label',
+      name: 'Group label',
+      type: 'text',
+      parentId: 'hidden-group',
+      x: 50,
+      y: 280,
+      w: 90,
+      h: 20,
+      text: 'Inside',
+      visible: true,
+    },
+    {
+      ...project.screens[0].elements[0],
+      id: 'group-hidden-label',
+      name: 'Individually hidden',
+      type: 'text',
+      parentId: 'hidden-group',
+      x: 50,
+      y: 300,
+      w: 90,
+      h: 20,
+      text: 'Hidden child',
+      visible: false,
+    },
+  );
+  button.interactions[0].actions.push({
+    type: 'setVisibility',
+    elementId: 'hidden-group',
+    visible: true,
   });
   button.interactions[0].conditions.push({ variable: 'mode', operator: 'eq', value: 'Drive' });
   button.interactions[0].actions.push(
@@ -379,6 +430,18 @@ int main(void) {
     lv_obj_t * title = find_label(initial, "Welcome");
     lv_obj_t * message = find_label(initial, "Ready");
     assert(title && message && lv_obj_has_flag(title, LV_OBJ_FLAG_HIDDEN));
+    lv_obj_t * group_label = find_label(initial, "Inside");
+    lv_obj_t * hidden_child = find_label(initial, "Hidden child");
+    assert(group_label && hidden_child);
+    lv_obj_t * group = lv_obj_get_parent(group_label);
+    assert(group == lv_obj_get_parent(hidden_child));
+    assert(lv_obj_has_flag(group, LV_OBJ_FLAG_HIDDEN));
+    assert(lv_obj_has_flag(hidden_child, LV_OBJ_FLAG_HIDDEN));
+    visualvgl_dispatch_hardware_event("show_group");
+    assert(!lv_obj_has_flag(group, LV_OBJ_FLAG_HIDDEN));
+    assert(lv_obj_is_visible(group_label));
+    assert(!lv_obj_is_visible(hidden_child));
+    lv_obj_add_flag(group, LV_OBJ_FLAG_HIDDEN);
     assert(lv_obj_has_flag(message, LV_OBJ_FLAG_CLICKABLE));
     assert(visualvgl_get_enabled());
     lv_indev_t * touch = lv_indev_create();
@@ -421,6 +484,9 @@ int main(void) {
     assert(strcmp(visualvgl_get_message(), "Parked") == 0);
     assert(strcmp(lv_label_get_text(message), "Parked") == 0);
     assert(!lv_obj_has_flag(title, LV_OBJ_FLAG_HIDDEN));
+    assert(!lv_obj_has_flag(group, LV_OBJ_FLAG_HIDDEN));
+    assert(!lv_obj_has_flag(group_label, LV_OBJ_FLAG_HIDDEN));
+    assert(lv_obj_has_flag(hidden_child, LV_OBJ_FLAG_HIDDEN));
     assert(lv_screen_active() != initial);
     visualvgl_dispatch_hardware_event("button_a");
     assert(visualvgl_get_enabled());

@@ -25,10 +25,6 @@ function guidance(item: ExportDiagnostic): string | undefined {
       return 'Use a numeric or boolean condition with a matching value type.';
     case 'missing-target':
       return 'Choose an existing target in the interaction editor.';
-    case 'unsupported-lifecycle-parent':
-      return 'Move the screen-loaded, timer or hardware interaction to a layer outside the hidden group.';
-    case 'unsupported-visibility':
-      return 'Target a standalone, exportable layer instead of a group or grouped layer.';
     case 'invalid-mapping':
       return 'Set distinct, finite endpoints for the input and output ranges.';
     case 'unsupported-mapping':

@@ -14,7 +14,7 @@ describe('export preflight', () => {
     );
     expect(diagnostics.every((item) => item.elementId === arc.id)).toBe(true);
   });
-  it('blocks group interactions that the LVGL generator cannot emit', () => {
+  it('accepts interactions on exportable groups', () => {
     const project = structuredClone(starterProject),
       element = project.screens[0].elements[0];
     element.type = 'group';
@@ -26,17 +26,9 @@ describe('export preflight', () => {
         actions: [{ type: 'callback', name: 'activate' }],
       },
     ];
-    expect(validateExport(project)).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          code: 'unsupported-group-interaction',
-          elementId: element.id,
-          severity: 'error',
-        }),
-      ]),
-    );
+    expect(validateExport(project)).toEqual([]);
   });
-  it('blocks screen-loaded flows below hidden groups that cannot be emitted', () => {
+  it('accepts screen-loaded flows below hidden groups', () => {
     const project = structuredClone(starterProject),
       label = project.screens[0].elements[0];
     const parent = { ...label, id: 'hidden-group', type: 'group' as const, visible: false };
@@ -50,11 +42,7 @@ describe('export preflight', () => {
       },
     ];
     project.screens[0].elements.push(parent);
-    expect(validateExport(project)).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ code: 'unsupported-lifecycle-parent', elementId: label.id }),
-      ]),
-    );
+    expect(validateExport(project)).toEqual([]);
   });
   it('preserves prototype positions through the project parser', () => {
     const project = structuredClone(starterProject);

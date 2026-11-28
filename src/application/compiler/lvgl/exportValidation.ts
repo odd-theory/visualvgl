@@ -105,35 +105,6 @@ export function validateExport(project: Project): ExportDiagnostic[] {
         );
       if (element.w <= 0 || element.h <= 0)
         fail('invalid-size', 'Width and height must be positive.');
-      if (
-        element.interactions?.some(
-          (flow) =>
-            flow.trigger === 'screenLoaded' ||
-            flow.trigger === 'timer' ||
-            flow.trigger === 'hardwareEvent',
-        )
-      ) {
-        let parent = element.parentId
-          ? screen.elements.find((item) => item.id === element.parentId)
-          : undefined;
-        while (parent) {
-          if (!parent.visible) {
-            fail(
-              'unsupported-lifecycle-parent',
-              'Screen-loaded, timer and hardware interactions under a hidden group cannot be exported yet. Move the interaction to a standalone layer.',
-            );
-            break;
-          }
-          parent = parent.parentId
-            ? screen.elements.find((item) => item.id === parent!.parentId)
-            : undefined;
-        }
-      }
-      if (element.type === 'group' && element.interactions?.length)
-        fail(
-          'unsupported-group-interaction',
-          'Interactions on groups cannot be exported yet. Attach the interaction to an exported child layer.',
-        );
       if (element.fillVariable) {
         const token = project.variables.find((item) => item.name === element.fillVariable);
         if (
@@ -240,11 +211,6 @@ export function validateExport(project: Project): ExportDiagnostic[] {
               (item) => item.id === action.elementId && !item.designOnly,
             );
             if (!target) fail('missing-target', 'Visibility target does not exist.');
-            else if (target.type === 'group' || target.parentId)
-              fail(
-                'unsupported-visibility',
-                'Visibility actions on groups or grouped layers cannot be exported yet.',
-              );
             else if (
               (target.type === 'path' && (!target.pathNodes || target.pathNodes.length < 2)) ||
               (target.type === 'polygon' &&

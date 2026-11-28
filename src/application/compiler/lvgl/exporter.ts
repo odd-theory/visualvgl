@@ -275,31 +275,24 @@ export function generateLvgl(project: Project) {
               `visibility_${id(sn)}_${visibilityTargets.size}`,
             );
     for (const ref of visibilityTargets.values()) bindingRefs.push(`static lv_obj_t * ${ref};`);
-    const visible = screen.elements.filter((element) => {
-      let parent = element.parentId
-        ? screen.elements.find((item) => item.id === element.parentId)
-        : undefined;
-      while (parent) {
-        if (!parent.visible) return false;
-        parent = parent.parentId
-          ? screen.elements.find((item) => item.id === parent!.parentId)
-          : undefined;
+    // Emit parents before their children while preserving each sibling's document order.
+    const children = new Map<string | undefined, typeof screen.elements>();
+    for (const element of screen.elements) {
+      const siblings = children.get(element.parentId) || [];
+      siblings.push(element);
+      children.set(element.parentId, siblings);
+    }
+    const visible: typeof screen.elements = [];
+    const visit = (parentId: string | undefined) => {
+      for (const element of children.get(parentId) || []) {
+        visible.push(element);
+        visit(element.id);
       }
-      return (
-        element.visible ||
-        visibilityTargets.has(element.id) ||
-        !!element.interactions?.some(
-          (flow) =>
-            flow.trigger === 'screenLoaded' ||
-            flow.trigger === 'timer' ||
-            flow.trigger === 'hardwareEvent',
-        )
-      );
-    });
+    };
+    visit(undefined);
     const symbols = new Map<string, string>(),
       used = new Set<string>();
     for (const element of visible) {
-      if (element.type === 'group') continue;
       const base = id(element.name.toLowerCase()),
         symbol = used.has(base) ? `${base}_${id(element.id.slice(-6))}` : base;
       used.add(symbol);
@@ -310,14 +303,36 @@ export function generateLvgl(project: Project) {
       `    screen_${sn} = lv_obj_create(NULL);`,
       `    lv_obj_set_style_bg_color(screen_${sn}, lv_color_hex(${color(screen.background || '#11161A', screen.name)}), 0);`,
     );
-    for (const element of visible) {
+    for (const original of visible) {
+      const parent = original.parentId
+        ? screen.elements.find((item) => item.id === original.parentId)
+        : undefined;
+      const parentSymbol = parent ? symbols.get(parent.id) : `screen_${sn}`;
+      if (!parentSymbol) throw new Error(`Missing exported parent for ${original.name}.`);
+      const element = parent
+        ? { ...original, x: original.x - parent.x, y: original.y - parent.y }
+        : original;
       const en = symbols.get(element.id);
+      if (!en) continue;
       if (element.type === 'group') {
+        c.push(
+          `    lv_obj_t * ${en} = lv_obj_create(${parentSymbol});`,
+          `    lv_obj_remove_style_all(${en});`,
+          `    lv_obj_set_size(${en}, ${Math.max(1, Math.round(element.w))}, ${Math.max(1, Math.round(element.h))});`,
+          `    lv_obj_set_pos(${en}, ${Math.round(element.x)}, ${Math.round(element.y)});`,
+          `    lv_obj_remove_flag(${en}, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);`,
+          `    lv_obj_add_flag(${en}, LV_OBJ_FLAG_OVERFLOW_VISIBLE);`,
+        );
+        if (visibilityTargets.has(element.id))
+          c.push(`    ${visibilityTargets.get(element.id)} = ${en};`);
+        if (!element.visible) c.push(`    lv_obj_add_flag(${en}, LV_OBJ_FLAG_HIDDEN);`);
         if (element.opacity !== 1)
           warnings.push(`Opacity on group ${element.name} is not included in LVGL export.`);
+        emitInteractionFlags(element, en);
+        for (const [index, flow] of (element.interactions || []).entries())
+          emitFlow(flow, index, element, en, sn, visibilityTargets);
         continue;
       }
-      if (!en) continue;
       if (element.type === 'path') {
         if (!element.pathNodes || element.pathNodes.length < 2) {
           warnings.push(
@@ -453,7 +468,7 @@ export function generateLvgl(project: Project) {
           '}',
         );
         c.push(
-          `    lv_obj_t * ${en} = lv_obj_create(screen_${sn});`,
+          `    lv_obj_t * ${en} = lv_obj_create(${parentSymbol});`,
           `    lv_obj_set_size(${en}, ${Math.max(1, Math.ceil(maxX - minX + pad * 2))}, ${Math.max(1, Math.ceil(maxY - minY + pad * 2))});`,
           `    lv_obj_set_pos(${en}, ${Math.floor(element.x + minX - pad)}, ${Math.floor(element.y + minY - pad)});`,
           `    lv_obj_set_style_bg_opa(${en}, LV_OPA_TRANSP, 0);`,
@@ -563,7 +578,7 @@ export function generateLvgl(project: Project) {
           gap = Math.max(2, Math.round(element.strokeWidth * 2));
         c.push(
           `    static const lv_point_precise_t ${en}_points[${points.length}] = { ${coords} };`,
-          `    lv_obj_t * ${en} = lv_line_create(screen_${sn});`,
+          `    lv_obj_t * ${en} = lv_line_create(${parentSymbol});`,
           `    lv_line_set_points(${en}, ${en}_points, ${points.length});`,
           `    lv_obj_set_pos(${en}, ${Math.round(element.x + minX - pad)}, ${Math.round(element.y + minY - pad)});`,
           `    lv_obj_set_style_line_color(${en}, lv_color_hex(${stroke}), LV_PART_MAIN);`,
@@ -642,7 +657,7 @@ export function generateLvgl(project: Project) {
               : Math.max(2, Math.round(element.strokeWidth * 2));
         c.push(
           `    static const lv_point_precise_t ${en}_points[${points.length}] = { ${local} };`,
-          `    lv_obj_t * ${en} = lv_line_create(screen_${sn});`,
+          `    lv_obj_t * ${en} = lv_line_create(${parentSymbol});`,
           `    lv_line_set_points(${en}, ${en}_points, ${points.length});`,
           `    lv_obj_set_pos(${en}, ${Math.round(element.x + minX - pad)}, ${Math.round(element.y + minY - pad)});`,
           `    lv_obj_set_style_line_color(${en}, lv_color_hex(${lineStroke}), LV_PART_MAIN);`,
@@ -662,7 +677,7 @@ export function generateLvgl(project: Project) {
           );
       } else if (element.type === 'text') {
         c.push(
-          `    lv_obj_t * ${en} = lv_label_create(screen_${sn});`,
+          `    lv_obj_t * ${en} = lv_label_create(${parentSymbol});`,
           `    lv_label_set_long_mode(${en}, LV_LABEL_LONG_CLIP);`,
           `    lv_obj_set_width(${en}, ${Math.max(1, Math.round(element.w))});`,
           `    lv_label_set_text(${en}, ${cString(element.text)});`,
@@ -692,7 +707,7 @@ export function generateLvgl(project: Project) {
           );
       } else if (element.type === 'button') {
         c.push(
-          `    lv_obj_t * ${en} = lv_button_create(screen_${sn});`,
+          `    lv_obj_t * ${en} = lv_button_create(${parentSymbol});`,
           `    lv_obj_remove_style_all(${en});`,
           `    lv_obj_set_style_radius(${en}, ${Math.max(0, Math.round(element.radius))}, LV_PART_MAIN);`,
           `    lv_obj_set_style_border_color(${en}, lv_color_hex(${stroke}), LV_PART_MAIN);`,
@@ -737,7 +752,7 @@ export function generateLvgl(project: Project) {
             ? 'LV_RADIUS_CIRCLE'
             : String(Math.max(0, Math.round(element.radius)));
         c.push(
-          `    lv_obj_t * ${en} = lv_obj_create(screen_${sn});`,
+          `    lv_obj_t * ${en} = lv_obj_create(${parentSymbol});`,
           `    lv_obj_remove_style_all(${en});`,
           `    lv_obj_set_size(${en}, ${element.w}, ${element.h});`,
           `    lv_obj_set_pos(${en}, ${element.x}, ${element.y});`,
@@ -758,7 +773,7 @@ export function generateLvgl(project: Project) {
           );
       } else if (element.type === 'switch') {
         c.push(
-          `    lv_obj_t * ${en} = lv_switch_create(screen_${sn});`,
+          `    lv_obj_t * ${en} = lv_switch_create(${parentSymbol});`,
           `    lv_obj_set_size(${en}, ${element.w}, ${element.h});`,
           `    lv_obj_set_pos(${en}, ${element.x}, ${element.y});`,
           `    lv_obj_set_style_radius(${en}, ${element.radius}, LV_PART_MAIN);`,
@@ -777,7 +792,7 @@ export function generateLvgl(project: Project) {
           c.push(`    lv_obj_set_style_bg_opa(${en}, LV_OPA_TRANSP, LV_PART_MAIN);`);
       } else if (element.type === 'slider') {
         c.push(
-          `    lv_obj_t * ${en} = lv_slider_create(screen_${sn});`,
+          `    lv_obj_t * ${en} = lv_slider_create(${parentSymbol});`,
           `    lv_obj_set_size(${en}, ${element.w}, ${element.h});`,
           `    lv_obj_set_pos(${en}, ${element.x}, ${element.y});`,
           `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${stroke}), LV_PART_MAIN);`,
@@ -812,7 +827,7 @@ export function generateLvgl(project: Project) {
           spacing = element.carouselItemSpacing ?? 38,
           opacityFalloff = element.carouselOpacityFalloff ?? 0.28;
         c.push(
-          `    lv_obj_t * ${en} = lv_obj_create(screen_${sn});`,
+          `    lv_obj_t * ${en} = lv_obj_create(${parentSymbol});`,
           `    lv_obj_remove_style_all(${en});`,
           `    lv_obj_set_size(${en}, ${element.w}, ${element.h});`,
           `    lv_obj_set_pos(${en}, ${element.x}, ${element.y});`,
@@ -840,7 +855,7 @@ export function generateLvgl(project: Project) {
           end = element.arcEndAngle ?? 45,
           width = Math.max(1, Math.round(element.arcLineWidth ?? 12));
         c.push(
-          `    lv_obj_t * ${en} = lv_arc_create(screen_${sn});`,
+          `    lv_obj_t * ${en} = lv_arc_create(${parentSymbol});`,
           `    lv_obj_set_size(${en}, ${element.w}, ${element.h});`,
           `    lv_obj_set_pos(${en}, ${element.x}, ${element.y});`,
           `    lv_arc_set_bg_angles(${en}, ${start}, ${end});`,
@@ -866,7 +881,7 @@ export function generateLvgl(project: Project) {
         }
       } else {
         c.push(
-          `    lv_obj_t * ${en} = lv_obj_create(screen_${sn});`,
+          `    lv_obj_t * ${en} = lv_obj_create(${parentSymbol});`,
           `    lv_obj_set_size(${en}, ${element.w}, ${element.h});`,
           `    lv_obj_set_pos(${en}, ${element.x}, ${element.y});`,
           `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${fill}), 0);`,
