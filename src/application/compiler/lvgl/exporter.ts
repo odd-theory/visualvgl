@@ -249,6 +249,10 @@ export function generateLvgl(project: Project) {
       );
     if (frame.stroke !== '#00000000')
       warnings.push(`Frame border on ${target.name} is not included in device output.`);
+    if (frame.fillGradient)
+      warnings.push(
+        `Frame gradient on ${target.name} is not included in the generated screen background; its solid fill is used.`,
+      );
   }
   const screenSymbol = new Map(
     project.screens.map((screen) => [screen.id, id(screen.name.toLowerCase())]),
@@ -464,6 +468,16 @@ export function generateLvgl(project: Project) {
       const elementId = elementIds.get(element.id)!;
       if (!en) continue;
       if (element.type === 'group') {
+        if (
+          element.frameShape &&
+          (element.fill !== '#00000000' ||
+            element.fillVariable ||
+            element.fillGradient ||
+            element.stroke !== '#00000000')
+        )
+          warnings.push(
+            `Nested frame ${element.name} exports as a transparent group; its fill and border are not included.`,
+          );
         c.push(
           `    lv_obj_t * ${en} = lv_obj_create(${parentSymbol});`,
           `    lv_obj_remove_style_all(${en});`,

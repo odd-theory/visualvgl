@@ -10,6 +10,30 @@ import {
 } from '../../../../src/application/features/prototype/targets';
 
 describe('prototype frame target model', () => {
+  it('uses frame color tokens and reports unsupported frame gradients', () => {
+    const project = parseProject(structuredClone(starterProject));
+    const frame = project.screens[0].elements.find((item) => item.frameShape)!;
+    project.variables.push({
+      name: 'surface',
+      type: 'string',
+      category: 'token',
+      tokenType: 'color',
+      value: '#123456',
+    });
+    frame.fillVariable = 'surface';
+    frame.fillGradient = {
+      type: 'linear',
+      stops: [
+        { offset: 0, color: '#000000' },
+        { offset: 1, color: '#ffffff' },
+      ],
+    };
+    const result = generateLvgl(project);
+    expect(result.files['visualvgl_ui.c']).toContain('lv_color_hex(0x123456)');
+    expect(result.warnings.some((warning) => warning.includes('Frame gradient'))).toBe(true);
+    frame.fillVariable = 'missing';
+    expect(() => generateLvgl(project)).toThrow('color token missing is missing or invalid');
+  });
   it('navigates and generates distinct screens for two frames on one page', () => {
     const project = parseProject(structuredClone(starterProject)),
       page = project.screens[0],

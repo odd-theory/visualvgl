@@ -3,6 +3,23 @@ import { generateLvgl } from '../../../../src/application/compiler/lvgl/exporter
 import { starterProject } from '../../../../src/application/project/schema';
 
 describe('LVGL source export', () => {
+  it('reports nested frame styling that cannot yet be emitted', () => {
+    const project = structuredClone(starterProject);
+    const base = project.screens[0].elements[0];
+    project.screens[0].elements.push({
+      ...base,
+      id: 'nested-frame',
+      name: 'Nested frame',
+      type: 'group',
+      frameShape: 'rectangular',
+      fill: '#ff0000',
+    });
+    expect(
+      generateLvgl(project).warnings.some((warning) =>
+        warning.includes('Nested frame Nested frame exports as a transparent group'),
+      ),
+    ).toBe(true);
+  });
   it('applies arc opacity to the track, indicator and optional value label', () => {
     const project = structuredClone(starterProject);
     const arc = project.screens[0].elements.find((item) => item.type === 'arc')!;

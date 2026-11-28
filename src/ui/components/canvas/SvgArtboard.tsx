@@ -1291,7 +1291,7 @@ export function SvgArtboard({
                 ? Math.min(e.w, e.h) * 0.08
                 : 0
           }
-          fill={e.frameShape ? e.fill : 'transparent'}
+          fill={e.frameShape ? base.fill : 'transparent'}
           stroke={e.frameShape ? e.stroke : 'none'}
           pointerEvents="all"
         />
@@ -1386,6 +1386,19 @@ export function SvgArtboard({
     originX = activeFrame?.x ?? 0,
     originY = activeFrame?.y ?? 0,
     displayShape = activeFrame?.frameShape ?? project.display.shape;
+  const frameToken = activeFrame?.fillVariable
+    ? project.variables.find(
+        (variable) =>
+          variable.name === activeFrame.fillVariable &&
+          variable.category === 'token' &&
+          variable.tokenType === 'color',
+      )
+    : undefined;
+  const displayFill = activeFrame?.fillGradient
+    ? `url(#gradient-${activeFrame.id.replace(/[^a-zA-Z0-9_-]/g, '')})`
+    : typeof frameToken?.value === 'string'
+      ? frameToken.value
+      : activeFrame?.fill || '#11161a';
   return (
     <div
       className="canvas-wrap"
@@ -1510,7 +1523,7 @@ export function SvgArtboard({
                 y={originY}
                 width={width}
                 height={height}
-                fill={activeFrame?.fill || '#11161a'}
+                fill={displayFill}
                 pointerEvents="none"
               />
             </g>

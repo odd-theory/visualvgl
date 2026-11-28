@@ -130,6 +130,18 @@ export function lowerPrototypeProject(project: Project, strict = true): Project 
     const page = project.screens.find((item) => item.id === target.pageId)!;
     if (!target.frame) return { ...page, id: ids.get(key(target.pageId))! };
     const frame = target.frame;
+    const frameToken = frame.fillVariable
+      ? project.variables.find((variable) => variable.name === frame.fillVariable)
+      : undefined;
+    if (
+      strict &&
+      frame.fillVariable &&
+      (!frameToken ||
+        frameToken.category !== 'token' ||
+        frameToken.tokenType !== 'color' ||
+        typeof frameToken.value !== 'string')
+    )
+      throw new Error(`${target.name}: color token ${frame.fillVariable} is missing or invalid.`);
     if (strict && frame.rotation !== 0)
       throw new Error(`${target.name}: rotate device frames to 0° before export.`);
     if (strict && (frame.w !== project.display.width || frame.h !== project.display.height))
@@ -141,7 +153,12 @@ export function lowerPrototypeProject(project: Project, strict = true): Project 
     return {
       id: ids.get(key(target.pageId, target.frameId))!,
       name: `${target.name} · ${index + 1}`,
-      background: frame.fill,
+      background:
+        frameToken?.category === 'token' &&
+        frameToken.tokenType === 'color' &&
+        typeof frameToken.value === 'string'
+          ? frameToken.value
+          : frame.fill,
       prototypeWidth: frame.w,
       prototypeHeight: frame.h,
       prototypeShape: frame.frameShape,
