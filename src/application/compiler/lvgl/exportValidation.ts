@@ -105,6 +105,23 @@ export function validateExport(project: Project): ExportDiagnostic[] {
         );
       if (element.w <= 0 || element.h <= 0)
         fail('invalid-size', 'Width and height must be positive.');
+      if (element.interactions?.some((flow) => flow.trigger === 'screenLoaded')) {
+        let parent = element.parentId
+          ? screen.elements.find((item) => item.id === element.parentId)
+          : undefined;
+        while (parent) {
+          if (!parent.visible) {
+            fail(
+              'unsupported-lifecycle-parent',
+              'Screen-loaded interactions under a hidden group cannot be exported yet. Move the interaction to a standalone layer.',
+            );
+            break;
+          }
+          parent = parent.parentId
+            ? screen.elements.find((item) => item.id === parent!.parentId)
+            : undefined;
+        }
+      }
       if (element.type === 'group' && element.interactions?.length)
         fail(
           'unsupported-group-interaction',

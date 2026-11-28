@@ -36,6 +36,26 @@ describe('export preflight', () => {
       ]),
     );
   });
+  it('blocks screen-loaded flows below hidden groups that cannot be emitted', () => {
+    const project = structuredClone(starterProject),
+      label = project.screens[0].elements[0];
+    const parent = { ...label, id: 'hidden-group', type: 'group' as const, visible: false };
+    label.parentId = parent.id;
+    label.interactions = [
+      {
+        id: 'load',
+        trigger: 'screenLoaded',
+        conditions: [],
+        actions: [{ type: 'callback', name: 'init' }],
+      },
+    ];
+    project.screens[0].elements.push(parent);
+    expect(validateExport(project)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: 'unsupported-lifecycle-parent', elementId: label.id }),
+      ]),
+    );
+  });
   it('preserves prototype positions through the project parser', () => {
     const project = structuredClone(starterProject);
     project.screens[0].prototypePosition = { x: 300, y: 250 };

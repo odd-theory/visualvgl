@@ -222,7 +222,11 @@ export function generateLvgl(project: Project) {
           ? screen.elements.find((item) => item.id === parent!.parentId)
           : undefined;
       }
-      return element.visible || visibilityTargets.has(element.id);
+      return (
+        element.visible ||
+        visibilityTargets.has(element.id) ||
+        !!element.interactions?.some((flow) => flow.trigger === 'screenLoaded')
+      );
     });
     const symbols = new Map<string, string>(),
       used = new Set<string>();

@@ -416,6 +416,22 @@ describe('LVGL source export', () => {
     expect(output.files['visualvgl_ui.c']).toContain('lv_button_create');
     expect(output.files['visualvgl_ui.c']).toContain('lv_screen_load(screen_settings)');
   });
+  it('keeps screen-loaded flows on initially hidden layers', () => {
+    const project = structuredClone(starterProject),
+      label = project.screens[0].elements[0];
+    label.visible = false;
+    label.interactions = [
+      {
+        id: 'load',
+        trigger: 'screenLoaded',
+        conditions: [],
+        actions: [{ type: 'setVariable', variable: 'level', value: 25 }],
+      },
+    ];
+    const source = generateLvgl(project).files['visualvgl_ui.c'];
+    expect(source).toContain('LV_EVENT_SCREEN_LOADED');
+    expect(source).toContain('lv_obj_add_flag(welcome, LV_OBJ_FLAG_HIDDEN)');
+  });
   it('attaches screen-loaded flows to the generated screen', () => {
     const project = structuredClone(starterProject),
       label = project.screens[0].elements[0];
