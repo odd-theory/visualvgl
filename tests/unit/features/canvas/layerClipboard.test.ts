@@ -68,6 +68,43 @@ describe('layer clipboard', () => {
       },
     ]);
   });
+  it('retargets copied frame navigation to its copied frame and destination page', () => {
+    const base = starterProject.screens[0].elements[0];
+    const frame = {
+      ...base,
+      id: 'frame',
+      type: 'group' as const,
+      frameRole: 'screen' as const,
+      frameShape: 'circular' as const,
+    };
+    const button = {
+      ...base,
+      id: 'button',
+      parentId: 'frame',
+      interactions: [
+        {
+          id: 'nav',
+          trigger: 'tap' as const,
+          conditions: [],
+          actions: [
+            { type: 'navigate' as const, screenId: 'page-a', frameId: 'frame' },
+            { type: 'navigate' as const, screenId: 'page-b', frameId: 'frame' },
+          ],
+        },
+      ],
+    };
+    let n = 0;
+    const copied = cloneLayers(
+      captureLayers([frame, button], ['frame'], 'page-a')!,
+      0,
+      () => `copy-${++n}`,
+      'page-c',
+    );
+    expect(copied.elements[1].interactions?.[0].actions).toEqual([
+      { type: 'navigate', screenId: 'page-c', frameId: 'copy-1' },
+      { type: 'navigate', screenId: 'page-b', frameId: 'frame' },
+    ]);
+  });
   it('detaches copied children when their component root was not copied', () => {
     const child = {
       ...starterProject.screens[0].elements[0],

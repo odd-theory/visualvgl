@@ -11,15 +11,15 @@ export function useLayerClipboard() {
   const clipboardRef = useRef<LayerClipboard | null>(null);
   const copySelection = useCallback(() => {
     if (!screen) return false;
-    const captured = captureLayers(screen.elements, selectedIds);
+    const captured = captureLayers(screen.elements, selectedIds, screenId);
     if (!captured) return false;
     clipboardRef.current = captured;
     return true;
-  }, [screen, selectedIds]);
+  }, [screen, selectedIds, screenId]);
   const pasteClipboard = useCallback(
     (offset = 16) => {
       if (!clipboardRef.current || !screen) return;
-      const copy = cloneLayers(clipboardRef.current, offset, () => crypto.randomUUID());
+      const copy = cloneLayers(clipboardRef.current, offset, () => crypto.randomUUID(), screenId);
       state.mutate((project) => ({
         ...project,
         screens: project.screens.map((page) =>
