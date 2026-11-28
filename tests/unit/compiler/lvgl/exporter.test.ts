@@ -3,6 +3,54 @@ import { generateLvgl } from '../../../../src/application/compiler/lvgl/exporter
 import { starterProject } from '../../../../src/application/project/schema';
 
 describe('LVGL source export', () => {
+  it('rotates line and polygon objects around their original layer centers', () => {
+    const project = structuredClone(starterProject);
+    const base = project.screens[0].elements[0];
+    project.screens[0].elements.push(
+      {
+        ...base,
+        id: 'rot-line',
+        name: 'Rot line',
+        type: 'line',
+        w: 100,
+        h: 20,
+        lineStartX: 10,
+        lineStartY: 10,
+        lineEndX: 90,
+        lineEndY: 10,
+        strokeWidth: 2,
+        rotation: 90,
+      },
+      {
+        ...base,
+        id: 'rot-poly',
+        name: 'Rot poly',
+        type: 'polygon',
+        w: 100,
+        h: 100,
+        polygonPoints: [
+          { x: 10, y: 20 },
+          { x: 90, y: 20 },
+          { x: 50, y: 80 },
+        ],
+        strokeWidth: 2,
+        rotation: 45,
+      },
+    );
+    const output = generateLvgl(project);
+    expect(output.files['visualvgl_ui.c']).toContain(
+      'lv_obj_set_style_transform_pivot_x(rot_line, 42, LV_PART_MAIN)',
+    );
+    expect(output.files['visualvgl_ui.c']).toContain(
+      'lv_obj_set_style_transform_pivot_y(rot_line, 2, LV_PART_MAIN)',
+    );
+    expect(output.files['visualvgl_ui.c']).toContain(
+      'lv_obj_set_style_transform_pivot_x(rot_poly, 42, LV_PART_MAIN)',
+    );
+    expect(output.files['visualvgl_ui.c']).toContain(
+      'lv_obj_set_style_transform_rotation(rot_poly, 450, LV_PART_MAIN)',
+    );
+  });
   it('matches the editor default round line caps and approximates square caps', () => {
     const project = structuredClone(starterProject);
     const base = project.screens[0].elements[0];

@@ -110,6 +110,25 @@ try {
   });
   project.screens[0].elements.push({
     ...project.screens[0].elements[0],
+    id: 'rotated-line',
+    name: 'Rotated line',
+    type: 'line',
+    x: 100,
+    y: 350,
+    w: 60,
+    h: 8,
+    lineStartX: 0,
+    lineStartY: 4,
+    lineEndX: 60,
+    lineEndY: 4,
+    lineCap: 'butt',
+    strokeWidth: 6,
+    stroke: '#00ff00',
+    rotation: 90,
+    visible: true,
+  });
+  project.screens[0].elements.push({
+    ...project.screens[0].elements[0],
     id: 'nested-gradient-frame',
     name: 'Nested gradient frame',
     type: 'group',
@@ -156,6 +175,25 @@ try {
     text: '',
     fontSize: 16,
     radius: 0,
+    visible: true,
+  });
+  project.screens[0].elements.push({
+    ...project.screens[0].elements[0],
+    id: 'rotated-polygon',
+    name: 'Rotated polygon',
+    type: 'polygon',
+    x: 10,
+    y: 300,
+    w: 60,
+    h: 20,
+    rotation: 90,
+    fill: '#00ffff',
+    stroke: '#00000000',
+    polygonPoints: [
+      { x: 0, y: 0 },
+      { x: 60, y: 0 },
+      { x: 0, y: 20 },
+    ],
     visible: true,
   });
   project.screens[0].elements.push({
@@ -771,6 +809,8 @@ int main(void) {
     assert(pixels[430 * 480 + 260] == lv_color_to_u16(lv_color_hex(0x00FFFF)));
     assert(pixels[405 * 480 + 312] == lv_color_to_u16(lv_color_hex(0xFFFF00)));
     assert(pixels[354 * 480 + 8] == lv_color_to_u16(lv_color_hex(0xFF00FF)));
+    assert(pixels[370 * 480 + 130] == lv_color_to_u16(lv_color_hex(0x00FF00)));
+    assert(pixels[290 * 480 + 45] == lv_color_to_u16(lv_color_hex(0x00FFFF)));
     assert(pixels[425 * 480 + 335] == lv_color_to_u16(lv_color_hex(0x11161A)));
     lv_obj_t * initial = lv_screen_active();
     lv_obj_t * arc = find_class(initial, &lv_arc_class);

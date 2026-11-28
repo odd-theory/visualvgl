@@ -318,6 +318,22 @@ export function generateLvgl(project: Project) {
       `Text on ${name} requests LVGL Montserrat ${nearest}px${size !== nearest ? ` (nearest to ${size}px)` : ''}; enable LV_FONT_MONTSERRAT_${nearest} in lv_conf.h or the target default font will be used. Browser and LVGL glyph metrics may differ.`,
     );
   };
+  const emitRotation = (
+    symbol: string,
+    pivotX: number,
+    pivotY: number,
+    angle: number,
+    name: string,
+  ) => {
+    c.push(
+      `    lv_obj_set_style_transform_pivot_x(${symbol}, ${Math.round(pivotX)}, LV_PART_MAIN);`,
+      `    lv_obj_set_style_transform_pivot_y(${symbol}, ${Math.round(pivotY)}, LV_PART_MAIN);`,
+      `    lv_obj_set_style_transform_rotation(${symbol}, ${Math.round((angle % 360) * 10)}, LV_PART_MAIN);`,
+    );
+    warnings.push(
+      `Rotation on ${name} uses an LVGL object transform rounded to tenths of a degree; verify target transform support and input hit testing.`,
+    );
+  };
   const legacyNavigation = project.screens.some((screen) =>
     screen.elements.some((element) => {
       const component = element.componentId
@@ -759,7 +775,12 @@ export function generateLvgl(project: Project) {
       const nativeRotation = ['rect', 'circle', 'button', 'switch', 'slider', 'arc'].includes(
         element.type,
       );
-      if (element.rotation !== 0 && !nativeRotation)
+      if (
+        element.rotation !== 0 &&
+        !nativeRotation &&
+        element.type !== 'line' &&
+        element.type !== 'polygon'
+      )
         warnings.push(`Rotation on ${element.name} is not included in the current export.`);
       if (
         !['arc', 'line', 'polygon', 'rect', 'button', 'circle'].includes(element.type) &&
@@ -838,6 +859,14 @@ export function generateLvgl(project: Project) {
               `Fill on ${element.name} is omitted because its contour is self-intersecting, degenerate, or too complex to triangulate.`,
             );
         }
+        if (element.rotation !== 0)
+          emitRotation(
+            en,
+            element.w / 2 - minX + pad,
+            element.h / 2 - minY + pad,
+            element.rotation,
+            element.name,
+          );
       } else if (element.type === 'line') {
         const lineStroke =
           element.stroke === '#00000000' ? color(element.fill, element.name) : stroke;
@@ -908,6 +937,14 @@ export function generateLvgl(project: Project) {
             `Needle ${element.name} uses LVGL object transforms and tenths of a degree; target transform support and rendering must be verified.`,
           );
         }
+        if (!live && element.rotation !== 0)
+          emitRotation(
+            en,
+            element.w / 2 - minX + pad,
+            element.h / 2 - minY + pad,
+            element.rotation,
+            element.name,
+          );
         if (element.lineCap === 'square' && !squarePoints)
           warnings.push(
             `Square line caps on ${element.name} cannot be generated for a zero-length line.`,
@@ -1145,14 +1182,7 @@ export function generateLvgl(project: Project) {
       }
       if (gradient) emitGradient(en, element, gradient, element.opacity);
       if (nativeRotation && element.rotation !== 0) {
-        c.push(
-          `    lv_obj_set_style_transform_pivot_x(${en}, ${Math.round(element.w / 2)}, LV_PART_MAIN);`,
-          `    lv_obj_set_style_transform_pivot_y(${en}, ${Math.round(element.h / 2)}, LV_PART_MAIN);`,
-          `    lv_obj_set_style_transform_rotation(${en}, ${Math.round((element.rotation % 360) * 10)}, LV_PART_MAIN);`,
-        );
-        warnings.push(
-          `Rotation on ${element.name} uses an LVGL object transform rounded to tenths of a degree; verify target transform support and input hit testing.`,
-        );
+        emitRotation(en, element.w / 2, element.h / 2, element.rotation, element.name);
       }
       if (live) c.push(`    ${ref} = ${en};`);
       if (visibilityTargets.has(element.id))
