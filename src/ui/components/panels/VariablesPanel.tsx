@@ -4,26 +4,8 @@ import { Plus, Trash2 } from 'lucide-react';
 import { useEditor } from '@/application/state/store';
 import { useAppDialog } from '../dialogs/AppDialog';
 import { ColorField } from '../controls/ColorField';
-import { Element, Project, Variable } from '@/application/project/schema';
-
-function renameElementReferences(element: Element, from: string, to: string): Element {
-  return {
-    ...element,
-    variable: element.variable === from ? to : element.variable,
-    fillVariable: element.fillVariable === from ? to : element.fillVariable,
-    interactions: element.interactions?.map((flow) => ({
-      ...flow,
-      conditions: flow.conditions.map((condition) =>
-        condition.variable === from ? { ...condition, variable: to } : condition,
-      ),
-      actions: flow.actions.map((action) =>
-        action.type === 'setVariable' || action.type === 'toggleVariable'
-          ? { ...action, variable: action.variable === from ? to : action.variable }
-          : action,
-      ),
-    })),
-  };
-}
+import { Project, Variable } from '@/application/project/schema';
+import { rewriteProjectVariable } from '@/application/features/variables/variableReferences';
 
 export function VariablesPanel({ project }: { project: Project }) {
   const state = useEditor();
@@ -44,49 +26,21 @@ export function VariablesPanel({ project }: { project: Project }) {
       return { ...current, variables: [...current.variables, variable] };
     });
   const rename = (from: string, to: string) => {
-    state.mutate((current) => ({
-      ...current,
-      variables: current.variables.map((variable) =>
-        variable.name === from ? { ...variable, name: to } : variable,
-      ),
-      screens: current.screens.map((screen) => ({
-        ...screen,
-        elements: screen.elements.map((element) => renameElementReferences(element, from, to)),
-      })),
-      components: current.components.map((component) => ({
-        ...component,
-        element: renameElementReferences(component.element, from, to),
-        elements: component.elements?.map((element) => renameElementReferences(element, from, to)),
-      })),
-    }));
+    state.mutate((current) => rewriteProjectVariable(current, from, to));
     state.resetRuntime();
   };
   const remove = async (name: string) => {
-    const usage = project.screens
-      .flatMap((screen) => screen.elements)
-      .filter((element) => element.variable === name || element.fillVariable === name).length;
     if (
       !(await dialog.confirm({
         title: `Delete ${name}?`,
-        message: `${usage ? `This clears ${usage} element binding${usage === 1 ? '' : 's'}. ` : ''}Interaction conditions and actions using this variable will also be removed.`,
+        message:
+          'Bindings will be cleared throughout the project. Interactions with a condition using this variable will be removed; actions that update it will also be removed.',
         confirmLabel: 'Delete variable',
         danger: true,
       }))
     )
       return;
-    state.mutate((current) => ({
-      ...current,
-      variables: current.variables.filter((variable) => variable.name !== name),
-      screens: current.screens.map((screen) => ({
-        ...screen,
-        elements: screen.elements.map((element) => removeReferences(element, name)),
-      })),
-      components: current.components.map((component) => ({
-        ...component,
-        element: removeReferences(component.element, name),
-        elements: component.elements?.map((element) => removeReferences(element, name)),
-      })),
-    }));
+    state.mutate((current) => rewriteProjectVariable(current, name));
     state.resetRuntime();
   };
   return (
@@ -165,23 +119,6 @@ export function VariablesPanel({ project }: { project: Project }) {
       )}
     </section>
   );
-}
-
-function removeReferences(element: Element, name: string): Element {
-  return {
-    ...element,
-    variable: element.variable === name ? undefined : element.variable,
-    fillVariable: element.fillVariable === name ? undefined : element.fillVariable,
-    interactions: element.interactions?.map((flow) => ({
-      ...flow,
-      conditions: flow.conditions.filter((condition) => condition.variable !== name),
-      actions: flow.actions.filter(
-        (action) =>
-          !(action.type === 'setVariable' || action.type === 'toggleVariable') ||
-          action.variable !== name,
-      ),
-    })),
-  };
 }
 
 function VariableRow({
