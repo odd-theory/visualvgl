@@ -468,16 +468,6 @@ export function generateLvgl(project: Project) {
       const elementId = elementIds.get(element.id)!;
       if (!en) continue;
       if (element.type === 'group') {
-        if (
-          element.frameShape &&
-          (element.fill !== '#00000000' ||
-            element.fillVariable ||
-            element.fillGradient ||
-            element.stroke !== '#00000000')
-        )
-          warnings.push(
-            `Nested frame ${element.name} exports as a transparent group; its fill and border are not included.`,
-          );
         c.push(
           `    lv_obj_t * ${en} = lv_obj_create(${parentSymbol});`,
           `    lv_obj_remove_style_all(${en});`,
@@ -486,6 +476,34 @@ export function generateLvgl(project: Project) {
           `    lv_obj_remove_flag(${en}, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);`,
           `    lv_obj_add_flag(${en}, LV_OBJ_FLAG_OVERFLOW_VISIBLE);`,
         );
+        if (element.frameShape) {
+          const token = element.fillVariable
+            ? project.variables.find((variable) => variable.name === element.fillVariable)?.value
+            : undefined;
+          const frameFill = typeof token === 'string' ? token : element.fill;
+          const radius =
+            element.frameShape === 'circular'
+              ? Math.min(element.w, element.h) / 2
+              : element.frameShape === 'rounded'
+                ? Math.min(element.w, element.h) * 0.08
+                : 0;
+          c.push(
+            `    lv_obj_set_style_radius(${en}, ${Math.round(radius)}, LV_PART_MAIN);`,
+            `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${color(frameFill, element.name)}), LV_PART_MAIN);`,
+            `    lv_obj_set_style_bg_opa(${en}, ${frameFill === '#00000000' ? 'LV_OPA_TRANSP' : 'LV_OPA_COVER'}, LV_PART_MAIN);`,
+            `    lv_obj_set_style_border_color(${en}, lv_color_hex(${color(element.stroke, element.name)}), LV_PART_MAIN);`,
+            `    lv_obj_set_style_border_width(${en}, ${element.stroke === '#00000000' ? 0 : 1}, LV_PART_MAIN);`,
+            `    lv_obj_set_style_border_opa(${en}, LV_OPA_COVER, LV_PART_MAIN);`,
+          );
+          if (element.fillGradient)
+            warnings.push(
+              `Gradient on nested frame ${element.name} is not emitted; its solid fill is used.`,
+            );
+          if (element.stroke !== '#00000000')
+            warnings.push(
+              `Border on nested frame ${element.name} is drawn inside its bounds in LVGL, whereas the editor centers the stroke.`,
+            );
+        }
         if (visibilityTargets.has(element.id))
           c.push(`    ${visibilityTargets.get(element.id)} = ${en};`);
         if (!element.visible) c.push(`    lv_obj_add_flag(${en}, LV_OBJ_FLAG_HIDDEN);`);

@@ -296,6 +296,22 @@ try {
       visible: false,
     },
   );
+  project.screens[0].elements.push({
+    ...project.screens[0].elements[0],
+    id: 'nested-design-frame',
+    name: 'Nested design frame',
+    type: 'group',
+    frameShape: 'rectangular',
+    frameRole: 'design',
+    x: 110,
+    y: 400,
+    w: 30,
+    h: 30,
+    opacity: 1,
+    fill: '#0000ff',
+    stroke: '#00000000',
+    visible: true,
+  });
   button.interactions[0].actions.push({
     type: 'setVisibility',
     elementId: 'hidden-group',
@@ -654,6 +670,7 @@ int main(void) {
     uint16_t translucent_polygon = pixels[405 * 480 + 65];
     assert((translucent_polygon & 0xF800) > (pixels[440 * 480 + 65] & 0xF800));
     assert((translucent_polygon & 0xF800) < (lv_color_to_u16(lv_color_hex(0xFF0000)) & 0xF800));
+    assert(pixels[410 * 480 + 120] == lv_color_to_u16(lv_color_hex(0x0000FF)));
     lv_obj_t * initial = lv_screen_active();
     lv_obj_t * arc = find_class(initial, &lv_arc_class);
     lv_obj_t * slider = find_class(initial, &lv_slider_class);

@@ -3,7 +3,7 @@ import { generateLvgl } from '../../../../src/application/compiler/lvgl/exporter
 import { starterProject } from '../../../../src/application/project/schema';
 
 describe('LVGL source export', () => {
-  it('reports nested frame styling that cannot yet be emitted', () => {
+  it('exports solid nested frame styling and reports unsupported gradients', () => {
     const project = structuredClone(starterProject);
     const base = project.screens[0].elements[0];
     project.screens[0].elements.push({
@@ -13,11 +13,20 @@ describe('LVGL source export', () => {
       type: 'group',
       frameShape: 'rectangular',
       fill: '#ff0000',
+      fillGradient: {
+        type: 'linear',
+        stops: [
+          { offset: 0, color: '#ff0000' },
+          { offset: 1, color: '#0000ff' },
+        ],
+      },
     });
+    const output = generateLvgl(project);
+    expect(output.files['visualvgl_ui.c']).toContain(
+      'lv_obj_set_style_bg_color(nested_frame, lv_color_hex(0xFF0000), LV_PART_MAIN)',
+    );
     expect(
-      generateLvgl(project).warnings.some((warning) =>
-        warning.includes('Nested frame Nested frame exports as a transparent group'),
-      ),
+      output.warnings.some((warning) => warning.includes('Gradient on nested frame Nested frame')),
     ).toBe(true);
   });
   it('applies arc opacity to the track, indicator and optional value label', () => {
