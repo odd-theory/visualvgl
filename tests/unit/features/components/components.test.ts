@@ -14,6 +14,76 @@ import {
 import { generateLvgl } from '../../../../src/application/compiler/lvgl/exporter';
 
 describe('component resolution', () => {
+  it('retains a removed child when an instance override still targets it', () => {
+    const project = structuredClone(starterProject);
+    const base = project.screens[0].elements[0];
+    const component = {
+      id: 'c',
+      name: 'C',
+      element: { ...base, id: 'root', type: 'group' as const },
+      elements: [{ ...base, id: 'child', parentId: 'root' }],
+      properties: {},
+    };
+    let id = 0;
+    const makeId = () => `instance-${++id}`;
+    const source = instantiateComponent(component, 0, 0, makeId, 'Source');
+    const peer = instantiateComponent(component, 200, 0, makeId, 'Peer');
+    peer[0].overrides = {
+      interactions: [
+        {
+          id: 'hide',
+          trigger: 'tap',
+          conditions: [],
+          actions: [{ type: 'setVisibility', elementId: peer[1].id, visible: false }],
+        },
+      ],
+    };
+    project.components = [component];
+    project.screens[0].elements = [...source, ...peer];
+    const next = propagateComponentChildren(project, 'c', source[0].id, [], makeId);
+    expect(next.screens[0].elements.find((item) => item.id === peer[1].id)).toMatchObject({
+      componentSourceId: undefined,
+      componentInstanceId: undefined,
+    });
+    expect(
+      resolveComponentElement(
+        next,
+        next.screens[0].elements.find((item) => item.id === peer[0].id)!,
+      ).interactions?.[0].actions[0],
+    ).toMatchObject({ elementId: peer[1].id });
+  });
+  it('reparents a child to its new linked group when its previous group is removed', () => {
+    const project = structuredClone(starterProject);
+    const base = project.screens[0].elements[0];
+    const groupA = { ...base, id: 'a', type: 'group' as const, parentId: 'root' };
+    const groupB = { ...base, id: 'b', type: 'group' as const, parentId: 'root' };
+    const child = { ...base, id: 'child', parentId: 'a' };
+    const component = {
+      id: 'c',
+      name: 'C',
+      element: { ...base, id: 'root', type: 'group' as const },
+      elements: [groupA, groupB, child],
+      properties: {},
+    };
+    let id = 0;
+    const makeId = () => `instance-${++id}`;
+    const source = instantiateComponent(component, 0, 0, makeId, 'Source');
+    const peer = instantiateComponent(component, 200, 0, makeId, 'Peer');
+    project.components = [component];
+    project.screens[0].elements = [...source, ...peer];
+    const next = propagateComponentChildren(
+      project,
+      'c',
+      source[0].id,
+      [groupB, { ...child, parentId: 'b' }],
+      makeId,
+    );
+    const peerB = peer.find((item) => item.componentSourceId === 'b')!;
+    const peerChild = peer.find((item) => item.componentSourceId === 'child')!;
+    expect(next.screens[0].elements.find((item) => item.id === peerChild.id)?.parentId).toBe(
+      peerB.id,
+    );
+  });
   it('propagates child default changes while preserving instance edits and identity', () => {
     const project = structuredClone(starterProject),
       base = project.screens[0].elements[0];

@@ -148,7 +148,7 @@ export function propagateComponentChildren(
         for (const source of updatedChildren) if (!ids.has(source.id)) ids.set(source.id, makeId());
         const referenced = new Set(
           elements.flatMap((item) =>
-            (item.interactions || []).flatMap((flow) =>
+            (resolveComponentElement(project, item).interactions || []).flatMap((flow) =>
               flow.actions.flatMap((action) =>
                 action.type === 'setVisibility' ? [action.elementId] : [],
               ),
@@ -191,11 +191,16 @@ export function propagateComponentChildren(
                 componentInstanceId: undefined,
                 parentId: item.parentId && removed.has(item.parentId) ? root.id : item.parentId,
               };
-            if (item.parentId && removed.has(item.parentId)) item = { ...item, parentId: root.id };
-            if (item.componentInstanceId !== root.id || !item.componentSourceId) return item;
+            if (item.componentInstanceId !== root.id || !item.componentSourceId)
+              return item.parentId && removed.has(item.parentId)
+                ? { ...item, parentId: root.id }
+                : item;
             const old = before.get(item.componentSourceId),
               next = after.get(item.componentSourceId);
-            if (!old || !next) return item;
+            if (!old || !next)
+              return item.parentId && removed.has(item.parentId)
+                ? { ...item, parentId: root.id }
+                : item;
             const oldResolved = remapLayerReferences(old, ids),
               nextResolved = remapLayerReferences(next, ids),
               patch: Record<string, unknown> = {};
@@ -215,6 +220,7 @@ export function propagateComponentChildren(
             const nextParent =
               next.parentId === component.element.id ? root.id : ids.get(next.parentId || '');
             if (item.parentId === oldParent && nextParent) patch.parentId = nextParent;
+            else if (item.parentId && removed.has(item.parentId)) patch.parentId = root.id;
             return { ...item, ...patch };
           });
         const additions = updatedChildren
