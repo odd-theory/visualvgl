@@ -8,6 +8,7 @@ import gaugePreset from '../src/application/features/gauges/gaugePreset.ts';
 import booleanOps from '../src/application/features/canvas/booleanOperations.ts';
 import componentLibrary from '../src/application/features/components/componentLibrary.ts';
 import componentProperties from '../src/application/features/components/componentProperties.ts';
+import componentVariants from '../src/application/features/components/componentVariants.ts';
 
 const lvglRoot = resolve(process.env.LVGL_ROOT || '.deps/lvgl');
 const version = readFileSync(join(lvglRoot, 'lv_version.h'), 'utf8');
@@ -774,6 +775,35 @@ try {
       instance[0].id,
       'Caption',
       'Property override',
+    ),
+  );
+  Object.assign(
+    project,
+    componentVariants.saveComponentVariant(
+      project,
+      initialPage.id,
+      instance[0].id,
+      'Fixture variant',
+      'fixture-variant',
+    ),
+  );
+  Object.assign(
+    project,
+    componentProperties.setComponentProperty(
+      project,
+      initialPage.id,
+      instance[0].id,
+      'Caption',
+      'Temporary value',
+    ),
+  );
+  Object.assign(
+    project,
+    componentVariants.applyComponentVariant(
+      project,
+      initialPage.id,
+      instance[0].id,
+      'fixture-variant',
     ),
   );
   for (const [name, contents] of Object.entries(exporter.generateLvgl(project).files))

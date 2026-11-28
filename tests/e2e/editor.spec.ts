@@ -17,6 +17,12 @@ test('exposes and edits an instance text property', async ({ page }) => {
   await page.getByRole('button', { name: 'Expose property', exact: true }).click();
   await page.getByLabel('Caption', { exact: true }).fill('Open menu');
   await expect(page.getByLabel('Caption', { exact: true })).toHaveValue('Open menu');
+  await page.getByLabel('Variant name').fill('Menu');
+  await page.getByRole('button', { name: 'Save current as variant' }).click();
+  await page.getByLabel('Caption', { exact: true }).fill('Other');
+  await page.getByLabel('Design variant').selectOption({ label: 'Menu' });
+  await page.getByRole('button', { name: 'Apply variant' }).click();
+  await expect(page.getByLabel('Caption', { exact: true })).toHaveValue('Open menu');
 });
 
 test('clips preview content without clipping editable layer controls', async ({ page }) => {

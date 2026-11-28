@@ -10,6 +10,11 @@ import {
   setComponentProperty,
   type ExposedField,
 } from '@/application/features/components/componentProperties';
+import {
+  applyComponentVariant,
+  removeComponentProperty,
+  saveComponentVariant,
+} from '@/application/features/components/componentVariants';
 import { useEditor } from '@/application/state/store';
 import { ColorField } from '../controls/ColorField';
 import { NumberScrub } from '../controls/NumberScrub';
@@ -31,11 +36,15 @@ export function ComponentProperties({
   const [name, setName] = useState('');
   const [targetId, setTargetId] = useState('');
   const [field, setField] = useState<ExposedField>('fill');
+  const [variantName, setVariantName] = useState('');
+  const [variantId, setVariantId] = useState('');
   useEffect(() => {
     setAdding(false);
     setName('');
     setTargetId('');
     setField('fill');
+    setVariantName('');
+    setVariantId('');
   }, [root.id]);
   if (!component) return null;
   const targets = componentPropertyTargets(component);
@@ -96,17 +105,27 @@ export function ComponentProperties({
                 <button
                   className="icon-btn"
                   aria-label={`Remove property ${propertyName}`}
-                  onClick={() =>
-                    state.mutate((current) => ({
-                      ...current,
-                      components: current.components.map((item) => {
-                        if (item.id !== component.id) return item;
-                        const properties = { ...item.properties };
-                        delete properties[propertyName];
-                        return { ...item, properties };
-                      }),
-                    }))
-                  }
+                  onClick={async () => {
+                    const snapshot = useEditor.getState().project;
+                    const used = component.variants?.some((variant) =>
+                      Object.hasOwn(variant.values, propertyName),
+                    );
+                    if (
+                      used &&
+                      !(await dialog.confirm({
+                        title: `Remove ${propertyName}?`,
+                        message:
+                          'This also removes its value from saved variants. Existing instance values are retained.',
+                        confirmLabel: 'Remove property',
+                        danger: true,
+                      }))
+                    )
+                      return;
+                    if (useEditor.getState().project !== snapshot) return;
+                    state.mutate((current) =>
+                      removeComponentProperty(current, component.id, propertyName),
+                    );
+                  }}
                 >
                   ×
                 </button>
@@ -208,6 +227,104 @@ export function ComponentProperties({
           >
             Expose property
           </button>
+        </div>
+      )}
+      {properties.length > 0 && (
+        <div style={{ marginTop: 12 }}>
+          <div className="inspector-heading">Design variants</div>
+          <p className="field-label">Save and apply exposed values to this instance.</p>
+          <input
+            className="field"
+            aria-label="Variant name"
+            placeholder="Variant name"
+            value={variantName}
+            onChange={(event) => setVariantName(event.target.value)}
+          />
+          <button
+            className="pill-btn"
+            style={{ marginTop: 6 }}
+            onClick={() => {
+              try {
+                state.mutate((current) =>
+                  saveComponentVariant(
+                    current,
+                    screenId,
+                    root.id,
+                    variantName,
+                    crypto.randomUUID(),
+                  ),
+                );
+                setVariantName('');
+              } catch (error) {
+                void dialog.notice({
+                  title: 'Cannot save variant',
+                  message: error instanceof Error ? error.message : String(error),
+                });
+              }
+            }}
+          >
+            Save current as variant
+          </button>
+          {!!component.variants?.length && (
+            <>
+              <select
+                className="field"
+                aria-label="Design variant"
+                style={{ marginTop: 8 }}
+                value={variantId}
+                onChange={(event) => setVariantId(event.target.value)}
+              >
+                <option value="">Choose a variant</option>
+                {component.variants.map((variant) => (
+                  <option key={variant.id} value={variant.id}>
+                    {variant.name}
+                  </option>
+                ))}
+              </select>
+              <div className="field-row" style={{ marginTop: 6 }}>
+                <button
+                  className="pill-btn"
+                  disabled={!variantId}
+                  onClick={() => {
+                    try {
+                      state.mutate((current) =>
+                        applyComponentVariant(current, screenId, root.id, variantId),
+                      );
+                    } catch (error) {
+                      void dialog.notice({
+                        title: 'Cannot apply variant',
+                        message: error instanceof Error ? error.message : String(error),
+                      });
+                    }
+                  }}
+                >
+                  Apply variant
+                </button>
+                <button
+                  className="pill-btn"
+                  disabled={!variantId}
+                  onClick={() => {
+                    state.mutate((current) => ({
+                      ...current,
+                      components: current.components.map((item) =>
+                        item.id === component.id
+                          ? {
+                              ...item,
+                              variants: item.variants?.filter(
+                                (variant) => variant.id !== variantId,
+                              ),
+                            }
+                          : item,
+                      ),
+                    }));
+                    setVariantId('');
+                  }}
+                >
+                  Delete variant
+                </button>
+              </div>
+            </>
+          )}
         </div>
       )}
     </div>

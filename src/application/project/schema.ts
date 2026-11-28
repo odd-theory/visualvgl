@@ -205,6 +205,15 @@ export const ComponentSchema = z
         }),
       )
       .default({}),
+    variants: z
+      .array(
+        z.object({
+          id: z.string().min(1),
+          name: z.string().min(1),
+          values: z.record(z.string(), z.union([z.number(), z.boolean(), z.string()])),
+        }),
+      )
+      .optional(),
   })
   .superRefine((component, ctx) => {
     const all = [component.element, ...(component.elements || [])],
@@ -238,6 +247,31 @@ export const ComponentSchema = z
           path: ['properties', name],
           message: 'Component property target or type is invalid.',
         });
+    }
+    const variantIds = new Set<string>();
+    const variantNames = new Set<string>();
+    for (const [index, variant] of (component.variants || []).entries()) {
+      if (variantIds.has(variant.id) || variantNames.has(variant.name.toLowerCase()))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['variants', index],
+          message: 'Variant IDs and names must be unique.',
+        });
+      variantIds.add(variant.id);
+      variantNames.add(variant.name.toLowerCase());
+      for (const [name, value] of Object.entries(variant.values)) {
+        const property = component.properties[name];
+        if (
+          !property?.target ||
+          typeof value !== (property.type === 'color' ? 'string' : property.type) ||
+          (property.type === 'number' && (typeof value !== 'number' || value < 0 || value > 1))
+        )
+          ctx.addIssue({
+            code: 'custom',
+            path: ['variants', index, 'values', name],
+            message: 'Variant value does not match an exposed property.',
+          });
+      }
     }
     for (const [index, element] of (component.elements || []).entries()) {
       const parent = element.parentId ? byId.get(element.parentId) : undefined;

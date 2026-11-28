@@ -60,3 +60,5 @@ Numeric-bound arcs, lines and labels can use an inclusive color threshold. The t
 The gauge-scale preset can optionally add an editable needle bound to a numeric variable. Its range maps to the configured scale angles, and it can change color at the warning-zone threshold.
 
 Component instances can expose text, solid fill, stroke, opacity, and visibility from their root or linked child layers. Add properties in the selected instance inspector; edits affect that instance, while unmodified values continue to follow definition updates. Exposed solid fills require the target gradient to be removed.
+
+Component instances can save and apply named design variants containing their exposed property values. These are design-time snapshots; interaction-driven variant switching is not implemented.
