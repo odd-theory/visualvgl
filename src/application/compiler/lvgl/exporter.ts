@@ -100,6 +100,38 @@ const cString = (value: string) =>
     /\\u00([0-9a-f]{2})/gi,
     (_, hex: string) => '\\' + parseInt(hex, 16).toString(8).padStart(3, '0'),
   );
+/** LVGL's simple background gradient supports two opaque stops on a horizontal or vertical axis. */
+function simpleGradient(element: Project['screens'][number]['elements'][number]) {
+  const gradient = element.fillGradient;
+  if (
+    !gradient ||
+    !['rect', 'circle'].includes(element.type) ||
+    gradient.type !== 'linear' ||
+    gradient.stops.length !== 2
+  )
+    return undefined;
+  if (element.type === 'circle' && element.w !== element.h) return undefined;
+  const [first, last] = gradient.stops;
+  if (
+    Math.round(first.offset * 255) >= Math.round(last.offset * 255) ||
+    [first, last].some(
+      (stop) =>
+        (stop.opacity ?? 1) !== 1 ||
+        !/^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{6}ff)$/i.test(stop.color),
+    )
+  )
+    return undefined;
+  const angle = (((gradient.angle ?? 0) % 360) + 360) % 360;
+  if (![0, 90, 180, 270].includes(angle)) return undefined;
+  const reverse = angle === 180 || angle === 270;
+  return {
+    start: reverse ? last : first,
+    end: reverse ? first : last,
+    startOffset: reverse ? 1 - last.offset : first.offset,
+    endOffset: reverse ? 1 - first.offset : last.offset,
+    direction: angle === 0 || angle === 180 ? 'LV_GRAD_DIR_HOR' : 'LV_GRAD_DIR_VER',
+  };
+}
 const textVariable = (variable: Variable) => variable.type === 'string' || variable.type === 'enum';
 const variableType = (variable: Variable) =>
   textVariable(variable)
@@ -621,7 +653,8 @@ export function generateLvgl(project: Project) {
           : undefined,
         fill = color(typeof tokenValue === 'string' ? tokenValue : element.fill, element.name),
         stroke = color(element.stroke, element.name);
-      if (element.fillGradient)
+      const gradient = simpleGradient(element);
+      if (element.fillGradient && !gradient)
         warnings.push(
           `${element.fillGradient.type} gradient on ${element.name} is not emitted by the LVGL 9.2.2 compiler; solid fallback color is used.`,
         );
@@ -972,6 +1005,15 @@ export function generateLvgl(project: Project) {
           `${element.type} ${element.name} currently exports as a visual container; interactive LVGL export is not implemented for this widget.`,
         );
       }
+      if (gradient)
+        c.push(
+          `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${color(gradient.start.color, element.name)}), LV_PART_MAIN);`,
+          `    lv_obj_set_style_bg_opa(${en}, ${Math.round(element.opacity * 255)}, LV_PART_MAIN);`,
+          `    lv_obj_set_style_bg_grad_color(${en}, lv_color_hex(${color(gradient.end.color, element.name)}), LV_PART_MAIN);`,
+          `    lv_obj_set_style_bg_grad_dir(${en}, ${gradient.direction}, LV_PART_MAIN);`,
+          `    lv_obj_set_style_bg_main_stop(${en}, ${Math.round(gradient.startOffset * 255)}, LV_PART_MAIN);`,
+          `    lv_obj_set_style_bg_grad_stop(${en}, ${Math.round(gradient.endOffset * 255)}, LV_PART_MAIN);`,
+        );
       if (live) c.push(`    ${ref} = ${en};`);
       if (visibilityTargets.has(element.id))
         c.push(`    ${visibilityTargets.get(element.id)} = ${en};`);

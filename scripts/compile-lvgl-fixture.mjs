@@ -324,6 +324,28 @@ try {
       ],
     },
   );
+  project.screens[0].elements.push({
+    ...project.screens[0].elements[0],
+    id: 'gradient-rect',
+    name: 'Gradient rectangle',
+    type: 'rect',
+    x: 380,
+    y: 20,
+    w: 80,
+    h: 40,
+    radius: 0,
+    fill: '#00000000',
+    stroke: '#00000000',
+    visible: true,
+    fillGradient: {
+      type: 'linear',
+      angle: 0,
+      stops: [
+        { offset: 0, color: '#ff0000' },
+        { offset: 1, color: '#0000ff' },
+      ],
+    },
+  });
   let gaugeId = 0;
   project.screens[0].elements.push(
     ...gaugePreset.createGaugeScale(
@@ -458,6 +480,10 @@ int main(void) {
     assert(pixels[60 * 480 + 90] == lv_color_to_u16(lv_color_hex(0xAA5522)));
     assert(pixels[330 * 480 + 415] == lv_color_to_u16(lv_color_hex(0xFF0080)));
     assert(pixels[300 * 480 + 380] != lv_color_to_u16(lv_color_hex(0xFF0080)));
+    uint16_t gradient_left = pixels[40 * 480 + 385];
+    uint16_t gradient_right = pixels[40 * 480 + 454];
+    assert((gradient_left & 0xF800) > (gradient_right & 0xF800));
+    assert((gradient_right & 0x001F) > (gradient_left & 0x001F));
     lv_obj_t * initial = lv_screen_active();
     lv_obj_t * arc = find_class(initial, &lv_arc_class);
     lv_obj_t * slider = find_class(initial, &lv_slider_class);

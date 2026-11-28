@@ -267,6 +267,37 @@ describe('LVGL source export', () => {
     expect(source).toContain('lv_obj_set_style_line_dash_width(dash_line');
     expect(source).toContain('triangle_points');
   });
+  it('exports supported axis-aligned gradients and warns about unsupported gradients', () => {
+    const project = structuredClone(starterProject),
+      base = project.screens[0].elements[0];
+    project.screens[0].elements = [
+      {
+        ...base,
+        id: 'gradient',
+        name: 'Gradient',
+        type: 'rect',
+        fillGradient: {
+          type: 'linear',
+          angle: 180,
+          stops: [
+            { offset: 0.2, color: '#ff0000' },
+            { offset: 0.8, color: '#0000ff' },
+          ],
+        },
+      },
+    ];
+    let result = generateLvgl(project);
+    expect(result.files['visualvgl_ui.c']).toContain(
+      'lv_obj_set_style_bg_grad_dir(gradient, LV_GRAD_DIR_HOR',
+    );
+    expect(result.files['visualvgl_ui.c']).toContain(
+      'lv_obj_set_style_bg_color(gradient, lv_color_hex(0x0000FF)',
+    );
+    expect(result.warnings.join(' ')).not.toContain('gradient on Gradient is not emitted');
+    project.screens[0].elements[0].fillGradient!.angle = 45;
+    result = generateLvgl(project);
+    expect(result.warnings.join(' ')).toContain('gradient on Gradient is not emitted');
+  });
   it('allocates distinct safe C identifiers for colliding IDs and reserved names', () => {
     const project = structuredClone(starterProject),
       base = project.screens[0].elements[0];
