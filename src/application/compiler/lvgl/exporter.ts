@@ -6,7 +6,7 @@ import {
   isDeviceScreen,
 } from '../../project/schema';
 import { validateExport } from './exportValidation';
-import { triangulatePolygon } from './triangulate';
+import { triangulatePolygon } from '../../common/geometry/triangulate';
 import { lowerPrototypeProject, prototypeTargets } from '../../features/prototype/targets';
 import { resolveComponentElement } from '../../features/components/componentLibrary';
 

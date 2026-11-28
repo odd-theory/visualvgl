@@ -1,4 +1,4 @@
-import type { Point } from '../../features/canvas/geometry';
+type Point = { x: number; y: number };
 const epsilon = 1e-9;
 const cross = (a: Point, b: Point, c: Point) =>
   (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);

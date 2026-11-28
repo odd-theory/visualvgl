@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import exporter from '../src/application/compiler/lvgl/exporter.ts';
 import model from '../src/application/project/schema.ts';
 import gaugePreset from '../src/application/features/gauges/gaugePreset.ts';
+import booleanOps from '../src/application/features/canvas/booleanOperations.ts';
 
 const lvglRoot = resolve(process.env.LVGL_ROOT || '.deps/lvgl');
 const version = readFileSync(join(lvglRoot, 'lv_version.h'), 'utf8');
@@ -346,6 +347,44 @@ try {
       ],
     },
   });
+  project.screens[0].elements.push(
+    {
+      ...project.screens[0].elements[0],
+      id: 'boolean-a',
+      name: 'Boolean A',
+      type: 'rect',
+      x: 380,
+      y: 390,
+      w: 50,
+      h: 50,
+      radius: 0,
+      fill: '#00ff00',
+      stroke: '#00000000',
+      visible: true,
+    },
+    {
+      ...project.screens[0].elements[0],
+      id: 'boolean-b',
+      name: 'Boolean B',
+      type: 'rect',
+      x: 410,
+      y: 390,
+      w: 50,
+      h: 50,
+      radius: 0,
+      fill: '#00ff00',
+      stroke: '#00000000',
+      visible: true,
+    },
+  );
+  let booleanId = 0;
+  project.screens[0].elements = booleanOps.applyBooleanOperation(
+    project,
+    project.screens[0].id,
+    ['boolean-a', 'boolean-b'],
+    'union',
+    () => `boolean-result-${++booleanId}`,
+  ).elements;
   let gaugeId = 0;
   project.screens[0].elements.push(
     ...gaugePreset.createGaugeScale(
@@ -484,6 +523,7 @@ int main(void) {
     uint16_t gradient_right = pixels[40 * 480 + 454];
     assert((gradient_left & 0xF800) > (gradient_right & 0xF800));
     assert((gradient_right & 0x001F) > (gradient_left & 0x001F));
+    assert(pixels[415 * 480 + 420] == lv_color_to_u16(lv_color_hex(0x00FF00)));
     lv_obj_t * initial = lv_screen_active();
     lv_obj_t * arc = find_class(initial, &lv_arc_class);
     lv_obj_t * slider = find_class(initial, &lv_slider_class);

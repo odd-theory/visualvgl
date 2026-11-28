@@ -1,6 +1,10 @@
 'use client';
 import { downloadText } from '@/ui/utils/download';
 import { ColorField } from '../controls/ColorField';
+import {
+  applyBooleanOperation,
+  type BooleanOperation,
+} from '@/application/features/canvas/booleanOperations';
 import { EditorStatusBar } from './EditorStatusBar';
 import { EditorInspector } from './EditorInspector';
 import { HardwareEventControls } from './HardwareEventControls';
@@ -465,6 +469,24 @@ function Editor() {
       });
     }
   }, [screen, selectedIds, screenId, state, dialog]);
+  const booleanSelection = (operation: BooleanOperation) => {
+    if (!screen) return;
+    try {
+      const result = applyBooleanOperation(project, screenId, selectedIds, operation, uid);
+      state.mutate((current) => ({
+        ...current,
+        screens: current.screens.map((page) =>
+          page.id === screenId ? { ...page, elements: result.elements } : page,
+        ),
+      }));
+      state.selectMany(result.selectedIds);
+    } catch (error) {
+      void dialog.notice({
+        title: 'Cannot apply boolean operation',
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
   const ungroupSelection = useCallback(() => {
     if (!screen || !element) return;
     try {
@@ -815,6 +837,24 @@ function Editor() {
               <span>Group</span>
               <kbd>⌘G</kbd>
             </button>
+          )}
+          {selectedIds.length > 1 && (
+            <select
+              className="field small-field"
+              aria-label="Boolean operation"
+              title="Combine filled shapes using the bottom layer’s style"
+              value=""
+              onChange={(event) => {
+                if (event.target.value) booleanSelection(event.target.value as BooleanOperation);
+              }}
+              style={{ width: 120 }}
+            >
+              <option value="">Boolean…</option>
+              <option value="union">Union</option>
+              <option value="subtract">Subtract</option>
+              <option value="intersect">Intersect</option>
+              <option value="xor">Exclude</option>
+            </select>
           )}
           {element?.type === 'group' && (
             <button
