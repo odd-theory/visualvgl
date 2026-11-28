@@ -11,9 +11,9 @@ const fixture=mkdtempSync(join(tmpdir(),'visualvgl-lvgl-fixture-'));
 try{
  const project=structuredClone(model.starterProject);
  project.screens.push({id:'settings',name:'Settings',elements:[]});
- project.screens[0].elements.push({id:'compile-path',name:'Compile path',type:'path',x:30,y:40,w:120,h:60,rotation:0,locked:false,scaleX:1,scaleY:1,strokeWidth:2,fill:'#00000000',stroke:'#b5ec64',opacity:1,text:'',fontSize:16,radius:0,visible:true,pathNodes:[{x:0,y:0,inX:0,inY:0,outX:18,outY:0,smooth:true},{x:60,y:55,inX:40,inY:55,outX:75,outY:55,smooth:true},{x:120,y:10,inX:100,inY:10,outX:120,outY:10,smooth:true}]});
+ project.screens[0].elements.push({id:'compile-path',name:'Compile path',type:'path',x:30,y:40,w:120,h:60,rotation:0,locked:false,scaleX:1,scaleY:1,strokeWidth:2,fill:'#aa5522',closed:true,stroke:'#b5ec64',opacity:1,text:'',fontSize:16,radius:0,visible:true,pathNodes:[{x:0,y:0,inX:0,inY:0,outX:18,outY:0,smooth:true},{x:60,y:55,inX:40,inY:55,outX:75,outY:55,smooth:true},{x:120,y:10,inX:100,inY:10,outX:120,outY:10,smooth:true}]});
  project.screens[0].elements.push({id:'compile-line',name:'Compile line',type:'line',x:160,y:80,w:100,h:40,lineStartX:0,lineStartY:0,lineEndX:100,lineEndY:40,lineCurve:18,lineCap:'round',strokeStyle:'dashed',strokeWidth:3,rotation:0,locked:false,scaleX:1,scaleY:1,fill:'#00000000',stroke:'#ff5050',opacity:1,text:'',fontSize:16,radius:0,visible:true});
- project.screens[0].elements.push({id:'compile-polygon',name:'Compile polygon',type:'polygon',x:20,y:160,w:80,h:70,polygonPoints:[{x:40,y:0},{x:80,y:70},{x:0,y:70}],rotation:0,locked:false,scaleX:1,scaleY:1,strokeWidth:2,fill:'#00000000',stroke:'#87c8ff',opacity:1,text:'',fontSize:16,radius:0,visible:true});
+ project.screens[0].elements.push({id:'compile-polygon',name:'Compile polygon',type:'polygon',x:20,y:160,w:80,h:70,polygonPoints:[{x:40,y:0},{x:80,y:70},{x:0,y:70}],rotation:0,locked:false,scaleX:1,scaleY:1,strokeWidth:2,fill:'#0088ff',stroke:'#87c8ff',opacity:1,text:'',fontSize:16,radius:0,visible:true});
  project.screens[0].elements.push({id:'compile-carousel',name:'Compile wheel',type:'carousel',x:280,y:100,w:150,h:180,rotation:0,locked:false,scaleX:1,scaleY:1,strokeWidth:1,fill:'#20272b',stroke:'#454e52',opacity:1,text:'',fontSize:16,radius:8,visible:true,carouselItems:['Drive','Comfort','Display','Sound'],carouselItemSpacing:38,carouselScaleFalloff:.16,carouselOpacityFalloff:.28});
  project.screens[0].elements.push({...project.screens[0].elements[0],id:'compile-slider',name:'Compile slider',type:'slider',variable:'level'});
  project.screens[0].elements[0].visible=false;
@@ -31,6 +31,14 @@ try{
 #include <assert.h>
 #include <string.h>
 static unsigned gpio_calls;
+static uint16_t draw_buffer[480 * 40];
+static uint16_t pixels[480 * 480];
+static void flush_display(lv_display_t * display, const lv_area_t * area, uint8_t * data) {
+    const uint16_t * source = (const uint16_t *)data;
+    for (int32_t y = area->y1; y <= area->y2; y++) for (int32_t x = area->x1; x <= area->x2; x++) pixels[y * 480 + x] = *source++;
+    lv_display_flush_ready(display);
+}
+
 void visualvgl_invoke_callback(const char * name) { (void)name; }
 void visualvgl_play_sound(const char * asset) { (void)asset; }
 void visualvgl_gpio_write(uint32_t pin, bool value) { assert(pin == 4 && value); gpio_calls++; }
@@ -53,8 +61,15 @@ static lv_obj_t * find_label(lv_obj_t * root, const char * text) {
 }
 int main(void) {
     lv_init();
-    assert(lv_display_create(480, 480));
+    lv_display_t * display = lv_display_create(480, 480);
+    assert(display);
+    lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_buffers(display, draw_buffer, NULL, sizeof(draw_buffer), LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_display_set_flush_cb(display, flush_display);
     visualvgl_init();
+    lv_refr_now(display);
+    assert(pixels[200 * 480 + 60] == lv_color_to_u16(lv_color_hex(0x0088FF)));
+    assert(pixels[60 * 480 + 90] == lv_color_to_u16(lv_color_hex(0xAA5522)));
     lv_obj_t * initial = lv_screen_active();
     lv_obj_t * arc = find_class(initial, &lv_arc_class);
     lv_obj_t * slider = find_class(initial, &lv_slider_class);
