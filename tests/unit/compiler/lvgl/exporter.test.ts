@@ -38,6 +38,7 @@ describe('LVGL source export', () => {
       name: 'Nested frame',
       type: 'group',
       frameShape: 'rectangular',
+      rotation: 15,
       fill: '#ff0000',
       fillGradient: {
         type: 'linear',
@@ -48,6 +49,9 @@ describe('LVGL source export', () => {
       },
     });
     const output = generateLvgl(project);
+    expect(
+      output.warnings.some((warning) => warning.includes('Rotation on nested frame Nested frame')),
+    ).toBe(true);
     expect(output.files['visualvgl_ui.c']).toContain(
       'lv_obj_set_style_bg_color(nested_frame, lv_color_hex(0xFF0000), LV_PART_MAIN)',
     );

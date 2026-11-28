@@ -492,6 +492,10 @@ export function generateLvgl(project: Project) {
           `    lv_obj_add_flag(${en}, LV_OBJ_FLAG_OVERFLOW_VISIBLE);`,
         );
         if (element.frameShape) {
+          if (element.rotation !== 0)
+            warnings.push(
+              `Rotation on nested frame ${element.name} is not included in LVGL; its descendants retain their individual geometry.`,
+            );
           const token = element.fillVariable
             ? project.variables.find((variable) => variable.name === element.fillVariable)?.value
             : undefined;
