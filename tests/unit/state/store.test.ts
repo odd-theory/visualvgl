@@ -165,6 +165,61 @@ describe('editor transactions and selection', () => {
     expect(ordered.at(-3)?.id).toBe(button.id);
     expect(arc.id).not.toBe(title.id);
   });
+  it('moves frame descendants when its position is edited and undoes atomically', () => {
+    const project = structuredClone(starterProject),
+      child = project.screens[0].elements[0];
+    const frame = {
+      ...child,
+      id: 'frame',
+      type: 'group' as const,
+      frameShape: 'rectangular' as const,
+      x: 10,
+      y: 20,
+      w: 480,
+      h: 480,
+    };
+    child.parentId = frame.id;
+    project.screens[0].elements.unshift(frame);
+    useEditor.getState().setProject(project);
+    useEditor.getState().updateElement('frame', { x: 60, y: 50 });
+    let layers = useEditor.getState().project.screens[0].elements;
+    expect(layers.find((item) => item.id === child.id)?.x).toBe(child.x + 50);
+    expect(layers.find((item) => item.id === child.id)?.y).toBe(child.y + 30);
+    useEditor.getState().undo();
+    layers = useEditor.getState().project.screens[0].elements;
+    expect(layers.find((item) => item.id === child.id)?.x).toBe(child.x);
+  });
+  it('resizes and rotates descendants when group geometry changes', () => {
+    const project = structuredClone(starterProject),
+      child = project.screens[0].elements[0];
+    const frame = {
+      ...child,
+      id: 'frame',
+      type: 'group' as const,
+      frameShape: 'rectangular' as const,
+      x: 0,
+      y: 0,
+      w: 200,
+      h: 200,
+    };
+    child.parentId = frame.id;
+    child.x = 20;
+    child.y = 20;
+    child.w = 40;
+    child.h = 20;
+    project.screens[0].elements.unshift(frame);
+    useEditor.getState().setProject(project);
+    useEditor.getState().updateElement('frame', { w: 400, h: 400 });
+    let result = useEditor
+      .getState()
+      .project.screens[0].elements.find((item) => item.id === child.id)!;
+    expect(result).toMatchObject({ x: 40, y: 40, w: 80, h: 40 });
+    useEditor.getState().updateElement('frame', { rotation: 90 });
+    result = useEditor.getState().project.screens[0].elements.find((item) => item.id === child.id)!;
+    expect(result.x).toBeCloseTo(300);
+    expect(result.y).toBeCloseTo(60);
+    expect(result.rotation).toBe(90);
+  });
   it('updates a grouped transform atomically and recalculates group bounds', () => {
     const project = structuredClone(starterProject),
       [first, second] = project.screens[0].elements;

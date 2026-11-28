@@ -1,4 +1,5 @@
 'use client';
+import { patchGroupGeometry } from '../features/canvas/groupTransform';
 import { renamePage } from '../features/prototype/targets';
 import { create } from 'zustand';
 import { Element, Project, starterProject, Variable, isDeviceScreen } from '../project/schema';
@@ -223,9 +224,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     const screenId = get().screenId;
     get().mutate((project) =>
       updateActiveScreen(project, screenId, (elements) =>
-        refreshGroupBounds(
-          elements.map((element) => (element.id === id ? { ...element, ...patch } : element)),
-        ),
+        refreshGroupBounds(patchGroupGeometry(elements, id, patch)),
       ),
     );
   },
