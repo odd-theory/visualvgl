@@ -332,6 +332,33 @@ export function updateComponentFromInstance(
     designOnly: undefined,
     overrides: undefined,
   }));
+  const properties = Object.fromEntries(
+    Object.entries(base.properties).map(([name, property]) => {
+      if (!property.target) return [name, property];
+      const target = [source, ...updated].find((item) => item.id === property.target!.elementId);
+      if (!target)
+        throw new Error(`Remove the exposed property ${name} before deleting its target layer.`);
+      if (property.target.field === 'text' && target.type !== 'text' && target.type !== 'button')
+        throw new Error(`The exposed property ${name} no longer targets a text layer.`);
+      if (property.target.field === 'fill' && target.fillGradient)
+        throw new Error(
+          `Remove the exposed property ${name} before adding a gradient to its target.`,
+        );
+      const token = target.fillVariable
+        ? project.variables.find(
+            (variable) =>
+              variable.name === target.fillVariable &&
+              variable.category === 'token' &&
+              variable.tokenType === 'color',
+          )
+        : undefined;
+      const value =
+        property.target.field === 'fill' && typeof token?.value === 'string'
+          ? token.value
+          : target[property.target.field];
+      return [name, { ...property, default: value }];
+    }),
+  );
   const withDefinition = {
     ...project,
     screens: project.screens.map((page) =>
@@ -347,7 +374,7 @@ export function updateComponentFromInstance(
           },
     ),
     components: project.components.map((component) =>
-      component.id === base.id ? { ...component, element: source } : component,
+      component.id === base.id ? { ...component, element: source, properties } : component,
     ),
   };
   return propagateComponentChildren(withDefinition, base.id, element.id, updated, makeId);

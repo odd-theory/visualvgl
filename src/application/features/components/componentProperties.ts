@@ -1,0 +1,157 @@
+import type { ComponentDefinition, Element, Project } from '../../project/schema';
+import { resolveComponentElement } from './componentLibrary';
+
+export type ExposedField = 'text' | 'fill' | 'stroke' | 'opacity' | 'visible';
+const propertyTypes = {
+  text: 'string',
+  fill: 'color',
+  stroke: 'color',
+  opacity: 'number',
+  visible: 'boolean',
+} as const;
+function effectiveFill(project: Project, element: Element): string {
+  const token = element.fillVariable
+    ? project.variables.find(
+        (variable) =>
+          variable.name === element.fillVariable &&
+          variable.category === 'token' &&
+          variable.tokenType === 'color',
+      )
+    : undefined;
+  return typeof token?.value === 'string' ? token.value : element.fill;
+}
+
+export function componentPropertyTargets(component: ComponentDefinition): Element[] {
+  return [component.element, ...(component.elements || [])];
+}
+
+export function exposeComponentProperty(
+  project: Project,
+  componentId: string,
+  name: string,
+  targetId: string,
+  field: ExposedField,
+): Project {
+  const component = project.components.find((item) => item.id === componentId);
+  const target =
+    component && componentPropertyTargets(component).find((item) => item.id === targetId);
+  const trimmed = name.trim();
+  if (!component || !target || !trimmed)
+    throw new Error('Choose a layer, field and property name.');
+  if (Object.keys(component.properties).some((key) => key.toLowerCase() === trimmed.toLowerCase()))
+    throw new Error('A property with that name already exists.');
+  if (
+    Object.values(component.properties).some(
+      (property) => property.target?.elementId === targetId && property.target.field === field,
+    )
+  )
+    throw new Error('This layer property is already exposed.');
+  if (field === 'text' && target.type !== 'text' && target.type !== 'button')
+    throw new Error('Text can only be exposed on a label or button.');
+  if (field === 'fill' && target.fillGradient)
+    throw new Error('Remove the gradient before exposing a solid fill color.');
+  if (
+    field === 'opacity' &&
+    (!Number.isFinite(target.opacity) || target.opacity < 0 || target.opacity > 1)
+  )
+    throw new Error('Set opacity to a value between 0 and 1 before exposing it.');
+  return {
+    ...project,
+    components: project.components.map((item) =>
+      item.id !== componentId
+        ? item
+        : {
+            ...item,
+            properties: {
+              ...item.properties,
+              [trimmed]: {
+                type: propertyTypes[field],
+                default: field === 'fill' ? effectiveFill(project, target) : target[field],
+                target: { elementId: targetId, field },
+              },
+            },
+          },
+    ),
+  };
+}
+
+export function readComponentProperty(
+  project: Project,
+  screenId: string,
+  rootId: string,
+  name: string,
+): string | number | boolean | undefined {
+  const screen = project.screens.find((item) => item.id === screenId);
+  const root = screen?.elements.find((item) => item.id === rootId);
+  const component = project.components.find((item) => item.id === root?.componentId);
+  const target = component?.properties[name]?.target;
+  if (!screen || !root || !component || !target) return undefined;
+  const element =
+    target.elementId === component.element.id
+      ? resolveComponentElement(project, root)
+      : screen.elements.find(
+          (item) =>
+            item.componentInstanceId === root.id && item.componentSourceId === target.elementId,
+        );
+  if (!element) return undefined;
+  return target.field === 'fill' ? effectiveFill(project, element) : element[target.field];
+}
+
+export function setComponentProperty(
+  project: Project,
+  screenId: string,
+  rootId: string,
+  name: string,
+  value: string | number | boolean,
+): Project {
+  const screen = project.screens.find((item) => item.id === screenId);
+  const root = screen?.elements.find((item) => item.id === rootId);
+  const component = project.components.find((item) => item.id === root?.componentId);
+  const property = component?.properties[name];
+  const target = property?.target;
+  if (!screen || !root || !component || !target)
+    throw new Error('The component property or its target is missing.');
+  if (
+    (property.type === 'number' &&
+      (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1)) ||
+    (property.type === 'boolean' && typeof value !== 'boolean') ||
+    ((property.type === 'string' || property.type === 'color') && typeof value !== 'string')
+  )
+    throw new Error('The property value is invalid.');
+  const isRoot = target.elementId === component.element.id;
+  const item = isRoot
+    ? root
+    : screen.elements.find(
+        (element) =>
+          element.componentInstanceId === root.id && element.componentSourceId === target.elementId,
+      );
+  if (!item) throw new Error('The component property target layer is missing from this instance.');
+  if (
+    target.field === 'fill' &&
+    (isRoot ? resolveComponentElement(project, item) : item).fillGradient
+  )
+    throw new Error('Remove the instance gradient before setting its exposed solid fill.');
+  const patch: Partial<Element> =
+    isRoot && target.field !== 'visible'
+      ? {
+          overrides: {
+            ...root.overrides,
+            [target.field]: value,
+            ...(target.field === 'fill' ? { fillVariable: '' } : {}),
+          },
+        }
+      : { [target.field]: value, ...(target.field === 'fill' ? { fillVariable: undefined } : {}) };
+  return {
+    ...project,
+    screens: project.screens.map((page) =>
+      page.id !== screenId
+        ? page
+        : {
+            ...page,
+            elements: page.elements.map((element) =>
+              element.id === item.id ? { ...element, ...patch } : element,
+            ),
+          },
+    ),
+  };
+}

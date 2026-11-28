@@ -1,5 +1,24 @@
 import { expect, test } from '@playwright/test';
 
+test('exposes and edits an instance text property', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.save-status')).toHaveText('Saved');
+  await page.locator('.layers').getByText('Open Settings', { exact: true }).click();
+  await page.getByRole('button', { name: 'Save selection as component' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Save component' });
+  await dialog.getByRole('button', { name: 'Save component' }).click();
+  await page
+    .locator('button[title="Add an instance to the canvas"]')
+    .filter({ hasText: 'Open Settings' })
+    .click();
+  await page.getByRole('button', { name: 'Expose component property' }).click();
+  await page.getByLabel('Property name').fill('Caption');
+  await page.getByLabel('Property field').selectOption('text');
+  await page.getByRole('button', { name: 'Expose property', exact: true }).click();
+  await page.getByLabel('Caption', { exact: true }).fill('Open menu');
+  await expect(page.getByLabel('Caption', { exact: true })).toHaveValue('Open menu');
+});
+
 test('clips preview content without clipping editable layer controls', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('.save-status')).toHaveText('Saved');

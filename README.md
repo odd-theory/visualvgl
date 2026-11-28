@@ -58,3 +58,5 @@ Display profiles can declare audio output, GPIO output and external hardware inp
 Numeric-bound arcs, lines and labels can use an inclusive color threshold. The threshold compares the raw runtime input before any display mapping; generated LVGL setters update the color alongside the bound value.
 
 The gauge-scale preset can optionally add an editable needle bound to a numeric variable. Its range maps to the configured scale angles, and it can change color at the warning-zone threshold.
+
+Component instances can expose text, solid fill, stroke, opacity, and visibility from their root or linked child layers. Add properties in the selected instance inspector; edits affect that instance, while unmodified values continue to follow definition updates. Exposed solid fills require the target gradient to be removed.

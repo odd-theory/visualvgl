@@ -6,6 +6,8 @@ import exporter from '../src/application/compiler/lvgl/exporter.ts';
 import model from '../src/application/project/schema.ts';
 import gaugePreset from '../src/application/features/gauges/gaugePreset.ts';
 import booleanOps from '../src/application/features/canvas/booleanOperations.ts';
+import componentLibrary from '../src/application/features/components/componentLibrary.ts';
+import componentProperties from '../src/application/features/components/componentProperties.ts';
 
 const lvglRoot = resolve(process.env.LVGL_ROOT || '.deps/lvgl');
 const version = readFileSync(join(lvglRoot, 'lv_version.h'), 'utf8');
@@ -721,6 +723,59 @@ try {
   });
   project.startScreenId = initialPage.id;
   project.startFrameId = frame.id;
+  const componentBase = initialPage.elements.find((item) => item.id === 'el-title');
+  const fixtureComponent = {
+    id: 'fixture-component',
+    name: 'Fixture component',
+    element: {
+      ...componentBase,
+      id: 'fixture-component-root',
+      type: 'group',
+      parentId: undefined,
+      visible: true,
+    },
+    elements: [
+      {
+        ...componentBase,
+        id: 'fixture-component-label',
+        parentId: 'fixture-component-root',
+        text: 'Default component text',
+        visible: true,
+      },
+    ],
+    properties: {},
+  };
+  project.components.push(fixtureComponent);
+  let componentId = 0;
+  const instance = componentLibrary.instantiateComponent(
+    fixtureComponent,
+    620,
+    220,
+    () => `fixture-instance-${++componentId}`,
+    'Fixture instance',
+  );
+  instance[0].parentId = frame.id;
+  initialPage.elements.push(...instance);
+  Object.assign(
+    project,
+    componentProperties.exposeComponentProperty(
+      project,
+      fixtureComponent.id,
+      'Caption',
+      'fixture-component-label',
+      'text',
+    ),
+  );
+  Object.assign(
+    project,
+    componentProperties.setComponentProperty(
+      project,
+      initialPage.id,
+      instance[0].id,
+      'Caption',
+      'Property override',
+    ),
+  );
   for (const [name, contents] of Object.entries(exporter.generateLvgl(project).files))
     writeFileSync(join(fixture, name), contents);
   const compile = spawnSync(
@@ -847,6 +902,7 @@ int main(void) {
     assert(lv_color_eq(lv_obj_get_style_line_color(needle, LV_PART_MAIN), lv_color_hex(0xFFFFFF)));
     assert(find_label(initial, "100"));
     assert(find_label(initial, "rpm"));
+    assert(find_label(initial, "Property override"));
     assert(lv_obj_get_style_radius(button, LV_PART_MAIN) == 8);
     lv_obj_t * title = find_label(initial, "Welcome");
     lv_obj_t * message = find_label(initial, "Ready");

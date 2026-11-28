@@ -196,6 +196,12 @@ export const ComponentSchema = z
         z.object({
           type: z.enum(['number', 'boolean', 'string', 'color']),
           default: z.union([z.number(), z.boolean(), z.string()]),
+          target: z
+            .object({
+              elementId: z.string(),
+              field: z.enum(['text', 'fill', 'stroke', 'opacity', 'visible']),
+            })
+            .optional(),
         }),
       )
       .default({}),
@@ -209,6 +215,30 @@ export const ComponentSchema = z
         path: ['elements'],
         message: 'Component layer IDs must be unique.',
       });
+    for (const [name, property] of Object.entries(component.properties)) {
+      if (!property.target) continue;
+      const target = byId.get(property.target.elementId);
+      const fieldType = {
+        text: 'string',
+        fill: 'color',
+        stroke: 'color',
+        opacity: 'number',
+        visible: 'boolean',
+      } as const;
+      if (
+        !target ||
+        property.type !== fieldType[property.target.field] ||
+        typeof property.default !== (property.type === 'color' ? 'string' : property.type) ||
+        (property.target.field === 'opacity' &&
+          (typeof property.default !== 'number' || property.default < 0 || property.default > 1)) ||
+        (property.target.field === 'text' && !['text', 'button'].includes(target.type))
+      )
+        ctx.addIssue({
+          code: 'custom',
+          path: ['properties', name],
+          message: 'Component property target or type is invalid.',
+        });
+    }
     for (const [index, element] of (component.elements || []).entries()) {
       const parent = element.parentId ? byId.get(element.parentId) : undefined;
       if (!parent || parent.type !== 'group')

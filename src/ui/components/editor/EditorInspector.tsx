@@ -2,6 +2,7 @@
 import { Trash2 } from 'lucide-react';
 import { InspectorGeometry } from './InspectorGeometry';
 import { InspectorArc } from './InspectorArc';
+import { ComponentProperties } from './ComponentProperties';
 import { useEditor } from '@/application/state/store';
 import type { Element, Project } from '@/application/project/schema';
 import type { DrawTool } from '@/application/types/editor';
@@ -83,6 +84,9 @@ export function EditorInspector({
               change={change}
               alignSelection={alignSelection}
             />
+            {element.componentId && (
+              <ComponentProperties project={project} screenId={screenId} root={element} />
+            )}
             {element.type === 'path' && (
               <div className="inspector-section">
                 <div className="inspector-heading">
