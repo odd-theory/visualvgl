@@ -78,7 +78,9 @@ function allocateObjectIdentifiers(
     let base = id(element.name.toLowerCase()) || 'layer';
     if (
       cKeywords.has(base) ||
-      /^(_|lv_|visualvgl_|screen_|binding_|visibility_|interaction_|timer_)/.test(base)
+      /^(_|lv_|visualvgl_|screen_|binding_|visibility_|interaction_|timer_|wheel_|draw_path_|fill_polygon_)/.test(
+        base,
+      )
     )
       base = `layer_${base}`;
     let symbol = base,
@@ -386,11 +388,13 @@ export function generateLvgl(project: Project) {
     if (flows.some((flow) => flow.trigger === 'focus'))
       c.push(`    VISUALVGL_SET_CLICK_FOCUSABLE(${symbol}, true);`);
     if (flows.some((flow) => flow.trigger === 'swipe')) {
-      usesSwipe = true;
       c.push(`    VISUALVGL_SET_GESTURE_BUBBLE(${symbol}, false);`);
-      c.push(
-        `    lv_obj_add_event_cb(${symbol}, visualvgl_suppress_swipe_click, LV_EVENT_GESTURE, NULL);`,
-      );
+      if (element.type !== 'carousel') {
+        usesSwipe = true;
+        c.push(
+          `    lv_obj_add_event_cb(${symbol}, visualvgl_suppress_swipe_click, LV_EVENT_GESTURE, NULL);`,
+        );
+      }
       warnings.push(
         `Swipe on ${element.name} uses LVGL's input gesture thresholds; detection may differ from the editor preview.`,
       );
@@ -460,6 +464,9 @@ export function generateLvgl(project: Project) {
     callbackDefinitions.push(
       `static void ${fn}(lv_event_t * e) {`,
       '    (void)e;',
+      ...(element.type === 'carousel' && flow.trigger === 'tap'
+        ? [`    if (wheel_${sn}_${elementId}_dragged) return;`]
+        : []),
       ...(flow.trigger === 'swipe' && flow.swipeDirection
         ? [
             '    lv_indev_t * indev = (lv_indev_t *)lv_event_get_param(e);',
@@ -748,7 +755,7 @@ export function generateLvgl(project: Project) {
       const live =
         variable &&
         variable.category !== 'token' &&
-        (['arc', 'switch', 'slider', 'line'].includes(element.type)
+        (['arc', 'switch', 'slider', 'line', 'carousel'].includes(element.type)
           ? !textVariable(variable)
           : element.type === 'text');
       const ref = `binding_${screenIds.get(screen.id)!}_${elementId}`;
@@ -768,6 +775,8 @@ export function generateLvgl(project: Project) {
             `if (${ref}) lv_obj_set_style_transform_rotation(${ref}, (int32_t)(fmod((double)(${mapped('value')}), 360.0) * 10.0), LV_PART_MAIN);`,
           );
         }
+        if (element.type === 'carousel')
+          updates.push(`if (${ref}) wheel_${sn}_${elementId}_set((int32_t)value, false);`);
         if (element.type === 'slider')
           updates.push(`if (${ref}) lv_slider_set_value(${ref}, (int32_t)value, LV_ANIM_OFF);`);
         if (element.type === 'switch')
@@ -1114,36 +1123,97 @@ export function generateLvgl(project: Project) {
             : ['Drive', 'Comfort', 'Display', 'Sound', 'System'],
           selected = clampIndex(
             element.variable
-              ? Number(
-                  project.variables.find((variable) => variable.name === element.variable)?.value ??
-                    0,
-                )
+              ? Number(project.variables.find((item) => item.name === element.variable)?.value ?? 0)
               : 0,
             items.length - 1,
           ),
-          spacing = element.carouselItemSpacing ?? 38,
-          opacityFalloff = element.carouselOpacityFalloff ?? 0.28;
+          spacing = Math.max(1, Math.round(element.carouselItemSpacing ?? 38)),
+          falloff = Math.round((element.carouselOpacityFalloff ?? 0.28) * 1000),
+          selectedColor = color(element.carouselSelectedColor ?? '#b5ec64', element.name),
+          textColor = color(element.carouselTextColor ?? '#e8ece7', element.name),
+          wheel = `wheel_${sn}_${elementId}`;
+        bindingRefs.push(
+          `static lv_obj_t * ${wheel}_object;`,
+          `static lv_obj_t * ${wheel}_items[${items.length}];`,
+          `static int32_t ${wheel}_index = -1;`,
+          `static int32_t ${wheel}_start_index;`,
+          `static int32_t ${wheel}_start_y;`,
+          `static bool ${wheel}_dragged;`,
+        );
+        callbackDeclarations.push(
+          `static void ${wheel}_set(int32_t index, bool notify);`,
+          `static void ${wheel}_input(lv_event_t * e);`,
+        );
+        callbackDefinitions.push(
+          `static void ${wheel}_set(int32_t index, bool notify) {`,
+          `    if (index < 0) index = 0;`,
+          `    if (index >= ${items.length}) index = ${items.length - 1};`,
+          `    if (index == ${wheel}_index) return;`,
+          `    int32_t previous = ${wheel}_index;`,
+          `    ${wheel}_index = index;`,
+          `    for (int32_t i = 0; i < ${items.length}; i++) {`,
+          `        int32_t distance = i - index;`,
+          `        int32_t magnitude = distance < 0 ? -distance : distance;`,
+          `        int32_t alpha = 1000 - magnitude * ${falloff};`,
+          `        if (alpha < 160) alpha = 160;`,
+          `        lv_obj_align(${wheel}_items[i], LV_ALIGN_CENTER, 0, distance * ${spacing});`,
+          `        lv_obj_set_style_text_color(${wheel}_items[i], lv_color_hex(i == index ? ${selectedColor} : ${textColor}), LV_PART_MAIN);`,
+          `        lv_obj_set_style_text_opa(${wheel}_items[i], (lv_opa_t)(alpha * 255 / 1000), LV_PART_MAIN);`,
+          `    }`,
+          ...(live ? [`    if (notify) visualvgl_set_${id(variable.name)}(index);`] : []),
+          `    if (notify && ${wheel}_index != previous) lv_obj_send_event(${wheel}_object, LV_EVENT_VALUE_CHANGED, NULL);`,
+          `}`,
+          `static void ${wheel}_input(lv_event_t * e) {`,
+          `    lv_event_code_t code = lv_event_get_code(e);`,
+          `    if (code != LV_EVENT_PRESSED && code != LV_EVENT_PRESSING && code != LV_EVENT_RELEASED) return;`,
+          `    lv_indev_t * indev = (lv_indev_t *)lv_event_get_param(e);`,
+          `    if (!indev) return;`,
+          `    lv_point_t point;`,
+          `    lv_indev_get_point(indev, &point);`,
+          `    if (code == LV_EVENT_PRESSED) { ${wheel}_start_y = point.y; ${wheel}_start_index = ${wheel}_index; ${wheel}_dragged = false; return; }`,
+          `    int32_t delta = point.y - ${wheel}_start_y;`,
+          `    if (delta > 4 || delta < -4) { if (!${wheel}_dragged) ${wheel}_start_index = ${wheel}_index; ${wheel}_dragged = true; }`,
+          `    int32_t steps = (delta < 0 ? -delta : delta) + ${Math.floor(spacing / 2)};`,
+          `    steps /= ${spacing};`,
+          `    if (delta < 0) steps = -steps;`,
+          `    ${wheel}_set(${wheel}_start_index - steps, true);`,
+          `}`,
+        );
         c.push(
           `    lv_obj_t * ${en} = lv_obj_create(${parentSymbol});`,
           `    lv_obj_remove_style_all(${en});`,
           `    lv_obj_set_size(${en}, ${Math.max(1, Math.round(element.w))}, ${Math.max(1, Math.round(element.h))});`,
           `    lv_obj_set_pos(${en}, ${Math.round(element.x)}, ${Math.round(element.y)});`,
-          `    lv_obj_set_style_clip_corner(${en}, true, 0);`,
+          `    lv_obj_set_style_radius(${en}, ${Math.max(0, Math.round(element.radius))}, LV_PART_MAIN);`,
+          `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${fill}), LV_PART_MAIN);`,
+          `    lv_obj_set_style_bg_opa(${en}, ${(typeof tokenValue === 'string' ? tokenValue : element.fill) === '#00000000' ? 'LV_OPA_TRANSP' : 'LV_OPA_COVER'}, LV_PART_MAIN);`,
+          `    lv_obj_set_style_border_color(${en}, lv_color_hex(${element.stroke === '#00000000' ? '0x343C40' : stroke}), LV_PART_MAIN);`,
+          `    lv_obj_set_style_border_width(${en}, 1, LV_PART_MAIN);`,
+          `    lv_obj_set_style_border_opa(${en}, LV_OPA_COVER, LV_PART_MAIN);`,
+          `    lv_obj_set_style_opa(${en}, ${Math.round(element.opacity * 255)}, LV_PART_MAIN);`,
+          `    lv_obj_set_style_clip_corner(${en}, true, LV_PART_MAIN);`,
+          `    VISUALVGL_SET_SCROLLABLE(${en}, false);`,
+          `    VISUALVGL_SET_CLICKABLE(${en}, true);`,
+          `    VISUALVGL_SET_GESTURE_BUBBLE(${en}, false);`,
+          `    ${wheel}_object = ${en};`,
         );
         items.forEach((item, index) => {
-          const distance = index - selected,
-            alpha = Math.max(0.16, 1 - Math.abs(distance) * opacityFalloff),
-            label = `${en}_item_${index}`;
           c.push(
-            `    lv_obj_t * ${label} = lv_label_create(${en});`,
-            `    lv_label_set_text(${label}, ${cString(item)});`,
-            `    lv_obj_set_style_text_color(${label}, lv_color_hex(${fill}), 0);`,
-            `    lv_obj_set_style_text_opa(${label}, ${Math.round(alpha * element.opacity * 255)}, 0);`,
-            `    lv_obj_align(${label}, LV_ALIGN_CENTER, 0, ${Math.round(distance * spacing)});`,
+            `    ${wheel}_items[${index}] = lv_label_create(${en});`,
+            `    lv_label_set_text(${wheel}_items[${index}], ${cString(item)});`,
           );
         });
+        c.push(
+          `    ${wheel}_index = -1;`,
+          `    ${wheel}_set(${selected}, false);`,
+          `    lv_obj_add_event_cb(${en}, ${wheel}_input, LV_EVENT_ALL, NULL);`,
+        );
+        if (!Number.isInteger(element.carouselItemSpacing ?? 38))
+          warnings.push(
+            `Item spacing on wheel ${element.name} is rounded to whole pixels in LVGL.`,
+          );
         warnings.push(
-          `Wheel selector ${element.name} exports its initial visual arrangement with opacity falloff. Gesture scrolling, scale falloff, snapping animation, selection updates, and carousel valueChanged events require application-owned callbacks.`,
+          `Wheel selector ${element.name} snaps selection in discrete steps; scale falloff, easing, item-specific content and pixel-identical typography are not emitted.`,
         );
       } else if (element.type === 'arc') {
         const min = element.arcRangeMin ?? 0,

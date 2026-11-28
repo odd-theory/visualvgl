@@ -54,7 +54,10 @@ export function convertWheelToLayers(
       text,
       fontSize: Math.round(element.fontSize * scale),
       opacity: element.opacity * Math.max(0.16, 1 - Math.abs(distance) * opacityFalloff),
-      fill: index === selectedIndex ? element.fill : '#e8ece7',
+      fill:
+        index === selectedIndex
+          ? (element.carouselSelectedColor ?? '#b5ec64')
+          : (element.carouselTextColor ?? '#e8ece7'),
       stroke: '#00000000',
     };
   });

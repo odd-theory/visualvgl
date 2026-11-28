@@ -126,6 +126,8 @@ export const ElementSchema = z
     carouselItemSpacing: z.number().positive().optional(),
     carouselScaleFalloff: z.number().min(0).max(1).optional(),
     carouselOpacityFalloff: z.number().min(0).max(1).optional(),
+    carouselSelectedColor: z.string().optional(),
+    carouselTextColor: z.string().optional(),
     pressedFill: z.string().optional(),
     onFill: z.string().optional(),
     knobFill: z.string().optional(),

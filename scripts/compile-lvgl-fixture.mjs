@@ -301,7 +301,59 @@ try {
     { name: 'timer_value', type: 'integer', value: 0, min: 0, max: 100 },
     { name: 'direction_value', type: 'integer', value: 0, min: 0, max: 100 },
     { name: 'focus_value', type: 'integer', value: 0, min: 0, max: 100 },
+    { name: 'wheel_choice', type: 'integer', value: 0, min: 0, max: 3 },
+    { name: 'wheel_changed', type: 'boolean', value: false },
+    { name: 'wheel_tapped', type: 'boolean', value: false },
+    { name: 'wheel_swiped', type: 'boolean', value: false },
+    { name: 'wheel_limited', type: 'integer', value: 0, min: 0, max: 0 },
+    { name: 'wheel_limited_event', type: 'boolean', value: false },
   );
+  const wheel = project.screens[0].elements.find((element) => element.type === 'carousel');
+  wheel.variable = 'wheel_choice';
+  wheel.carouselSelectedColor = '#ff8800';
+  wheel.carouselTextColor = '#abcdef';
+  wheel.interactions = [
+    {
+      id: 'wheel-change',
+      trigger: 'valueChanged',
+      conditions: [],
+      actions: [{ type: 'setVariable', variable: 'wheel_changed', value: true }],
+    },
+    {
+      id: 'wheel-tap',
+      trigger: 'tap',
+      conditions: [],
+      actions: [{ type: 'setVariable', variable: 'wheel_tapped', value: true }],
+    },
+    {
+      id: 'wheel-swipe',
+      trigger: 'swipe',
+      conditions: [],
+      actions: [{ type: 'setVariable', variable: 'wheel_swiped', value: true }],
+    },
+  ];
+  project.screens[0].elements.push({
+    ...project.screens[0].elements[0],
+    id: 'limited-wheel',
+    name: 'Limited wheel',
+    type: 'carousel',
+    x: 10,
+    y: 240,
+    w: 100,
+    h: 40,
+    visible: true,
+    variable: 'wheel_limited',
+    carouselItems: ['L0', 'L1'],
+    carouselItemSpacing: 20,
+    interactions: [
+      {
+        id: 'limited-change',
+        trigger: 'valueChanged',
+        conditions: [],
+        actions: [{ type: 'setVariable', variable: 'wheel_limited_event', value: true }],
+      },
+    ],
+  });
   project.screens[0].elements.push({
     ...project.screens[0].elements[0],
     id: 'message-label',
@@ -969,6 +1021,65 @@ int main(void) {
     lv_indev_set_display(touch, display);
     lv_indev_set_read_cb(touch, read_touch);
     lv_obj_update_layout(initial);
+    lv_obj_t * wheel_label = find_label(initial, "Drive");
+    assert(wheel_label);
+    assert(lv_color_eq(lv_obj_get_style_text_color(wheel_label, LV_PART_MAIN), lv_color_hex(0xFF8800)));
+    lv_obj_t * wheel = lv_obj_get_parent(wheel_label);
+    lv_area_t wheel_area;
+    lv_obj_get_coords(wheel, &wheel_area);
+    touch_x = wheel_area.x1 + 10;
+    touch_y = (wheel_area.y1 + wheel_area.y2) / 2;
+    touch_state = LV_INDEV_STATE_PRESSED;
+    lv_indev_read(touch);
+    lv_tick_inc(30);
+    touch_y -= 52;
+    lv_indev_read(touch);
+    touch_state = LV_INDEV_STATE_RELEASED;
+    lv_indev_read(touch);
+    assert(visualvgl_get_wheel_choice() == 1);
+    assert(visualvgl_get_wheel_changed());
+    assert(visualvgl_get_wheel_swiped());
+    assert(!visualvgl_get_wheel_tapped());
+    assert(lv_color_eq(lv_obj_get_style_text_color(wheel_label, LV_PART_MAIN), lv_color_hex(0xABCDEF)));
+    visualvgl_set_wheel_choice(2);
+    assert(visualvgl_get_wheel_choice() == 2);
+    lv_obj_update_layout(initial);
+    assert(lv_obj_get_y(find_label(initial, "Display")) == lv_obj_get_y(wheel_label) + 76);
+    visualvgl_set_wheel_changed(false);
+    touch_x = wheel_area.x1 + 10;
+    touch_y = (wheel_area.y1 + wheel_area.y2) / 2;
+    touch_state = LV_INDEV_STATE_PRESSED;
+    lv_indev_read(touch);
+    lv_tick_inc(30);
+    touch_state = LV_INDEV_STATE_RELEASED;
+    lv_indev_read(touch);
+    assert(visualvgl_get_wheel_tapped());
+    assert(!visualvgl_get_wheel_changed());
+    visualvgl_set_wheel_tapped(false);
+    touch_state = LV_INDEV_STATE_PRESSED;
+    lv_indev_read(touch);
+    touch_y -= 10;
+    lv_indev_read(touch);
+    touch_y += 10;
+    lv_indev_read(touch);
+    touch_state = LV_INDEV_STATE_RELEASED;
+    lv_indev_read(touch);
+    assert(!visualvgl_get_wheel_tapped());
+    assert(!visualvgl_get_wheel_changed());
+    lv_obj_t * limited_label = find_label(initial, "L0");
+    assert(limited_label);
+    lv_area_t limited_area;
+    lv_obj_get_coords(lv_obj_get_parent(limited_label), &limited_area);
+    touch_x = limited_area.x1 + 5;
+    touch_y = (limited_area.y1 + limited_area.y2) / 2;
+    touch_state = LV_INDEV_STATE_PRESSED;
+    lv_indev_read(touch);
+    touch_y -= 15;
+    lv_indev_read(touch);
+    touch_state = LV_INDEV_STATE_RELEASED;
+    lv_indev_read(touch);
+    assert(visualvgl_get_wheel_limited() == 0);
+    assert(!visualvgl_get_wheel_limited_event());
     lv_area_t message_area;
     lv_obj_get_coords(message, &message_area);
     touch_x = (message_area.x1 + message_area.x2) / 2;

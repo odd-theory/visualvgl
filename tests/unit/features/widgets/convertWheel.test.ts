@@ -35,7 +35,7 @@ describe('wheel conversion', () => {
         .slice(1)
         .every((child) => child.parentId === wheel.id && !child.interactions && !child.componentId),
     ).toBe(true);
-    expect(result[3]).toMatchObject({ text: 'Second', fill: wheel.fill });
+    expect(result[3]).toMatchObject({ text: 'Second', fill: '#b5ec64' });
     expect(wheel.interactions).toHaveLength(2);
   });
   it('refuses to break component links implicitly', () => {

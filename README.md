@@ -62,3 +62,5 @@ The gauge-scale preset can optionally add an editable needle bound to a numeric 
 Component instances can expose text, solid fill, stroke, opacity, and visibility from their root or linked child layers. Add properties in the selected instance inspector; edits affect that instance, while unmodified values continue to follow definition updates. Exposed solid fills require the target gradient to be removed.
 
 Component instances can save and apply named design variants containing their exposed property values. These are design-time snapshots; interaction-driven variant switching is not implemented.
+
+The wheel selector supports discrete touch selection, integer-variable binding, value-change interactions, and independent selected/other text colors in preview and generated LVGL. Its internal layers are not yet individually editable; LVGL export does not yet reproduce scale falloff, easing, or item-specific content and actions.

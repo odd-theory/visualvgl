@@ -3,6 +3,50 @@ import { generateLvgl } from '../../../../src/application/compiler/lvgl/exporter
 import { starterProject } from '../../../../src/application/project/schema';
 
 describe('LVGL source export', () => {
+  it('exports wheel selection with integer binding and value-change events', () => {
+    const project = structuredClone(starterProject);
+    const base = project.screens[0].elements[0];
+    project.variables.push({ name: 'choice', type: 'integer', value: 0, min: 0, max: 2 });
+    project.screens[0].elements.push({
+      ...base,
+      id: 'wheel',
+      name: 'Wheel',
+      type: 'carousel',
+      carouselItems: ['One', 'Two', 'Three'],
+      variable: 'choice',
+      interactions: [
+        {
+          id: 'changed',
+          trigger: 'valueChanged',
+          conditions: [],
+          actions: [{ type: 'callback', name: 'changed' }],
+        },
+      ],
+    });
+    const output = generateLvgl(project);
+    expect(output.files['visualvgl_ui.c']).toContain('LV_EVENT_PRESSING');
+    expect(output.files['visualvgl_ui.c']).toContain('visualvgl_set_choice(index)');
+    expect(output.files['visualvgl_ui.c']).toContain('LV_EVENT_VALUE_CHANGED');
+    expect(output.files['visualvgl_ui.c']).toMatch(
+      /if \(notify && wheel_\w+_index != previous\) lv_obj_send_event/,
+    );
+    expect(output.warnings.some((warning) => warning.includes('scale falloff, easing'))).toBe(true);
+    project.variables.find((variable) => variable.name === 'choice')!.type = 'float';
+    expect(() => generateLvgl(project)).toThrow('carousel cannot export a float binding');
+  });
+  it('reserves generated helper prefixes for user layer names', () => {
+    const project = structuredClone(starterProject);
+    const base = project.screens[0].elements[0];
+    project.screens[0].elements.push({
+      ...base,
+      id: 'collision',
+      name: 'wheel_screen_item_set',
+      type: 'rect',
+    });
+    expect(generateLvgl(project).files['visualvgl_ui.c']).toContain(
+      'lv_obj_t * layer_wheel_screen_item_set',
+    );
+  });
   it('updates bound gauge colors using the raw input threshold', () => {
     const project = structuredClone(starterProject);
     const arc = project.screens[0].elements.find((element) => element.type === 'arc')!;

@@ -105,6 +105,19 @@ export function validateExport(project: Project): ExportDiagnostic[] {
         );
       if (element.w <= 0 || element.h <= 0)
         fail('invalid-size', 'Width and height must be positive.');
+      if (element.type === 'carousel') {
+        const spacing = element.carouselItemSpacing ?? 38;
+        const count = element.carouselItems?.length || 5;
+        if (
+          !Number.isFinite(spacing) ||
+          spacing <= 0 ||
+          spacing > 32767 ||
+          Math.round(spacing) * Math.max(1, count - 1) > 2147483647
+        )
+          fail('invalid-wheel-spacing', 'Wheel spacing is too large for LVGL coordinates.');
+        if (element.carouselItems?.some((item) => item.includes('\0')))
+          fail('invalid-wheel-item', 'Wheel items cannot contain null characters.');
+      }
       if (element.type === 'arc') {
         const min = element.arcRangeMin ?? 0;
         const max = element.arcRangeMax ?? 100;
@@ -189,11 +202,13 @@ export function validateExport(project: Project): ExportDiagnostic[] {
         const allowed =
           element.type === 'switch'
             ? ['boolean']
-            : element.type === 'arc' || element.type === 'slider' || element.type === 'line'
-              ? ['integer', 'float']
-              : element.type === 'text'
-                ? ['integer', 'float', 'boolean', 'string', 'enum']
-                : [];
+            : element.type === 'carousel'
+              ? ['integer']
+              : element.type === 'arc' || element.type === 'slider' || element.type === 'line'
+                ? ['integer', 'float']
+                : element.type === 'text'
+                  ? ['integer', 'float', 'boolean', 'string', 'enum']
+                  : [];
         if (!allowed.includes(variable.type))
           fail('unsupported-binding', `${element.type} cannot export a ${variable.type} binding.`);
         if (

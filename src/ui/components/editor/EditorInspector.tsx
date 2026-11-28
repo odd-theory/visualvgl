@@ -419,7 +419,7 @@ export function EditorInspector({
                 </div>
               </div>
             ) : null}
-            {['arc', 'slider', 'switch', 'text', 'line'].includes(element.type) ? (
+            {['arc', 'slider', 'switch', 'text', 'line', 'carousel'].includes(element.type) ? (
               <div className="inspector-section">
                 <div className="inspector-heading">Data binding</div>
                 <label className="field-label">Variable</label>
@@ -444,13 +444,15 @@ export function EditorInspector({
                   {project.variables
                     .filter((v) => v.category !== 'token')
                     .filter((v) =>
-                      element.type === 'switch'
-                        ? v.type === 'boolean'
-                        : element.type === 'arc' ||
-                            element.type === 'slider' ||
-                            element.type === 'line'
-                          ? v.type === 'integer' || v.type === 'float'
-                          : true,
+                      element.type === 'carousel'
+                        ? v.type === 'integer'
+                        : element.type === 'switch'
+                          ? v.type === 'boolean'
+                          : element.type === 'arc' ||
+                              element.type === 'slider' ||
+                              element.type === 'line'
+                            ? v.type === 'integer' || v.type === 'float'
+                            : true,
                     )
                     .map((v) => (
                       <option key={v.name}>{v.name}</option>
@@ -553,6 +555,24 @@ export function EditorInspector({
                     change({ carouselItems: event.target.value.split('\n').filter(Boolean) })
                   }
                 />
+                <div className="field-row" style={{ marginTop: 8 }}>
+                  <div>
+                    <span className="field-label">Selected text</span>
+                    <ColorField
+                      compact
+                      value={element.carouselSelectedColor ?? '#b5ec64'}
+                      onChange={(value) => change({ carouselSelectedColor: value })}
+                    />
+                  </div>
+                  <div>
+                    <span className="field-label">Other text</span>
+                    <ColorField
+                      compact
+                      value={element.carouselTextColor ?? '#e8ece7'}
+                      onChange={(value) => change({ carouselTextColor: value })}
+                    />
+                  </div>
+                </div>
                 <div className="field-row" style={{ marginTop: 8 }}>
                   <NumberScrub
                     label="Item spacing"

@@ -11,6 +11,10 @@ import { useEditor } from '@/application/state/store';
 import { dispatchPreviewInteraction } from '@/application/features/simulation/previewDispatch';
 import { swipeDirectionFromDelta } from '@/application/features/simulation/gestures';
 import { thresholdColor } from '@/application/features/gauges/threshold';
+import {
+  wheelIndexFromDrag,
+  wheelIndexFromValue,
+} from '@/application/features/widgets/wheelSelection';
 import { createOpacityResolver } from '@/application/features/canvas/effectiveOpacity';
 import { Interaction, InteractionTrigger } from '@/application/project/schema';
 import {
@@ -131,7 +135,13 @@ export function SvgArtboard({
     [penCursor, setPenCursor] = useState<{ x: number; y: number } | null>(null),
     [polygonDraft, setPolygonDraft] = useState<{ x: number; y: number }[] | null>(null);
   const slider = useRef<string | null>(null);
-  const carouselDrag = useRef<{ id: string; y: number; index: number } | null>(null);
+  const carouselDrag = useRef<{
+    id: string;
+    y: number;
+    index: number;
+    lastIndex: number;
+    moved: boolean;
+  } | null>(null);
   const [carouselIndex, setCarouselIndex] = useState<Record<string, number>>({});
   const activePress = useRef<Element | null>(null);
   const swipe = useRef<{
@@ -667,6 +677,38 @@ export function SvgArtboard({
     };
     svgRef.current?.setPointerCapture(e.pointerId);
   };
+  const updateCarouselSelection = (
+    drag: NonNullable<typeof carouselDrag.current>,
+    clientY: number,
+  ) => {
+    const item = screen?.elements.find((layer) => layer.id === drag.id);
+    if (!item) return;
+    if (Math.abs(drag.y - clientY) > 4 * zoom) drag.moved = true;
+    const step = item.carouselItemSpacing ?? 38;
+    const count = item.carouselItems?.length || 5;
+    if (item.variable) {
+      const current = useEditor.getState().runtimeVariables[item.variable];
+      if (typeof current !== 'number') return;
+      drag.lastIndex = wheelIndexFromValue(current, count);
+    }
+    let next = wheelIndexFromDrag(drag.index, (clientY - drag.y) / zoom, step, count);
+    if (next === drag.lastIndex) return;
+    if (item.variable) {
+      editor.setVariable(item.variable, next);
+      const actual = useEditor.getState().runtimeVariables[item.variable];
+      if (typeof actual !== 'number') return;
+      next = wheelIndexFromValue(actual, count);
+    } else setCarouselIndex((current) => ({ ...current, [drag.id]: next }));
+    if (next !== drag.lastIndex) {
+      drag.lastIndex = next;
+      fireInteraction(item, 'valueChanged');
+      if (item.variable)
+        drag.lastIndex = wheelIndexFromValue(
+          useEditor.getState().runtimeVariables[item.variable],
+          count,
+        );
+    }
+  };
   const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (
       swipe.current &&
@@ -796,6 +838,10 @@ export function SvgArtboard({
       setDrawPreview(drawing.current);
       return;
     }
+    if (preview && carouselDrag.current) {
+      updateCarouselSelection(carouselDrag.current, e.clientY);
+      return;
+    }
     if (preview && slider.current) {
       const element = screen?.elements.find((x) => x.id === slider.current);
       if (element?.variable) {
@@ -919,16 +965,8 @@ export function SvgArtboard({
     if (carouselDrag.current) {
       const drag = carouselDrag.current;
       carouselDrag.current = null;
-      const item = screen?.elements.find((layer) => layer.id === drag.id),
-        step = item?.carouselItemSpacing ?? 38,
-        next = clamp(
-          drag.index + Math.round((drag.y - e.clientY) / (step * zoom)),
-          0,
-          (item?.carouselItems?.length || 5) - 1,
-        );
-      if (item?.variable) editor.setVariable(item.variable, next);
-      else setCarouselIndex((current) => ({ ...current, [drag.id]: next }));
-      if (item) fireInteraction(item, 'valueChanged');
+      updateCarouselSelection(drag, e.clientY);
+      if (drag.moved) suppressClick.current = true;
     }
     if (activePress.current) {
       if (longPressTimer.current !== null) window.clearTimeout(longPressTimer.current);
@@ -1232,7 +1270,7 @@ export function SvgArtboard({
       const items = e.carouselItems?.length
           ? e.carouselItems
           : ['Drive', 'Comfort', 'Display', 'Sound', 'System'],
-        index = clamp(Math.round(Number(v ?? carouselIndex[e.id] ?? 0)), 0, items.length - 1),
+        index = wheelIndexFromValue(v ?? carouselIndex[e.id] ?? 0, items.length),
         spacing = e.carouselItemSpacing ?? 38,
         scaleFalloff = e.carouselScaleFalloff ?? 0.16,
         opacityFalloff = e.carouselOpacityFalloff ?? 0.28;
@@ -1247,7 +1285,7 @@ export function SvgArtboard({
             width={e.w}
             height={e.h}
             rx={e.radius}
-            fill={e.fill === 'transparent' ? '#151a1d' : e.fill}
+            fill={tokenFill === 'transparent' ? '#151a1d' : tokenFill}
             stroke={e.stroke === '#00000000' ? '#343c40' : e.stroke}
           />
           <g clipPath={`url(#carousel-${e.id.replace(/[^a-zA-Z0-9_-]/g, '')})`}>
@@ -1262,7 +1300,11 @@ export function SvgArtboard({
                   y={e.h / 2 + distance * spacing}
                   textAnchor="middle"
                   dominantBaseline="central"
-                  fill={i === index ? e.fill : '#e8ece7'}
+                  fill={
+                    i === index
+                      ? (e.carouselSelectedColor ?? '#b5ec64')
+                      : (e.carouselTextColor ?? '#e8ece7')
+                  }
                   fontSize={(e.fontSize || 18) * scale}
                   fontWeight={i === index ? 650 : 450}
                   opacity={alpha}
@@ -1605,12 +1647,21 @@ export function SvgArtboard({
                         onPointerMove(e as unknown as React.PointerEvent<SVGSVGElement>);
                       }
                       if (element.type === 'carousel') {
+                        const index = wheelIndexFromValue(
+                          (element.variable
+                            ? useEditor.getState().runtimeVariables[element.variable]
+                            : undefined) ??
+                            variableValue(element) ??
+                            carouselIndex[element.id] ??
+                            0,
+                          element.carouselItems?.length || 5,
+                        );
                         carouselDrag.current = {
                           id: element.id,
                           y: e.clientY,
-                          index: Math.round(
-                            Number(variableValue(element) ?? carouselIndex[element.id] ?? 0),
-                          ),
+                          index,
+                          lastIndex: index,
+                          moved: false,
                         };
                         svgRef.current?.setPointerCapture(e.pointerId);
                       }

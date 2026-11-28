@@ -3,6 +3,20 @@ import { starterProject, parseProject } from '../../../../src/application/projec
 import { validateExport } from '../../../../src/application/compiler/lvgl/exportValidation';
 
 describe('export preflight', () => {
+  it('rejects wheel options and spacing that cannot be safely represented in LVGL', () => {
+    const project = structuredClone(starterProject);
+    const base = project.screens[0].elements[0];
+    project.screens[0].elements.push({
+      ...base,
+      id: 'wheel',
+      type: 'carousel',
+      carouselItems: ['good', 'bad\0hidden'],
+      carouselItemSpacing: 40000,
+    });
+    expect(validateExport(project).map((item) => item.code)).toEqual(
+      expect.arrayContaining(['invalid-wheel-spacing', 'invalid-wheel-item']),
+    );
+  });
   it('blocks actions for explicitly unavailable capabilities while allowing unknown targets', () => {
     const project = structuredClone(starterProject);
     const button = project.screens[0].elements.find((item) => item.type === 'button')!;
