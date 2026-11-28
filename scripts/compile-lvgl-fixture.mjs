@@ -250,6 +250,7 @@ try {
       w: 120,
       h: 60,
       visible: false,
+      opacity: 0.5,
     },
     {
       ...project.screens[0].elements[0],
@@ -592,6 +593,8 @@ int main(void) {
     assert(group_label && hidden_child);
     lv_obj_t * group = lv_obj_get_parent(group_label);
     assert(group == lv_obj_get_parent(hidden_child));
+    assert(lv_obj_get_style_opa(group, LV_PART_MAIN) == 128);
+    assert(lv_obj_get_style_opa_recursive(group_label, LV_PART_MAIN) < 129);
     assert(lv_obj_has_flag(group, LV_OBJ_FLAG_HIDDEN));
     assert(lv_obj_has_flag(hidden_child, LV_OBJ_FLAG_HIDDEN));
     visualvgl_dispatch_hardware_event("show_group");

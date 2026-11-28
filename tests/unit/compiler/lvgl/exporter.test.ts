@@ -3,6 +3,67 @@ import { generateLvgl } from '../../../../src/application/compiler/lvgl/exporter
 import { starterProject } from '../../../../src/application/project/schema';
 
 describe('LVGL source export', () => {
+  it('inherits group opacity through native and custom-drawn descendants', () => {
+    const project = structuredClone(starterProject);
+    const base = project.screens[0].elements[0];
+    const group = {
+      ...base,
+      id: 'alpha-group',
+      name: 'Alpha group',
+      type: 'group' as const,
+      opacity: 0.5,
+    };
+    const nested = {
+      ...group,
+      id: 'nested-group',
+      name: 'Nested group',
+      parentId: group.id,
+      opacity: 0.5,
+    };
+    const rect = {
+      ...base,
+      id: 'alpha-rect',
+      name: 'Alpha rect',
+      type: 'rect' as const,
+      parentId: nested.id,
+    };
+    const slider = {
+      ...base,
+      id: 'alpha-slider',
+      name: 'Alpha slider',
+      type: 'slider' as const,
+      parentId: nested.id,
+      opacity: 0.5,
+    };
+    const path = {
+      ...base,
+      id: 'alpha-path',
+      name: 'Alpha path',
+      type: 'path' as const,
+      parentId: nested.id,
+      pathNodes: [
+        { x: 0, y: 0, inX: 0, inY: 0, outX: 10, outY: 0, smooth: false },
+        { x: 20, y: 20, inX: 10, inY: 20, outX: 20, outY: 20, smooth: false },
+      ],
+    };
+    project.screens[0].elements.push(group, nested, rect, slider, path);
+    const output = generateLvgl(project);
+    expect(output.files['visualvgl_ui.c']).toContain(
+      'lv_obj_set_style_opa(alpha_group, 128, LV_PART_MAIN)',
+    );
+    expect(output.files['visualvgl_ui.c']).toContain(
+      'lv_obj_set_style_opa(nested_group, 128, LV_PART_MAIN)',
+    );
+    expect(output.files['visualvgl_ui.c']).toContain(
+      'lv_obj_set_style_opa(alpha_slider, 128, LV_PART_MAIN)',
+    );
+    expect(output.files['visualvgl_ui.c']).toContain(
+      'lv_obj_get_style_opa_recursive(obj, LV_PART_MAIN)',
+    );
+    expect(output.warnings).not.toContain(
+      'Opacity on group Alpha group is not included in LVGL export.',
+    );
+  });
   it('excludes design workspaces and blocks navigation to them', () => {
     const project = structuredClone(starterProject);
     project.screens.push({

@@ -173,7 +173,7 @@ const triangleStatements = (
   'lv_draw_triangle_dsc_t triangle;',
   'lv_draw_triangle_dsc_init(&triangle);',
   `triangle.bg_color = lv_color_hex(${fill});`,
-  `triangle.bg_opa = ${Math.round(opacity * 255)};`,
+  `triangle.bg_opa = (lv_opa_t)((${Math.round(opacity * 255)}u * lv_obj_get_style_opa_recursive(obj, LV_PART_MAIN)) / 255u);`,
   ...triangles.flatMap((points) => [
     ...points.flatMap((point, index) => [
       `triangle.p[${index}].x = area.x1 + ${numeric(point.x)};`,
@@ -443,7 +443,9 @@ export function generateLvgl(project: Project) {
           c.push(`    ${visibilityTargets.get(element.id)} = ${en};`);
         if (!element.visible) c.push(`    lv_obj_add_flag(${en}, LV_OBJ_FLAG_HIDDEN);`);
         if (element.opacity !== 1)
-          warnings.push(`Opacity on group ${element.name} is not included in LVGL export.`);
+          c.push(
+            `    lv_obj_set_style_opa(${en}, ${Math.round(element.opacity * 255)}, LV_PART_MAIN);`,
+          );
         emitInteractionFlags(element, en);
         for (const [index, flow] of (element.interactions || []).entries())
           emitFlow(flow, index, element, en, sn, visibilityTargets, elementId);
@@ -506,7 +508,7 @@ export function generateLvgl(project: Project) {
           'lv_draw_line_dsc_init(&dsc);',
           `dsc.color = lv_color_hex(${stroke});`,
           `dsc.width = ${Math.max(1, Math.round(element.strokeWidth))};`,
-          `dsc.opa = ${element.stroke === '#00000000' ? 0 : Math.round(element.opacity * 255)};`,
+          `dsc.opa = (lv_opa_t)((${element.stroke === '#00000000' ? 0 : Math.round(element.opacity * 255)}u * lv_obj_get_style_opa_recursive(obj, LV_PART_MAIN)) / 255u);`,
           'dsc.round_start = 1;',
           'dsc.round_end = 1;',
         ];
@@ -910,6 +912,7 @@ export function generateLvgl(project: Project) {
           `    lv_obj_t * ${en} = lv_switch_create(${parentSymbol});`,
           `    lv_obj_set_size(${en}, ${Math.max(1, Math.round(element.w))}, ${Math.max(1, Math.round(element.h))});`,
           `    lv_obj_set_pos(${en}, ${Math.round(element.x)}, ${Math.round(element.y)});`,
+          `    lv_obj_set_style_opa(${en}, ${Math.round(element.opacity * 255)}, LV_PART_MAIN);`,
           `    lv_obj_set_style_radius(${en}, ${Math.max(0, Math.round(element.radius))}, LV_PART_MAIN);`,
           `    lv_obj_set_style_radius(${en}, ${Math.max(0, Math.round(element.radius))}, LV_PART_INDICATOR);`,
           `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${fill}), LV_PART_MAIN);`,
@@ -929,6 +932,7 @@ export function generateLvgl(project: Project) {
           `    lv_obj_t * ${en} = lv_slider_create(${parentSymbol});`,
           `    lv_obj_set_size(${en}, ${Math.max(1, Math.round(element.w))}, ${Math.max(1, Math.round(element.h))});`,
           `    lv_obj_set_pos(${en}, ${Math.round(element.x)}, ${Math.round(element.y)});`,
+          `    lv_obj_set_style_opa(${en}, ${Math.round(element.opacity * 255)}, LV_PART_MAIN);`,
           `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${stroke}), LV_PART_MAIN);`,
           `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${fill}), LV_PART_INDICATOR);`,
           `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${fill}), LV_PART_KNOB);`,
@@ -975,7 +979,7 @@ export function generateLvgl(project: Project) {
             `    lv_obj_t * ${label} = lv_label_create(${en});`,
             `    lv_label_set_text(${label}, ${cString(item)});`,
             `    lv_obj_set_style_text_color(${label}, lv_color_hex(${fill}), 0);`,
-            `    lv_obj_set_style_text_opa(${label}, ${Math.round(alpha * 255)}, 0);`,
+            `    lv_obj_set_style_text_opa(${label}, ${Math.round(alpha * element.opacity * 255)}, 0);`,
             `    lv_obj_align(${label}, LV_ALIGN_CENTER, 0, ${Math.round(distance * spacing)});`,
           );
         });
