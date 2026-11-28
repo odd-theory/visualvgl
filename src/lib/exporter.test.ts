@@ -93,6 +93,10 @@ describe('LVGL source export',()=>{
   const project=structuredClone(starterProject),button=project.screens[0].elements.find(item=>item.type==='button')!;button.interactions=[{id:'swipe',trigger:'swipe',conditions:[],actions:[{type:'setVariable',variable:'level',value:55}]}];
   const result=generateLvgl(project),source=result.files['visualvgl_ui.c'];expect(source).toContain('LV_EVENT_GESTURE');expect(source).toContain('LV_OBJ_FLAG_GESTURE_BUBBLE');expect(source).toContain('visualvgl_set_level(55.0)');
  });
+ it('centers exported labels in their layer boxes with explicit clipping diagnostics',()=>{
+  const project=structuredClone(starterProject),label=project.screens[0].elements.find(item=>item.type==='text')!;const result=generateLvgl(project),source=result.files['visualvgl_ui.c'];
+  expect(source).toContain('lv_obj_set_style_text_align(welcome, LV_TEXT_ALIGN_CENTER');expect(source).toContain('lv_font_get_line_height');expect(result.warnings.join(' ')).toContain('clips to the layer width');expect(label.w).toBeGreaterThan(0);
+ });
  it('exports primitive corner radii, borders, and button text styling',()=>{
   const project=structuredClone(starterProject),base=project.screens[0].elements[0];project.screens[0].elements=[{...base,id:'shape',name:'Shape',type:'rect',fill:'#ff0080',stroke:'#123456',strokeWidth:3,radius:14},{...base,id:'btn',name:'Control',type:'button',fill:'#22bb33',stroke:'#00000000',radius:9,text:'Go'}];
   const result=generateLvgl(project),source=result.files['visualvgl_ui.c'];expect(source).toContain('lv_obj_set_style_radius(shape, 14, LV_PART_MAIN)');expect(source).toContain('lv_obj_set_style_border_width(shape, 3, LV_PART_MAIN)');expect(source).toContain('lv_obj_set_style_radius(control, 9, LV_PART_MAIN)');expect(source).toContain('lv_obj_set_style_text_color(control_label, lv_color_hex(0x101414)');expect(result.warnings.join(' ')).toContain('drawn inside its bounds');
