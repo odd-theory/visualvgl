@@ -2,9 +2,9 @@ import { mkdtempSync, rmSync, writeFileSync, readdirSync, readFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import exporter from '../src/lib/exporter.ts';
-import model from '../src/lib/model.ts';
-import gaugePreset from '../src/lib/gaugePreset.ts';
+import exporter from '../src/compiler/lvgl/exporter.ts';
+import model from '../src/domain/document/model.ts';
+import gaugePreset from '../src/features/gauges/gaugePreset.ts';
 
 const lvglRoot = resolve(process.env.LVGL_ROOT || '.deps/lvgl');
 const version = readFileSync(join(lvglRoot, 'lv_version.h'), 'utf8');

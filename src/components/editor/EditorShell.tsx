@@ -1,36 +1,36 @@
 'use client';
 import { useCanvasPreferences } from '@/hooks/useCanvasPreferences';
 import type { DrawTool } from '@/types/editor';
-import { createGaugeScale } from '@/lib/gaugePreset';
+import { createGaugeScale } from '@/features/gauges/gaugePreset';
 import { createPortal } from 'react-dom';
-import { NumberScrub } from './NumberScrub';
-import { ColorField } from './ColorField';
-import { ColorTokenField } from './ColorTokenField';
-import { NumericBindingEditor } from './NumericBindingEditor';
-import { FillEditor } from './FillEditor';
-import { InteractionEditor } from './InteractionEditor';
-import { PrototypePanel } from './PrototypePanel';
-import { ToolButton } from './ToolButton';
-import { VariablesPanel } from './VariablesPanel';
-import { PrototypeCanvas } from './PrototypeCanvas';
-import { ScreensPanel } from './ScreensPanel';
-import { OverflowText } from './OverflowText';
-import { PanelResizeHandle } from './PanelResizeHandle';
+import { NumberScrub } from './controls/NumberScrub';
+import { ColorField } from './controls/ColorField';
+import { ColorTokenField } from './controls/ColorTokenField';
+import { NumericBindingEditor } from './controls/NumericBindingEditor';
+import { FillEditor } from './controls/FillEditor';
+import { InteractionEditor } from './panels/InteractionEditor';
+import { PrototypePanel } from './panels/PrototypePanel';
+import { ToolButton } from './controls/ToolButton';
+import { VariablesPanel } from './panels/VariablesPanel';
+import { PrototypeCanvas } from './canvas/PrototypeCanvas';
+import { ScreensPanel } from './panels/ScreensPanel';
+import { OverflowText } from './controls/OverflowText';
+import { PanelResizeHandle } from './controls/PanelResizeHandle';
 import {
   deleteLayers,
   groupLayers,
   reparentToFrames,
   subtreeIds,
   ungroupLayer,
-} from '@/lib/documentTree';
-import { ExportDialog } from './ExportDialog';
-import { ProjectLibrary } from './ProjectLibrary';
+} from '@/domain/document/documentTree';
+import { ExportDialog } from './dialogs/ExportDialog';
+import { ProjectLibrary } from './dialogs/ProjectLibrary';
 import {
   prototypeTargets,
   findPrototypeTarget,
   lowerPrototypeProject,
-} from '@/lib/prototypeTargets';
-import { AppDialogProvider, useAppDialog } from './AppDialog';
+} from '@/domain/document/prototypeTargets';
+import { AppDialogProvider, useAppDialog } from './dialogs/AppDialog';
 import {
   createComponentFromSelection,
   detachComponentInstance,
@@ -39,8 +39,8 @@ import {
   remapLayerReferences,
   removeComponent,
   resolveComponentElement,
-} from '@/lib/components';
-import { SvgArtboard } from './SvgArtboard';
+} from '@/domain/document/components';
+import { SvgArtboard } from './canvas/SvgArtboard';
 import {
   clearProjectStorage,
   initializeLocalProject,
@@ -51,9 +51,9 @@ import {
   listLocalProjects,
   readSavedProject,
   saveProject,
-} from '@/lib/persistence';
+} from '@/persistence/persistence';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useEditor } from '@/lib/store';
+import { useEditor } from '@/state/store';
 import {
   ComponentSchema,
   Element,
@@ -62,9 +62,9 @@ import {
   isDeviceScreen,
   parseProject,
   starterProject,
-} from '@/lib/model';
-import { widgetRegistry, widgetTypes } from '@/lib/widgetRegistry';
-import { lineGeometryPatch, lineMetrics, pathFromNodes } from '@/lib/geometry';
+} from '@/domain/document/model';
+import { widgetRegistry, widgetTypes } from '@/features/widgets/widgetRegistry';
+import { lineGeometryPatch, lineMetrics, pathFromNodes } from '@/domain/document/geometry';
 import {
   ArrowDownToLine,
   ArrowUpFromLine,

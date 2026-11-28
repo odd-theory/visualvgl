@@ -47,6 +47,6 @@ The fixture syntax-checks generated C using Clang `-std=c99 -Wall -Wextra -Werro
 
 ## Architecture
 
-The UI, project schema/migration, widget registry, SVG renderer, interaction runtime, LVGL exporter, and IndexedDB persistence are separate modules. The current document schema is in `src/lib/model.ts`; pure geometry is in `src/lib/geometry.ts`; C generation is in `src/lib/exporter.ts`.
+Next.js routes live in `src/app`; the editor UI is organized under `src/components/editor` by canvas, controls, dialogs, and panels. Shared hooks and types live in `src/hooks` and `src/types`. Document and geometry models live in `src/domain/document`, gauge and simulation features in `src/features`, C generation and validation in `src/compiler/lvgl`, persistence in `src/persistence`, and editor state in `src/state`. Tests are kept separately under `tests`.
 
 Device-frame export currently requires unrotated frames matching the project display dimensions. Frame borders and opacity are not exported; differing frame/display shapes receive a warning. Generated frame code is linked and exercised in a headless LVGL fixture, but it has not been verified against a physical device or a pixel-identical LVGL simulator.

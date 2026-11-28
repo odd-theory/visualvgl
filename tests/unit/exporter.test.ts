@@ -1,0 +1,514 @@
+import { describe, expect, it } from 'vitest';
+import { generateLvgl } from '../../src/compiler/lvgl/exporter';
+import { starterProject } from '../../src/domain/document/model';
+
+describe('LVGL source export', () => {
+  it('excludes design workspaces and blocks navigation to them', () => {
+    const project = structuredClone(starterProject);
+    project.screens.push({
+      id: 'assets',
+      name: 'Components',
+      kind: 'workspace',
+      elements: [{ ...project.screens[0].elements[0], id: 'source', text: 'WORKSPACE_ONLY' }],
+    });
+    const output = generateLvgl(project);
+    expect(output.files['visualvgl_ui.c']).not.toContain('WORKSPACE_ONLY');
+    expect(output.files['visualvgl_ui.c']).not.toContain('create_components');
+    const button = project.screens[0].elements.find((item) => item.type === 'button')!;
+    button.interactions = [
+      {
+        id: 'nav',
+        trigger: 'tap',
+        conditions: [],
+        actions: [{ type: 'navigate', screenId: 'assets' }],
+      },
+    ];
+    expect(() => generateLvgl(project)).toThrow('is missing or ambiguous');
+  });
+  it('omits workspace component sources from LVGL output', () => {
+    const project = structuredClone(starterProject);
+    project.screens[0].elements.push({
+      ...project.screens[0].elements[0],
+      id: 'source-only',
+      name: 'Source only',
+      text: 'SOURCE_ONLY',
+      designOnly: true,
+    });
+    const output = generateLvgl(project);
+    expect(output.files['visualvgl_ui.c']).not.toContain('SOURCE_ONLY');
+  });
+  it('generates deterministic LVGL 9 project files for the starter', () => {
+    const first = generateLvgl(starterProject),
+      second = generateLvgl(starterProject);
+    expect(first.files['visualvgl_ui.c']).toBe(second.files['visualvgl_ui.c']);
+    expect(first.files['visualvgl_ui.c']).toContain('lv_arc_create');
+    expect(first.files['visualvgl_ui.c']).toContain('lv_button_create');
+    expect(first.files['visualvgl_ui.h']).toContain('visualvgl_init');
+  });
+  it('generates numeric range checks and rejects invalid range defaults', () => {
+    const project = structuredClone(starterProject);
+    project.variables.push({ name: 'temperature', type: 'float', value: 20, min: -10, max: 50 });
+    const integration = generateLvgl(project).files['visualvgl_integration.c'];
+    expect(integration).toContain('if (value < 0) value = 0;');
+    expect(integration).toContain('if (value > 100) value = 100;');
+    expect(integration).toContain('if (!isfinite(value)) return;');
+    expect(integration).toContain('if (value < -10.0) value = -10.0;');
+    project.variables[0].value = 101;
+    expect(() => generateLvgl(project)).toThrow('outside its declared range');
+  });
+  it('generates typed string and enum bindings without exporting design tokens as numbers', () => {
+    const project = structuredClone(starterProject);
+    project.variables.push(
+      { name: 'mode', type: 'enum', value: 'Drive', options: ['Drive', 'Park'] },
+      { name: 'message', type: 'string', value: 'Ready' },
+      { name: 'accent', type: 'string', value: '#abcdef', category: 'token', tokenType: 'color' },
+    );
+    const label = project.screens[0].elements.find((element) => element.type === 'text')!;
+    label.variable = 'message';
+    const button = project.screens[0].elements.find((element) => element.type === 'button')!;
+    button.interactions = [
+      {
+        id: 'flow',
+        trigger: 'tap',
+        conditions: [{ variable: 'mode', operator: 'eq', value: 'Drive' }],
+        actions: [{ type: 'setVariable', variable: 'mode', value: 'Park' }],
+      },
+    ];
+    const output = generateLvgl(project);
+    expect(output.files['visualvgl_ui.h']).toContain(
+      'bool visualvgl_set_message(const char * value)',
+    );
+    expect(output.files['visualvgl_integration.c']).toContain('length >= sizeof(value_message)');
+    expect(output.files['visualvgl_integration.c']).toContain('strcmp(value, "Drive") != 0');
+    expect(output.files['visualvgl_ui.c']).toContain(
+      'lv_label_set_text(binding_screen_1_el_title, value)',
+    );
+    expect(output.files['visualvgl_ui.c']).toContain('strcmp(visualvgl_get_mode(), "Drive") == 0');
+    expect(output.files['visualvgl_ui.h']).not.toContain('visualvgl_get_accent');
+  });
+  it('rejects oversized text values instead of truncating initial data', () => {
+    const project = structuredClone(starterProject);
+    project.variables.push({ name: 'message', type: 'string', value: 'x'.repeat(256) });
+    expect(() => generateLvgl(project)).toThrow('at most 255 UTF-8 bytes');
+  });
+  it('connects runtime variable setters to generated arc and label updates', () => {
+    const project = structuredClone(starterProject);
+    project.screens[0].elements.find((element) => element.type === 'arc')!.arcShowValue = true;
+    project.screens[0].elements.find((element) => element.type === 'text')!.variable = 'level';
+    const output = generateLvgl(project);
+    expect(output.files['visualvgl_ui.c']).toContain(
+      'lv_arc_set_value(binding_screen_1_el_arc, (int32_t)(value))',
+    );
+    expect(output.files['visualvgl_ui.c']).toContain(
+      'lv_label_set_text_fmt(binding_screen_1_el_title',
+    );
+    expect(output.files['visualvgl_ui.c']).toContain(
+      'lv_label_set_text_fmt(binding_screen_1_el_arc_value',
+    );
+    expect(output.files['visualvgl_integration.c']).toContain('visualvgl_refresh_level(value)');
+  });
+  it('exports sliders as native LVGL controls', () => {
+    const project = {
+      ...starterProject,
+      screens: [
+        {
+          ...starterProject.screens[0],
+          elements: [{ ...starterProject.screens[0].elements[0], type: 'slider' as const }],
+        },
+      ],
+    };
+    expect(generateLvgl(project).files['visualvgl_ui.c']).toContain('lv_slider_create');
+  });
+  it('does not disguise arbitrary SVG path strings as LVGL rectangles', () => {
+    const project = structuredClone(starterProject);
+    project.screens[0].elements = [
+      {
+        ...project.screens[0].elements[0],
+        id: 'custom-path',
+        name: 'Custom path',
+        type: 'path',
+        pathData: 'M 0 0 L 20 20',
+      },
+    ];
+    const output = generateLvgl(project);
+    expect(output.warnings.join(' ')).toContain(
+      'Vector path Custom path has no editable Bézier nodes',
+    );
+    expect(output.files['visualvgl_ui.c']).not.toContain('custom_path = lv_obj_create');
+  });
+  it('emits editable Bezier paths through real LVGL draw callbacks', () => {
+    const project = structuredClone(starterProject);
+    project.screens[0].elements = [
+      {
+        ...project.screens[0].elements[0],
+        id: 'vector-path',
+        name: 'Vector path',
+        type: 'path',
+        x: 20,
+        y: 30,
+        w: 100,
+        h: 80,
+        stroke: '#ff0000',
+        strokeWidth: 3,
+        pathNodes: [
+          { x: 0, y: 0, inX: 0, inY: 0, outX: 20, outY: 0, smooth: true },
+          { x: 100, y: 80, inX: 80, inY: 80, outX: 100, outY: 80, smooth: true },
+        ],
+      },
+    ];
+    const source = generateLvgl(project).files['visualvgl_ui.c'];
+    expect(source).toContain('lv_draw_line(layer, &dsc)');
+    expect(source).toContain('LV_EVENT_DRAW_MAIN');
+    expect(source).toContain('draw_path_home_vector_path');
+    expect(source).not.toContain('not emitted to C');
+  });
+  it('emits polygon and closed-path fills as LVGL triangles', () => {
+    const project = structuredClone(starterProject),
+      base = project.screens[0].elements[0];
+    project.screens[0].elements = [
+      {
+        ...base,
+        id: 'polyfill',
+        name: 'Filled polygon',
+        type: 'polygon',
+        fill: '#0088ff',
+        stroke: '#00000000',
+        polygonPoints: [
+          { x: 0, y: 0 },
+          { x: 80, y: 0 },
+          { x: 40, y: 60 },
+        ],
+      },
+      {
+        ...base,
+        id: 'pathfill',
+        name: 'Filled path',
+        type: 'path',
+        closed: true,
+        fill: '#aa5522',
+        stroke: '#00000000',
+        pathNodes: [
+          { x: 0, y: 0, inX: 0, inY: 0, outX: 0, outY: 0, smooth: false },
+          { x: 100, y: 0, inX: 100, inY: 0, outX: 100, outY: 0, smooth: false },
+          { x: 50, y: 100, inX: 50, inY: 100, outX: 50, outY: 100, smooth: false },
+        ],
+      },
+    ];
+    const result = generateLvgl(project),
+      source = result.files['visualvgl_ui.c'];
+    expect(source).toContain('lv_draw_triangle(layer, &triangle)');
+    expect(source).toContain('LV_EVENT_DRAW_MAIN_BEGIN');
+    expect(source).toContain('lv_color_hex(0x0088FF)');
+    expect(source).toContain('lv_color_hex(0xAA5522)');
+    expect(result.warnings.join(' ')).toContain('sampled Bézier contour');
+  });
+  it('reports unsupported self-intersecting fills', () => {
+    const project = structuredClone(starterProject),
+      base = project.screens[0].elements[0];
+    project.screens[0].elements = [
+      {
+        ...base,
+        id: 'cross',
+        name: 'Cross',
+        type: 'polygon',
+        fill: '#ff0000',
+        polygonPoints: [
+          { x: 0, y: 0 },
+          { x: 20, y: 20 },
+          { x: 0, y: 20 },
+          { x: 20, y: 0 },
+        ],
+      },
+    ];
+    expect(generateLvgl(project).warnings.join(' ')).toContain('self-intersecting');
+  });
+  it('emits styled lines and polygon outlines using LVGL line widgets', () => {
+    const project = structuredClone(starterProject);
+    project.screens[0].elements = [
+      {
+        ...project.screens[0].elements[0],
+        id: 'dash-line',
+        name: 'Dash line',
+        type: 'line',
+        x: 20,
+        y: 30,
+        w: 80,
+        h: 30,
+        lineStartX: 0,
+        lineStartY: 0,
+        lineEndX: 80,
+        lineEndY: 30,
+        lineCurve: 12,
+        lineCap: 'round',
+        strokeStyle: 'dashed',
+        strokeWidth: 4,
+        stroke: '#ff0000',
+        fill: '#00000000',
+      },
+      {
+        ...project.screens[0].elements[0],
+        id: 'poly',
+        name: 'Triangle',
+        type: 'polygon',
+        x: 10,
+        y: 10,
+        w: 50,
+        h: 50,
+        polygonPoints: [
+          { x: 25, y: 0 },
+          { x: 50, y: 50 },
+          { x: 0, y: 50 },
+        ],
+        fill: '#00000000',
+      },
+    ];
+    const source = generateLvgl(project).files['visualvgl_ui.c'];
+    expect(source).toContain('lv_line_create');
+    expect(source).toContain('lv_obj_set_style_line_dash_width(dash_line');
+    expect(source).toContain('triangle_points');
+  });
+  it('omits hidden group contents as a unit without emitting a black backing object', () => {
+    const project = structuredClone(starterProject),
+      child = project.screens[0].elements[0];
+    child.parentId = 'hidden-group';
+    project.screens[0].elements.unshift({
+      ...child,
+      id: 'hidden-group',
+      name: 'Hidden group',
+      type: 'group',
+      parentId: undefined,
+      visible: false,
+    });
+    const source = generateLvgl(project).files['visualvgl_ui.c'];
+    expect(source).not.toContain('lv_obj_t * hidden_group =');
+    expect(source).not.toContain('lv_label_set_text(welcome');
+  });
+  it('emits real LVGL screen navigation callbacks', () => {
+    const project = structuredClone(starterProject);
+    project.screens.push({ id: 'settings', name: 'Settings', elements: [] });
+    project.screens[0].elements.find((e) => e.name === 'Open Settings')!.action = 'Settings';
+    const source = generateLvgl(project).files['visualvgl_ui.c'];
+    expect(source).toContain('lv_screen_load(screen_settings)');
+    expect(source).toContain('LV_EVENT_CLICKED');
+  });
+  it('emits event callbacks for supported interaction conditions and actions', () => {
+    const project = structuredClone(starterProject);
+    project.screens.push({ id: 'settings', name: 'Settings', elements: [] });
+    const button = project.screens[0].elements.find((element) => element.type === 'button')!;
+    button.interactions = [
+      {
+        id: 'flow',
+        trigger: 'tap',
+        conditions: [{ variable: 'level', operator: 'gte', value: 50 }],
+        actions: [
+          { type: 'setVariable', variable: 'level', value: 70 },
+          { type: 'navigate', screenId: 'settings' },
+          { type: 'gpio', pin: 4, value: true },
+        ],
+      },
+    ];
+    const output = generateLvgl(project),
+      source = output.files['visualvgl_ui.c'];
+    expect(source).toContain('LV_EVENT_CLICKED');
+    expect(source).toContain('visualvgl_get_level() >= 50.0');
+    expect(source).toContain('visualvgl_set_level(70.0)');
+    expect(source).toContain('lv_screen_load(screen_settings)');
+    expect(source).toContain('visualvgl_gpio_write(4u, true)');
+    expect(output.files['visualvgl_ui.h']).toContain('void visualvgl_set_level(int32_t value);');
+    expect(output.warnings.join(' ')).not.toContain('not emitted by the LVGL compiler');
+    expect(output.warnings.join(' ')).not.toContain('Action for flow');
+  });
+  it('blocks unsupported conditions rather than emitting unconditional actions', () => {
+    const project = structuredClone(starterProject),
+      button = project.screens[0].elements.find((element) => element.type === 'button')!;
+    project.variables.push({ name: 'mode', type: 'string', value: 'park' });
+    button.interactions = [
+      {
+        id: 'guarded',
+        trigger: 'tap',
+        conditions: [{ variable: 'mode', operator: 'gt', value: 'park' }],
+        actions: [{ type: 'gpio', pin: 4, value: true }],
+      },
+    ];
+    expect(() => generateLvgl(project)).toThrow('Condition on mode cannot be exported');
+  });
+  it('rejects screen and variable names that collide as C symbols', () => {
+    const project = structuredClone(starterProject);
+    project.screens.push(
+      { id: 'one', name: 'A-B', elements: [] },
+      { id: 'two', name: 'A B', elements: [] },
+    );
+    expect(() => generateLvgl(project)).toThrow('duplicate C identifiers');
+  });
+  it('uses the stored starting screen independent of page order', () => {
+    const project = structuredClone(starterProject);
+    project.screens.unshift({ id: 'settings', name: 'Settings', elements: [] });
+    project.startScreenId = 'screen-1';
+    expect(generateLvgl(project).files['visualvgl_ui.c']).toContain('lv_screen_load(screen_home);');
+  });
+  it('connects slider and switch changes back to their bound variables', () => {
+    const project = structuredClone(starterProject);
+    project.variables.push({ name: 'enabled', type: 'boolean', value: false });
+    const base = project.screens[0].elements[0];
+    project.screens[0].elements.push(
+      { ...base, id: 'slider', name: 'Slider', type: 'slider', variable: 'level' },
+      { ...base, id: 'switch', name: 'Switch', type: 'switch', variable: 'enabled' },
+    );
+    const source = generateLvgl(project).files['visualvgl_ui.c'];
+    expect(source).toContain('lv_slider_get_value(lv_event_get_target(e))');
+    expect(source).toContain('visualvgl_set_level((double)lv_slider_get_value');
+    expect(source).toContain('lv_obj_has_state(lv_event_get_target(e), LV_STATE_CHECKED)');
+    expect(source).toContain(
+      'lv_slider_set_value(binding_screen_1_slider, (int32_t)value, LV_ANIM_OFF)',
+    );
+  });
+  it('refuses visibility actions targeting a group', () => {
+    const project = structuredClone(starterProject),
+      button = project.screens[0].elements.find((item) => item.type === 'button')!,
+      target = project.screens[0].elements[0];
+    target.type = 'group';
+    button.interactions = [
+      {
+        id: 'visibility',
+        trigger: 'tap',
+        conditions: [],
+        actions: [{ type: 'setVisibility', elementId: target.id, visible: true }],
+      },
+    ];
+    expect(() => generateLvgl(project)).toThrow('Visibility actions on groups');
+  });
+  it('creates hidden targets and emits visibility actions', () => {
+    const project = structuredClone(starterProject),
+      button = project.screens[0].elements.find((element) => element.type === 'button')!;
+    button.interactions = [
+      {
+        id: 'flow',
+        trigger: 'tap',
+        conditions: [],
+        actions: [{ type: 'setVisibility', elementId: 'el-title', visible: false }],
+      },
+    ];
+    project.screens[0].elements.find((element) => element.id === 'el-title')!.visible = false;
+    const source = generateLvgl(project).files['visualvgl_ui.c'];
+    expect(source).toContain('lv_obj_add_flag(welcome, LV_OBJ_FLAG_HIDDEN)');
+    expect(source).toContain('lv_obj_add_flag(visibility_home_0, LV_OBJ_FLAG_HIDDEN)');
+  });
+  it('compiles linked component instances into ordinary LVGL objects', () => {
+    const project = structuredClone(starterProject);
+    const button = project.screens[0].elements.find((e) => e.name === 'Open Settings')!;
+    project.components.push({
+      id: 'component-button',
+      name: 'Settings button',
+      properties: {},
+      element: { ...button, id: 'component-source', x: 0, y: 0, action: 'Settings' },
+    });
+    project.screens[0].elements = [
+      {
+        ...button,
+        id: 'button-instance',
+        componentId: 'component-button',
+        action: undefined,
+        overrides: { action: 'Settings' },
+      },
+    ];
+    project.screens.push({ id: 'settings', name: 'Settings', elements: [] });
+    const output = generateLvgl(project);
+    expect(output.files['visualvgl_ui.c']).toContain('lv_button_create');
+    expect(output.files['visualvgl_ui.c']).toContain('lv_screen_load(screen_settings)');
+  });
+  it('exports swipe interactions as LVGL gesture events', () => {
+    const project = structuredClone(starterProject),
+      button = project.screens[0].elements.find((item) => item.type === 'button')!;
+    button.interactions = [
+      {
+        id: 'swipe',
+        trigger: 'swipe',
+        conditions: [],
+        actions: [{ type: 'setVariable', variable: 'level', value: 55 }],
+      },
+    ];
+    const result = generateLvgl(project),
+      source = result.files['visualvgl_ui.c'];
+    expect(source).toContain('LV_EVENT_GESTURE');
+    expect(source).toContain('LV_OBJ_FLAG_GESTURE_BUBBLE');
+    expect(source).toContain('visualvgl_set_level(55.0)');
+  });
+  it('centers exported labels in their layer boxes with explicit clipping diagnostics', () => {
+    const project = structuredClone(starterProject),
+      label = project.screens[0].elements.find((item) => item.type === 'text')!;
+    const result = generateLvgl(project),
+      source = result.files['visualvgl_ui.c'];
+    expect(source).toContain('lv_obj_set_style_text_align(welcome, LV_TEXT_ALIGN_CENTER');
+    expect(source).toContain('lv_font_get_line_height');
+    expect(result.warnings.join(' ')).toContain('clips to the layer width');
+    expect(label.w).toBeGreaterThan(0);
+  });
+  it('exports primitive corner radii, borders, and button text styling', () => {
+    const project = structuredClone(starterProject),
+      base = project.screens[0].elements[0];
+    project.screens[0].elements = [
+      {
+        ...base,
+        id: 'shape',
+        name: 'Shape',
+        type: 'rect',
+        fill: '#ff0080',
+        stroke: '#123456',
+        strokeWidth: 3,
+        radius: 14,
+      },
+      {
+        ...base,
+        id: 'btn',
+        name: 'Control',
+        type: 'button',
+        fill: '#22bb33',
+        stroke: '#00000000',
+        radius: 9,
+        text: 'Go',
+      },
+    ];
+    const result = generateLvgl(project),
+      source = result.files['visualvgl_ui.c'];
+    expect(source).toContain('lv_obj_set_style_radius(shape, 14, LV_PART_MAIN)');
+    expect(source).toContain('lv_obj_set_style_border_width(shape, 3, LV_PART_MAIN)');
+    expect(source).toContain('lv_obj_set_style_radius(control, 9, LV_PART_MAIN)');
+    expect(source).toContain('lv_obj_set_style_text_color(control_label, lv_color_hex(0x101414)');
+    expect(result.warnings.join(' ')).toContain('drawn inside its bounds');
+  });
+  it('exports switches as native LVGL switches with checked-state parts', () => {
+    const project = structuredClone(starterProject);
+    project.screens[0].elements.push({
+      id: 'switch',
+      name: 'Power switch',
+      type: 'switch',
+      x: 10,
+      y: 10,
+      w: 64,
+      h: 32,
+      rotation: 0,
+      locked: false,
+      scaleX: 1,
+      scaleY: 1,
+      strokeWidth: 1,
+      fill: '#384048',
+      onFill: '#8bd14a',
+      knobFill: '#ffffff',
+      activeKnobFill: '#102030',
+      switchVariant: 'pill',
+      stroke: '#00000000',
+      opacity: 1,
+      text: '',
+      fontSize: 16,
+      radius: 16,
+      variable: 'enabled',
+      visible: true,
+    });
+    project.variables.push({ name: 'enabled', type: 'boolean', value: true });
+    const source = generateLvgl(project).files['visualvgl_ui.c'];
+    expect(source).toContain('lv_switch_create');
+    expect(source).toContain('LV_PART_INDICATOR | LV_STATE_CHECKED');
+    expect(source).toContain('LV_PART_KNOB | LV_STATE_CHECKED');
+    expect(source).toContain('lv_obj_add_state(power_switch');
+  });
+});
