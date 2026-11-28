@@ -21,6 +21,7 @@ try{
  const compileArc=project.screens[0].elements.find(element=>element.type==='arc');Object.assign(compileArc,{bindingMap:{inputMin:0,inputMax:100,outputMin:0,outputMax:8000,clamp:true},numberFormat:{decimals:1,prefix:'',suffix:' rpm'},arcStartAngle:200,arcEndAngle:35,arcRangeMin:0,arcRangeMax:8000,arcLineWidth:14,arcShowValue:true,arcCap:'round'});
  const button=project.screens[0].elements.find(element=>element.type==='button');
  button.interactions=[{id:'compile-flow',trigger:'tap',conditions:[{variable:'level',operator:'gte',value:10}],actions:[{type:'setVariable',variable:'level',value:75},{type:'navigate',screenId:'settings'},{type:'gpio',pin:4,value:true},{type:'setVisibility',elementId:'el-title',visible:true}]}];
+ button.interactions.push({id:'swipe-flow',trigger:'swipe',conditions:[],actions:[{type:'setVariable',variable:'level',value:55}]});
  project.variables.push({name:'mode',type:'enum',value:'Drive',options:['Drive','Park']},{name:'message',type:'string',value:'Ready'},{name:'enabled',type:'boolean',value:true});
  project.screens[0].elements.push({...project.screens[0].elements[0],id:'message-label',name:'Message label',type:'text',variable:'message',visible:true});
  button.interactions[0].conditions.push({variable:'mode',operator:'eq',value:'Drive'});button.interactions[0].actions.push({type:'setVariable',variable:'mode',value:'Park'},{type:'setVariable',variable:'message',value:'Parked'});
@@ -86,6 +87,9 @@ int main(void) {
     assert(visualvgl_get_level() == 100);
     assert(lv_arc_get_value(arc) == 8000);
     assert(lv_slider_get_value(slider) == 100);
+    assert(!lv_obj_has_flag(button, LV_OBJ_FLAG_GESTURE_BUBBLE));
+    assert(lv_obj_send_event(button, LV_EVENT_GESTURE, NULL) == LV_RESULT_OK);
+    assert(visualvgl_get_level() == 55);
     assert(!visualvgl_set_mode("invalid"));
     assert(strcmp(visualvgl_get_mode(), "Drive") == 0);
     assert(lv_obj_send_event(button, LV_EVENT_CLICKED, NULL) == LV_RESULT_OK);

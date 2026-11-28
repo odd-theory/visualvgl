@@ -32,7 +32,7 @@ export function validateExport(project:Project):ExportDiagnostic[]{
     if(!allowed.includes(variable.type))fail('unsupported-binding',`${element.type} cannot export a ${variable.type} binding.`);if(element.type==='slider'&&((variable.min??0)< -2147483648||(variable.max??100)>2147483647||(variable.min??0)>=(variable.max??100)))fail('invalid-range','Slider bounds must be an increasing 32-bit numeric range.');
    }
    for(const flow of element.interactions||[]){
-    if(!['tap','press','release','longPress','valueChanged','focus'].includes(flow.trigger))fail('unsupported-trigger',`Trigger ${flow.trigger} cannot be exported.`);
+    if(!['tap','press','release','longPress','swipe','valueChanged','focus'].includes(flow.trigger))fail('unsupported-trigger',`Trigger ${flow.trigger} cannot be exported.`);
     for(const condition of flow.conditions){const variable=variables.get(condition.variable);if(!variable||typeof condition.value!==typeof variable.value||(['string','enum','boolean'].includes(variable.type)&&!['eq','neq'].includes(condition.operator))||(typeof condition.value==='string'&&!validText(condition.value)))fail('unsupported-condition',`Condition on ${condition.variable} cannot be exported.`)}
     for(const action of flow.actions){
      if(action.type==='navigate'&&!screens.has(action.screenId))fail('missing-target','Navigation target does not exist.');

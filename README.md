@@ -33,7 +33,7 @@ Run the TypeScript suite with `npm test` and `npm run typecheck`. With a pinned 
 LVGL_ROOT=/path/to/lvgl npm run test:lvgl
 ```
 
-The fixture syntax-checks generated C using Clang `-std=c99 -Wall -Wextra -Werror`, links it with LVGL 9.2.2 sources, and runs a headless host application. It checks frame navigation, visibility, mapped arc and slider updates, typed variables, and interaction callbacks. This does not test the ESP32-P4, display driver, or visual parity. CI checks out LVGL tag `v9.2.2` and runs the same fixture.
+The fixture syntax-checks generated C using Clang `-std=c99 -Wall -Wextra -Werror`, links it with LVGL 9.2.2 sources, and runs a headless host application. It checks frame navigation, visibility, mapped arc and slider updates, typed variables, interaction callbacks, a generated gesture event, and selected primitive pixels. This does not test the ESP32-P4, display driver, or visual parity. CI checks out LVGL tag `v9.2.2` and runs the same fixture.
 
 ## Known gaps
 
@@ -41,7 +41,7 @@ The fixture syntax-checks generated C using Clang `-std=c99 -Wall -Wextra -Werro
 - LVGL path export draws cubic outlines as sampled line segments. Polygon and line strokes use LVGL line widgets. Simple polygon fills and sampled closed-path fills use triangulated LVGL draw calls; self-intersecting, degenerate, or overly complex fills are omitted with warnings. Gradients, shadows, blend modes, and some alpha/compositing behavior are not exported. Export emits diagnostics where it can identify a loss; it is not a complete SVG-to-LVGL compiler.
 - Several registered widgets render in the editor but export as a basic LVGL object with a warning. Export diagnostics and coverage still need to expand for all visual properties, data bindings, and triggers. The fixture covers representative paths, events, navigation, variables, and hardware hooks rather than every schema combination.
 - Components support reusable multi-layer definitions and instances but not parameter editing, variants, nested instance propagation, or shared style/token libraries.
-- Prototype wires create tap-to-frame navigation between device frames; there is not yet a general-purpose visual node graph for arbitrary trigger/action chains. The interaction editor and simulator cover a subset of the complete trigger/action model. Timelines, gesture/swipe simulation, scripted scenarios, and live runtime widget references in generated C remain incomplete.
+- Prototype wires create tap-to-frame navigation between device frames; there is not yet a general-purpose visual node graph for arbitrary trigger/action chains. The interaction editor and simulator cover a subset of the complete trigger/action model. Undirected swipe interactions run in the SVG preview and compile to LVGL gesture events. Preview uses a distance threshold while LVGL uses the input device gesture configuration, so detection can differ. Direction-specific gestures, timelines, scripted scenarios, and live runtime widget references in generated C remain incomplete.
 - The simulator is SVG-based and is not pixel-parity verified against an LVGL renderer.
 
 ## Architecture
