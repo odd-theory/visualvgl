@@ -1,6 +1,6 @@
 # VisuaLGVL
 
-VisuaLGVL is a local-first SVG editor for designing LVGL display interfaces. It uses a versioned Zod project model, Zustand editor state, IndexedDB storage, a browser SVG renderer, and a deterministic LVGL 9.2.2 C exporter. It is an actively developed editor foundation, not a claim of full Figma feature parity or pixel-identical LVGL simulation.
+VisuaLGVL is a local-first SVG editor for designing LVGL display interfaces. It uses a versioned Zod project model, Zustand editor state, IndexedDB storage, a browser SVG renderer, and a deterministic LVGL 9.6.0 C exporter. It is an actively developed editor foundation, not a claim of full Figma feature parity or pixel-identical LVGL simulation.
 
 ## Run it
 
@@ -24,19 +24,19 @@ Next.js can be deployed to Vercel. Projects remain in the browser unless exporte
 - Keep multiple local projects in IndexedDB; open, rename, duplicate, and delete them from the project library. Existing single-project data is migrated without deleting the original record. Import/export versioned JSON or clear the local database from the toolbar.
 - Create a radial gauge scale with a configured range, angles, major and minor ticks, colors, unit, and an optional warning zone. It is a static group of editable layers that can be saved as a component.
 - Save selected layers as reusable component definitions, create multi-layer instances, update definitions from instances, and import/export component JSON.
-- Export readable LVGL 9.2.2 C, integration hooks, and build notes. Export diagnostics report unsupported behavior and visual properties.
+- Export readable LVGL 9.6.0 C, integration hooks, and build notes. Export diagnostics report unsupported behavior and visual properties.
 
 ## LVGL export verification
 
 Run `npm test` for the unit and IndexedDB integration suites, `npm run lint` for ESLint, `npm run format:check` for Prettier, and `npm run typecheck` for TypeScript. To run the browser scenarios locally, install Chromium with `npx playwright install chromium`, then run `npm run test:e2e`; the Playwright server starts automatically. CI runs these checks and browser scenarios separately.
 
-With a pinned LVGL 9.2.2 checkout available, run:
+With a pinned LVGL 9.6.0 checkout available, run:
 
 ```sh
 LVGL_ROOT=/path/to/lvgl npm run test:lvgl
 ```
 
-The fixture syntax-checks generated C using Clang `-std=c99 -Wall -Wextra -Werror`, links it with LVGL 9.2.2 sources, and runs a headless host application. It checks frame navigation, nested-group visibility, mapped arc and slider updates, typed variables, interaction callbacks, directional gesture input, and selected primitive pixels. This does not test the ESP32-P4, display driver, or visual parity. CI checks out LVGL tag `v9.2.2` and runs the same fixture.
+The fixture syntax-checks generated C using Clang `-std=c99 -Wall -Wextra -Werror`, links it with LVGL 9.6.0 sources, and runs a headless host application. It checks frame navigation, nested-group visibility, mapped arc and slider updates, typed variables, interaction callbacks, directional gesture input, and selected primitive pixels. This does not test the ESP32-P4, display driver, or visual parity. CI runs the same fixture against pinned LVGL 9.6.0 and the 9.2.2 compatibility baseline.
 
 ## Known gaps
 

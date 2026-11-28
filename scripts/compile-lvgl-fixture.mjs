@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -11,14 +11,19 @@ import componentProperties from '../src/application/features/components/componen
 import componentVariants from '../src/application/features/components/componentVariants.ts';
 
 const lvglRoot = resolve(process.env.LVGL_ROOT || '.deps/lvgl');
-const version = readFileSync(join(lvglRoot, 'lv_version.h'), 'utf8');
-for (const [part, value] of [
-  ['MAJOR', 9],
-  ['MINOR', 2],
-  ['PATCH', 2],
-])
-  if (!new RegExp(`#define\\s+LVGL_VERSION_${part}\\s+${value}\\b`).test(version))
-    throw new Error('LVGL_ROOT must point to LVGL 9.2.2.');
+const publicVersion = join(lvglRoot, 'include/lvgl/lv_version.h');
+const version = readFileSync(
+  existsSync(publicVersion) ? publicVersion : join(lvglRoot, 'lv_version.h'),
+  'utf8',
+);
+const versionParts = ['MAJOR', 'MINOR', 'PATCH'].map(
+  (part) => version.match(new RegExp(`#define\\s+LVGL_VERSION_${part}\\s+(\\d+)`))?.[1],
+);
+const versionLabel = versionParts.join('.');
+if (!['9.6.0', '9.2.2'].includes(versionLabel))
+  throw new Error(
+    'LVGL_ROOT must point to LVGL 9.6.0 or the supported 9.2.2 compatibility baseline.',
+  );
 const fixture = mkdtempSync(join(tmpdir(), 'visualvgl-lvgl-fixture-'));
 try {
   const project = structuredClone(model.starterProject);
@@ -1083,7 +1088,7 @@ int main(void) {
   if (run.status !== 0)
     throw new Error(`LVGL runtime fixture failed (${run.status}):\n${run.stdout}${run.stderr}`);
   process.stdout.write(
-    'Generated fixture syntax-checks, links, and passes runtime assertions against LVGL 9.2.2.\n',
+    `Generated fixture syntax-checks, links, and passes runtime assertions against LVGL ${versionLabel}.\n`,
   );
 } finally {
   rmSync(fixture, { recursive: true, force: true });

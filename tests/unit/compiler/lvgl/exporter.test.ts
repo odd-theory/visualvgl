@@ -173,8 +173,8 @@ describe('LVGL source export', () => {
       },
     ];
     const source = generateLvgl(project).files['visualvgl_ui.c'];
-    expect(source).toContain('lv_obj_add_flag(welcome, LV_OBJ_FLAG_CLICKABLE)');
-    expect(source).toContain('lv_obj_add_flag(welcome, LV_OBJ_FLAG_CLICK_FOCUSABLE)');
+    expect(source).toContain('VISUALVGL_SET_CLICKABLE(welcome, true)');
+    expect(source).toContain('VISUALVGL_SET_CLICK_FOCUSABLE(welcome, true)');
     expect(source).toContain('LV_EVENT_FOCUSED');
   });
   it('reports hardware integration required by exported actions', () => {
@@ -565,7 +565,7 @@ describe('LVGL source export', () => {
   it('exports gauge arcs without a native knob or unintended touch input', () => {
     const source = generateLvgl(structuredClone(starterProject)).files['visualvgl_ui.c'];
     expect(source).toContain('lv_obj_remove_style(progress_arc, NULL, LV_PART_KNOB)');
-    expect(source).toContain('lv_obj_remove_flag(progress_arc, LV_OBJ_FLAG_CLICKABLE)');
+    expect(source).toContain('VISUALVGL_SET_CLICKABLE(progress_arc, false)');
   });
   it('exports a mapped numeric line as a live rotating needle', () => {
     const project = structuredClone(starterProject),
@@ -679,7 +679,7 @@ describe('LVGL source export', () => {
     );
     expect(source).toContain('lv_label_create(parent_group)');
     expect(source).toContain('lv_obj_set_pos(child_label, 80, 30 - lv_font_get_line_height');
-    expect(source).toContain('lv_obj_add_flag(parent_group, LV_OBJ_FLAG_OVERFLOW_VISIBLE)');
+    expect(source).toContain('VISUALVGL_SET_OVERFLOW_VISIBLE(parent_group, true)');
   });
   it('keeps hidden group contents in a transparent parent container', () => {
     const project = structuredClone(starterProject),
@@ -695,7 +695,7 @@ describe('LVGL source export', () => {
     });
     const source = generateLvgl(project).files['visualvgl_ui.c'];
     expect(source).toContain('lv_obj_remove_style_all(hidden_group)');
-    expect(source).toContain('lv_obj_add_flag(hidden_group, LV_OBJ_FLAG_HIDDEN)');
+    expect(source).toContain('VISUALVGL_SET_HIDDEN(hidden_group, true)');
     expect(source).toContain('lv_label_create(hidden_group)');
   });
   it('emits real LVGL screen navigation callbacks', () => {
@@ -791,7 +791,7 @@ describe('LVGL source export', () => {
       },
     ];
     const source = generateLvgl(project).files['visualvgl_ui.c'];
-    expect(source).toContain('lv_obj_remove_flag(visibility_home_0, LV_OBJ_FLAG_HIDDEN)');
+    expect(source).toContain('VISUALVGL_SET_HIDDEN(visibility_home_0, false)');
   });
   it('creates hidden targets and emits visibility actions', () => {
     const project = structuredClone(starterProject),
@@ -806,8 +806,8 @@ describe('LVGL source export', () => {
     ];
     project.screens[0].elements.find((element) => element.id === 'el-title')!.visible = false;
     const source = generateLvgl(project).files['visualvgl_ui.c'];
-    expect(source).toContain('lv_obj_add_flag(welcome, LV_OBJ_FLAG_HIDDEN)');
-    expect(source).toContain('lv_obj_add_flag(visibility_home_0, LV_OBJ_FLAG_HIDDEN)');
+    expect(source).toContain('VISUALVGL_SET_HIDDEN(welcome, true)');
+    expect(source).toContain('VISUALVGL_SET_HIDDEN(visibility_home_0, true)');
   });
   it('compiles linked component instances into ordinary LVGL objects', () => {
     const project = structuredClone(starterProject);
@@ -878,7 +878,7 @@ describe('LVGL source export', () => {
     ];
     const source = generateLvgl(project).files['visualvgl_ui.c'];
     expect(source).toContain('LV_EVENT_SCREEN_LOADED');
-    expect(source).toContain('lv_obj_add_flag(welcome, LV_OBJ_FLAG_HIDDEN)');
+    expect(source).toContain('VISUALVGL_SET_HIDDEN(welcome, true)');
   });
   it('attaches screen-loaded flows to the generated screen', () => {
     const project = structuredClone(starterProject),
@@ -918,8 +918,8 @@ describe('LVGL source export', () => {
       ],
     });
     const source = generateLvgl(project).files['visualvgl_ui.c'];
-    expect(source).toContain('lv_obj_add_flag(touch_path, LV_OBJ_FLAG_CLICKABLE)');
-    expect(source).toContain('lv_obj_add_flag(welcome, LV_OBJ_FLAG_CLICKABLE)');
+    expect(source).toContain('VISUALVGL_SET_CLICKABLE(touch_path, true)');
+    expect(source).toContain('VISUALVGL_SET_CLICKABLE(welcome, true)');
     expect(source).toContain('visualvgl_invoke_callback("on_label")');
   });
   it('exports swipe interactions as LVGL gesture events', () => {

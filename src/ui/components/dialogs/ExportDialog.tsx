@@ -131,7 +131,7 @@ export function ExportDialog({
           </button>
         </header>
         <div className="export-target">
-          <span>LVGL 9.2.2</span>
+          <span>LVGL 9.6.0</span>
           <span>{prototypeTargets(project).length} screens</span>
           <span>{project.variables.length} variables</span>
           <span>C source · integration hooks</span>

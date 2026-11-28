@@ -123,7 +123,9 @@ describe('vector boolean operations', () => {
         .filter((item) => item.name.startsWith('Fill '))
         .every((item) => item.fillVariable === 'surface'),
     ).toBe(true);
-    expect(output.files['visualvgl_ui.c']).toContain('triangle.bg_color = lv_color_hex(0xFF0000)');
+    expect(output.files['visualvgl_ui.c']).toContain(
+      'VISUALVGL_TRIANGLE_COLOR(triangle, lv_color_hex(0xFF0000)',
+    );
     expect(output.warnings.some((warning) => warning.includes('visible seams'))).toBe(true);
   });
 });

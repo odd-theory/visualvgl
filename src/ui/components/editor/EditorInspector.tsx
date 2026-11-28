@@ -228,7 +228,7 @@ export function EditorInspector({
                     }
                   />
                   <div className="field-label" style={{ marginTop: 6 }}>
-                    LVGL 9.2.2 arcs use solid track and indicator colors. Gradient fill is not
+                    LVGL 9.6 arcs use solid track and indicator colors. Gradient fill is not
                     supported.
                   </div>
                   {element.fillGradient && (
