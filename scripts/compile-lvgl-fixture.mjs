@@ -4,6 +4,7 @@ import {join,resolve} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import exporter from '../src/lib/exporter.ts';
 import model from '../src/lib/model.ts';
+import gaugePreset from '../src/lib/gaugePreset.ts';
 
 const lvglRoot=resolve(process.env.LVGL_ROOT||'.deps/lvgl');
 const version=readFileSync(join(lvglRoot,'lv_version.h'),'utf8');for(const [part,value] of [['MAJOR',9],['MINOR',2],['PATCH',2]])if(!new RegExp(`#define\\s+LVGL_VERSION_${part}\\s+${value}\\b`).test(version))throw new Error('LVGL_ROOT must point to LVGL 9.2.2.');
@@ -25,7 +26,8 @@ try{
  project.variables.push({name:'mode',type:'enum',value:'Drive',options:['Drive','Park']},{name:'message',type:'string',value:'Ready'},{name:'enabled',type:'boolean',value:true});
  project.screens[0].elements.push({...project.screens[0].elements[0],id:'message-label',name:'Message label',type:'text',variable:'message',visible:true});
  button.interactions[0].conditions.push({variable:'mode',operator:'eq',value:'Drive'});button.interactions[0].actions.push({type:'setVariable',variable:'mode',value:'Park'},{type:'setVariable',variable:'message',value:'Parked'});
- const initialPage=project.screens[0];initialPage.frameMode='none';initialPage.kind='workspace';const frame={id:'frame-home',name:'Home frame',type:'group',frameShape:'circular',frameRole:'screen',designOnly:true,x:0,y:0,w:480,h:480,rotation:0,locked:false,scaleX:1,scaleY:1,strokeWidth:1,fill:'#11161a',stroke:'#50595c',opacity:1,text:'',fontSize:16,radius:0,visible:true};const nextFrame={...frame,id:'frame-next',name:'Next frame',x:600};initialPage.elements=initialPage.elements.map(element=>({...element,parentId:frame.id}));initialPage.elements.unshift(frame,nextFrame);button.interactions[0].actions.push({type:'navigate',screenId:initialPage.id,frameId:nextFrame.id});project.startScreenId=initialPage.id;project.startFrameId=frame.id;
+ let gaugeId=0;project.screens[0].elements.push(...gaugePreset.createGaugeScale({x:550,y:20,size:180,min:0,max:100,divisions:4,startAngle:135,endAngle:405,tickColor:'#ffffff',labelColor:'#ffffff'},()=>`fixture-gauge-${++gaugeId}`));
+ const initialPage=project.screens[0];initialPage.frameMode='none';initialPage.kind='workspace';const frame={id:'frame-home',name:'Home frame',type:'group',frameShape:'circular',frameRole:'screen',designOnly:true,x:0,y:0,w:480,h:480,rotation:0,locked:false,scaleX:1,scaleY:1,strokeWidth:1,fill:'#11161a',stroke:'#50595c',opacity:1,text:'',fontSize:16,radius:0,visible:true};const nextFrame={...frame,id:'frame-next',name:'Next frame',x:600};initialPage.elements=initialPage.elements.map(element=>({...element,parentId:element.parentId??frame.id}));initialPage.elements.unshift(frame,nextFrame);button.interactions[0].actions.push({type:'navigate',screenId:initialPage.id,frameId:nextFrame.id});project.startScreenId=initialPage.id;project.startFrameId=frame.id;
  for(const [name,contents] of Object.entries(exporter.generateLvgl(project).files))writeFileSync(join(fixture,name),contents);
  const compile=spawnSync('clang',['-fsyntax-only','-std=c99','-Wall','-Wextra','-Werror','-DLV_CONF_SKIP','-I',join(lvglRoot,'src'),join(fixture,'visualvgl_ui.c'),join(fixture,'visualvgl_integration.c')],{encoding:'utf8'});
  if(compile.error)throw compile.error;if(compile.status!==0)throw new Error(`${compile.stdout}${compile.stderr}`);
@@ -79,6 +81,7 @@ int main(void) {
     lv_obj_t * slider = find_class(initial, &lv_slider_class);
     lv_obj_t * button = find_class(initial, &lv_button_class);
     assert(arc && slider && button);
+    assert(find_label(initial, "100"));
     assert(lv_obj_get_style_radius(button, LV_PART_MAIN) == 8);
     lv_obj_t * title = find_label(initial, "Welcome");
     lv_obj_t * message = find_label(initial, "Ready");
