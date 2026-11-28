@@ -184,6 +184,7 @@ try {
     { name: 'message', type: 'string', value: 'Ready' },
     { name: 'enabled', type: 'boolean', value: true },
     { name: 'loaded', type: 'boolean', value: false },
+    { name: 'timer_value', type: 'integer', value: 0, min: 0, max: 100 },
   );
   project.screens[0].elements.push({
     ...project.screens[0].elements[0],
@@ -193,6 +194,13 @@ try {
     variable: 'message',
     visible: true,
     interactions: [
+      {
+        id: 'timer-flow',
+        trigger: 'timer',
+        intervalMs: 1000,
+        conditions: [],
+        actions: [{ type: 'setVariable', variable: 'timer_value', value: 42 }],
+      },
       {
         id: 'label-tap',
         trigger: 'tap',
@@ -382,6 +390,10 @@ int main(void) {
     touch_state = LV_INDEV_STATE_RELEASED;
     lv_indev_read(touch);
     assert(!visualvgl_get_enabled());
+    assert(visualvgl_get_timer_value() == 0);
+    lv_tick_inc(1000);
+    lv_timer_handler();
+    assert(visualvgl_get_timer_value() == 42);
     visualvgl_set_level(200);
     assert(visualvgl_get_level() == 100);
     assert(lv_arc_get_value(arc) == 8000);
@@ -399,6 +411,10 @@ int main(void) {
     assert(strcmp(lv_label_get_text(message), "Parked") == 0);
     assert(!lv_obj_has_flag(title, LV_OBJ_FLAG_HIDDEN));
     assert(lv_screen_active() != initial);
+    visualvgl_set_timer_value(0);
+    lv_tick_inc(2000);
+    lv_timer_handler();
+    assert(visualvgl_get_timer_value() == 0);
     return 0;
 }
 `,

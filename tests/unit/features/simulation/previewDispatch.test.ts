@@ -26,4 +26,27 @@ describe('preview interaction dispatch', () => {
     expect(useEditor.getState().runtimeVariables.level).toBe(35);
     expect(useEditor.getState().project.variables[0].value).toBe(68);
   });
+  it('dispatches only the requested timer flow', () => {
+    const project = structuredClone(starterProject),
+      element = project.screens[0].elements[0];
+    element.interactions = [
+      {
+        id: 'first',
+        trigger: 'timer',
+        intervalMs: 100,
+        conditions: [],
+        actions: [{ type: 'setVariable', variable: 'level', value: 10 }],
+      },
+      {
+        id: 'second',
+        trigger: 'timer',
+        intervalMs: 200,
+        conditions: [],
+        actions: [{ type: 'setVariable', variable: 'level', value: 20 }],
+      },
+    ];
+    useEditor.getState().setProject(project);
+    dispatchPreviewInteraction(project, project.screens[0].id, element.id, 'timer', 'first');
+    expect(useEditor.getState().runtimeVariables.level).toBe(10);
+  });
 });

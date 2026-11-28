@@ -27,4 +27,27 @@ export function usePreviewLifecycle() {
         dispatchPreviewInteraction(project, screenId, element.id, 'screenLoaded');
     }
   }, [project, screenId, preview, previewFrameId]);
+  useEffect(() => {
+    if (!preview) return;
+    const target = findPrototypeTarget(project, screenId, previewFrameId || undefined);
+    if (!target) return;
+    const timers: ReturnType<typeof setInterval>[] = [];
+    for (const element of frameMembers(project, target)) {
+      const flows = resolveComponentElement(project, element).interactions || [];
+      for (const flow of flows)
+        if (flow.trigger === 'timer')
+          timers.push(
+            setInterval(() => {
+              const current = useEditor.getState();
+              if (
+                current.preview &&
+                current.screenId === screenId &&
+                current.previewFrameId === previewFrameId
+              )
+                dispatchPreviewInteraction(current.project, screenId, element.id, 'timer', flow.id);
+            }, flow.intervalMs ?? 1000),
+          );
+    }
+    return () => timers.forEach(clearInterval);
+  }, [project, screenId, preview, previewFrameId]);
 }

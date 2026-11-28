@@ -8,6 +8,7 @@ export function dispatchPreviewInteraction(
   screenId: string,
   elementId: string,
   trigger: InteractionTrigger,
+  flowId?: string,
 ) {
   const editor = useEditor.getState();
   const runtimeProject = projectRuntimeState(
@@ -15,7 +16,7 @@ export function dispatchPreviewInteraction(
     editor.runtimeVariables,
     editor.runtimeVisibility,
   );
-  const result = executeInteractions(runtimeProject, screenId, elementId, trigger);
+  const result = executeInteractions(runtimeProject, screenId, elementId, trigger, flowId);
   if (result.diagnostics.length) editor.reportRuntimeDiagnostics(result.diagnostics);
   for (const variable of result.project.variables) {
     const before = runtimeProject.variables.find((item) => item.name === variable.name);

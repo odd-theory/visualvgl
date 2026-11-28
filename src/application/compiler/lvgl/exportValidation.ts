@@ -105,7 +105,11 @@ export function validateExport(project: Project): ExportDiagnostic[] {
         );
       if (element.w <= 0 || element.h <= 0)
         fail('invalid-size', 'Width and height must be positive.');
-      if (element.interactions?.some((flow) => flow.trigger === 'screenLoaded')) {
+      if (
+        element.interactions?.some(
+          (flow) => flow.trigger === 'screenLoaded' || flow.trigger === 'timer',
+        )
+      ) {
         let parent = element.parentId
           ? screen.elements.find((item) => item.id === element.parentId)
           : undefined;
@@ -113,7 +117,7 @@ export function validateExport(project: Project): ExportDiagnostic[] {
           if (!parent.visible) {
             fail(
               'unsupported-lifecycle-parent',
-              'Screen-loaded interactions under a hidden group cannot be exported yet. Move the interaction to a standalone layer.',
+              'Screen-loaded and timer interactions under a hidden group cannot be exported yet. Move the interaction to a standalone layer.',
             );
             break;
           }
@@ -204,6 +208,7 @@ export function validateExport(project: Project): ExportDiagnostic[] {
             'valueChanged',
             'focus',
             'screenLoaded',
+            'timer',
           ].includes(flow.trigger)
         )
           fail('unsupported-trigger', `Trigger ${flow.trigger} cannot be exported.`);

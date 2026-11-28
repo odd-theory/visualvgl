@@ -59,6 +59,7 @@ export function executeInteractions(
   screenId: string,
   elementId: string,
   trigger: InteractionTrigger,
+  flowId?: string,
 ): InteractionResult {
   let next = project,
     navigateTo: string | null = null,
@@ -78,6 +79,7 @@ export function executeInteractions(
   for (const flow of flows) {
     if (
       flow.trigger !== trigger ||
+      (flowId !== undefined && flow.id !== flowId) ||
       !flow.conditions.every((condition) => {
         const variable = next.variables.find((item) => item.name === condition.variable);
         return variable && compare(variable.value, condition.operator, condition.value);

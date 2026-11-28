@@ -152,6 +152,29 @@ export function InteractionEditor({ element, project, screenId, onChange }: Prop
               <Trash2 size={12} />
             </button>
           </div>
+          {flow.trigger === 'timer' && (
+            <label className="field-label">
+              Interval (ms)
+              <input
+                className="field small-field"
+                aria-label="Timer interval in milliseconds"
+                type="number"
+                min={10}
+                max={86400000}
+                step={10}
+                value={flow.intervalMs ?? 1000}
+                onChange={(event) =>
+                  update(index, {
+                    ...flow,
+                    intervalMs: Math.max(
+                      10,
+                      Math.min(86400000, Math.round(Number(event.target.value) || 10)),
+                    ),
+                  })
+                }
+              />
+            </label>
+          )}
           {flow.conditions.map((condition, ci) => (
             <div className="flow-row" key={`condition-${ci}`}>
               <select

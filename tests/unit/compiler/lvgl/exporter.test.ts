@@ -416,6 +416,22 @@ describe('LVGL source export', () => {
     expect(output.files['visualvgl_ui.c']).toContain('lv_button_create');
     expect(output.files['visualvgl_ui.c']).toContain('lv_screen_load(screen_settings)');
   });
+  it('emits timers that start and stop with their screen', () => {
+    const project = structuredClone(starterProject),
+      label = project.screens[0].elements[0];
+    label.interactions = [
+      {
+        id: 'timer',
+        trigger: 'timer',
+        intervalMs: 250,
+        conditions: [],
+        actions: [{ type: 'setVariable', variable: 'level', value: 20 }],
+      },
+    ];
+    const source = generateLvgl(project).files['visualvgl_ui.c'];
+    expect(source).toContain('lv_timer_create(interaction_home_el_title_0, 250, NULL)');
+    expect(source).toContain('LV_EVENT_SCREEN_UNLOADED');
+  });
   it('keeps screen-loaded flows on initially hidden layers', () => {
     const project = structuredClone(starterProject),
       label = project.screens[0].elements[0];

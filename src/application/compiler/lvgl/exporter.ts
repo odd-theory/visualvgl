@@ -199,6 +199,58 @@ export function generateLvgl(project: Project) {
       );
     }
   };
+  let usesTimer = false;
+  const emitFlow = (
+    flow: Interaction,
+    index: number,
+    element: Project['screens'][number]['elements'][number],
+    en: string,
+    sn: string,
+    visibilityTargets: Map<string, string>,
+  ) => {
+    const fn = `interaction_${sn}_${id(element.id)}_${index}`;
+    const body = compileFlow(flow, project, screenSymbol, warnings, visibilityTargets);
+    if (!body.length) {
+      if (flow.actions.length === 0)
+        warnings.push(`Interaction ${flow.id} on ${element.name} has no actions.`);
+      return;
+    }
+    if (flow.trigger === 'timer') {
+      usesTimer = true;
+      const timer = `timer_${sn}_${id(element.id)}_${index}`;
+      callbackDeclarations.push(`static void ${fn}(lv_timer_t * timer);`);
+      callbackDefinitions.push(
+        `static void ${fn}(lv_timer_t * timer) {`,
+        '    (void)timer;',
+        ...body.map((line) => `    ${line}`),
+        '}',
+      );
+      c.push(
+        `    lv_timer_t * ${timer} = lv_timer_create(${fn}, ${flow.intervalMs ?? 1000}, NULL);`,
+        `    lv_timer_pause(${timer});`,
+        `    lv_obj_add_event_cb(screen_${sn}, visualvgl_timer_lifecycle, LV_EVENT_SCREEN_LOADED, ${timer});`,
+        `    lv_obj_add_event_cb(screen_${sn}, visualvgl_timer_lifecycle, LV_EVENT_SCREEN_UNLOADED, ${timer});`,
+      );
+      return;
+    }
+    const event = eventFor[flow.trigger];
+    if (!event) {
+      warnings.push(
+        `Trigger ${flow.trigger} on ${element.name} is not emitted by the LVGL compiler.`,
+      );
+      return;
+    }
+    c.push(
+      `    lv_obj_add_event_cb(${flow.trigger === 'screenLoaded' ? `screen_${sn}` : en}, ${fn}, ${event}, NULL);`,
+    );
+    callbackDeclarations.push(`static void ${fn}(lv_event_t * e);`);
+    callbackDefinitions.push(
+      `static void ${fn}(lv_event_t * e) {`,
+      '    (void)e;',
+      ...body.map((line) => `    ${line}`),
+      '}',
+    );
+  };
   for (const screen of project.screens) {
     const sn = screenSymbol.get(screen.id)!;
     c.push(`static lv_obj_t * screen_${sn};`);
@@ -225,7 +277,9 @@ export function generateLvgl(project: Project) {
       return (
         element.visible ||
         visibilityTargets.has(element.id) ||
-        !!element.interactions?.some((flow) => flow.trigger === 'screenLoaded')
+        !!element.interactions?.some(
+          (flow) => flow.trigger === 'screenLoaded' || flow.trigger === 'timer',
+        )
       );
     });
     const symbols = new Map<string, string>(),
@@ -397,32 +451,8 @@ export function generateLvgl(project: Project) {
           c.push(`    ${visibilityTargets.get(element.id)} = ${en};`);
         if (!element.visible) c.push(`    lv_obj_add_flag(${en}, LV_OBJ_FLAG_HIDDEN);`);
         emitInteractionFlags(element, en);
-        for (const [index, flow] of (element.interactions || []).entries()) {
-          const event = eventFor[flow.trigger];
-          if (!event) {
-            warnings.push(
-              `Trigger ${flow.trigger} on ${element.name} is not emitted by the LVGL compiler.`,
-            );
-            continue;
-          }
-          const flowFn = `interaction_${sn}_${id(element.id)}_${index}`,
-            body = compileFlow(flow, project, screenSymbol, warnings, visibilityTargets);
-          if (!body.length) {
-            if (flow.actions.length === 0)
-              warnings.push(`Interaction ${flow.id} on ${element.name} has no actions.`);
-            continue;
-          }
-          c.push(
-            `    lv_obj_add_event_cb(${flow.trigger === 'screenLoaded' ? `screen_${sn}` : en}, ${flowFn}, ${event}, NULL);`,
-          );
-          callbackDeclarations.push(`static void ${flowFn}(lv_event_t * e);`);
-          callbackDefinitions.push(
-            `static void ${flowFn}(lv_event_t * e) {`,
-            '    (void)e;',
-            ...body.map((line) => `    ${line}`),
-            '}',
-          );
-        }
+        for (const [index, flow] of (element.interactions || []).entries())
+          emitFlow(flow, index, element, en, sn, visibilityTargets);
         continue;
       }
       const mapped = (expression: string, reverse = false) => {
@@ -853,32 +883,8 @@ export function generateLvgl(project: Project) {
         c.push(`    lv_obj_add_event_cb(${en}, ${fn}, LV_EVENT_VALUE_CHANGED, NULL);`);
       }
       emitInteractionFlags(element, en);
-      for (const [index, flow] of (element.interactions || []).entries()) {
-        const event = eventFor[flow.trigger];
-        if (!event) {
-          warnings.push(
-            `Trigger ${flow.trigger} on ${element.name} is not emitted by the LVGL compiler.`,
-          );
-          continue;
-        }
-        const fn = `interaction_${sn}_${id(element.id)}_${index}`,
-          body = compileFlow(flow, project, screenSymbol, warnings, visibilityTargets);
-        if (!body.length) {
-          if (flow.actions.length === 0)
-            warnings.push(`Interaction ${flow.id} on ${element.name} has no actions.`);
-          continue;
-        }
-        c.push(
-          `    lv_obj_add_event_cb(${flow.trigger === 'screenLoaded' ? `screen_${sn}` : en}, ${fn}, ${event}, NULL);`,
-        );
-        callbackDeclarations.push(`static void ${fn}(lv_event_t * e);`);
-        callbackDefinitions.push(
-          `static void ${fn}(lv_event_t * e) {`,
-          `    (void)e;`,
-          ...body.map((line) => `    ${line}`),
-          `}`,
-        );
-      }
+      for (const [index, flow] of (element.interactions || []).entries())
+        emitFlow(flow, index, element, en, sn, visibilityTargets);
     }
     c.push('}');
   }
@@ -911,6 +917,16 @@ export function generateLvgl(project: Project) {
       '}',
     );
   if (usesFormat) c.splice(3, 0, '#include <stdio.h>');
+  if (usesTimer) {
+    callbackDeclarations.unshift('static void visualvgl_timer_lifecycle(lv_event_t * e);');
+    callbackDefinitions.push(
+      'static void visualvgl_timer_lifecycle(lv_event_t * e) {',
+      '    lv_timer_t * timer = (lv_timer_t *)lv_event_get_user_data(e);',
+      '    if (lv_event_get_code(e) == LV_EVENT_SCREEN_LOADED) { lv_timer_reset(timer); lv_timer_resume(timer); }',
+      '    else if (lv_event_get_code(e) == LV_EVENT_SCREEN_UNLOADED) lv_timer_pause(timer);',
+      '}',
+    );
+  }
   if (callbackDeclarations.length || bindingRefs.length || helpers.length)
     c.splice(usesFormat ? 4 : 3, 0, ...bindingRefs, ...callbackDeclarations, ...helpers);
   for (const variable of runtimeVariables) {

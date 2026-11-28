@@ -77,6 +77,19 @@ describe('portable project schema', () => {
     project.components = [component, component];
     expect(ProjectSchema.safeParse(project).success).toBe(false);
   });
+  it('rejects invalid timer intervals and duplicate interaction IDs', () => {
+    const project = structuredClone(starterProject),
+      element = project.screens[0].elements[0];
+    element.interactions = [
+      { id: 'timer', trigger: 'timer', intervalMs: 1, conditions: [], actions: [] },
+    ];
+    expect(ProjectSchema.safeParse(project).success).toBe(false);
+    element.interactions = [
+      { id: 'timer', trigger: 'timer', intervalMs: 100, conditions: [], actions: [] },
+      { id: 'timer', trigger: 'tap', conditions: [], actions: [] },
+    ];
+    expect(ProjectSchema.safeParse(project).success).toBe(false);
+  });
   it('accepts typed enum variables and rejects duplicate variable names', () => {
     const project = structuredClone(starterProject);
     project.variables.push({
