@@ -1,10 +1,11 @@
 import { useCallback, useRef } from 'react';
 import { useEditor } from '../state/store';
 import { deleteLayers } from '../project/layerTree';
+import { findLayerDeletionReferences } from '../features/canvas/layerReferences';
 import { captureLayers, cloneLayers, type LayerClipboard } from '../features/canvas/layerClipboard';
 
 /** Editor clipboard and deletion commands; mutations remain one undoable transaction. */
-export function useLayerClipboard() {
+export function useLayerClipboard(confirmDeletion: (references: string[]) => Promise<boolean>) {
   const state = useEditor();
   const { project, screenId, selectedIds } = state;
   const screen = project.screens.find((page) => page.id === screenId);
@@ -30,17 +31,20 @@ export function useLayerClipboard() {
     },
     [screen, screenId, state],
   );
-  const deleteSelection = useCallback(() => {
+  const deleteSelection = useCallback(async () => {
     if (!screen || !selectedIds.length) return;
-    state.mutate((project) => ({
-      ...project,
-      screens: project.screens.map((page) =>
-        page.id === screenId
-          ? { ...page, elements: deleteLayers(page.elements, selectedIds) }
-          : page,
+    const ids = [...selectedIds];
+    const snapshot = useEditor.getState().project;
+    const references = findLayerDeletionReferences(snapshot, screenId, ids);
+    if (references.length && !(await confirmDeletion(references))) return;
+    if (useEditor.getState().project !== snapshot) return;
+    state.mutate((current) => ({
+      ...current,
+      screens: current.screens.map((page) =>
+        page.id === screenId ? { ...page, elements: deleteLayers(page.elements, ids) } : page,
       ),
     }));
     state.select(null);
-  }, [screen, selectedIds, screenId, state]);
+  }, [screen, selectedIds, screenId, state, confirmDeletion]);
   return { clipboardRef, copySelection, pasteClipboard, deleteSelection };
 }

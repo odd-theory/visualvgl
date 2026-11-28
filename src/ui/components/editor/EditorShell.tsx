@@ -121,7 +121,18 @@ function Editor() {
   const spacePanRef = useRef(false);
   const canvasPanRef = useRef<{ x: number; y: number; pan: { x: number; y: number } } | null>(null);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
-  const { clipboardRef, copySelection, pasteClipboard, deleteSelection } = useLayerClipboard();
+  const confirmLayerDeletion = useCallback(
+    (references: string[]) =>
+      dialog.confirm({
+        title: 'Delete referenced layers?',
+        message: `These layers are referenced by ${references.slice(0, 4).join(', ')}${references.length > 4 ? ` and ${references.length - 4} more` : ''}. Those references will need to be repaired before export.`,
+        confirmLabel: 'Delete layers',
+        danger: true,
+      }),
+    [dialog],
+  );
+  const { clipboardRef, copySelection, pasteClipboard, deleteSelection } =
+    useLayerClipboard(confirmLayerDeletion);
   const onCanvasContextMenu = (event: React.MouseEvent, id: string | null) => {
     event.preventDefault();
     if (id && !selectedIds.includes(id)) state.select(id);
