@@ -1,15 +1,13 @@
 'use client';
-import { Copy, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
+import { InspectorGeometry } from './InspectorGeometry';
+import { InspectorArc } from './InspectorArc';
 import { useEditor } from '@/application/state/store';
 import type { Element, Project } from '@/application/project/schema';
 import type { DrawTool } from '@/application/types/editor';
 import { resolveComponentElement } from '@/application/features/components/componentLibrary';
 import { findPrototypeTarget } from '@/application/features/prototype/targets';
-import {
-  lineGeometryPatch,
-  lineMetrics,
-  pathFromNodes,
-} from '@/application/features/canvas/geometry';
+import { pathFromNodes } from '@/application/features/canvas/geometry';
 import { useAppDialog } from '../dialogs/AppDialog';
 import { NumberScrub } from '../controls/NumberScrub';
 import { ColorField } from '../controls/ColorField';
@@ -78,129 +76,12 @@ export function EditorInspector({
           />
         ) : element ? (
           <>
-            <div className="inspector-section">
-              <div className="inspector-heading">
-                {selectedIds.length > 1 ? `${selectedIds.length} layers selected` : element.name}
-                <Copy size={13} />
-              </div>
-              {selectedIds.length > 1 && (
-                <div className="align-tools">
-                  <span>Align</span>
-                  {(
-                    [
-                      ['x', 'start', 'Left'],
-                      ['x', 'center', 'Center X'],
-                      ['x', 'end', 'Right'],
-                      ['y', 'start', 'Top'],
-                      ['y', 'center', 'Center Y'],
-                      ['y', 'end', 'Bottom'],
-                    ] as const
-                  ).map(([axis, edge, label]) => (
-                    <button
-                      className="icon-btn"
-                      key={label}
-                      title={label}
-                      onClick={() => alignSelection(axis, edge)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {element.type === 'line' ? (
-                <>
-                  <div className="field-row">
-                    {(
-                      [
-                        ['X', 'x'],
-                        ['Y', 'y'],
-                      ] as const
-                    ).map(([l, k]) => (
-                      <NumberScrub
-                        key={k}
-                        label={l}
-                        value={element[k]}
-                        onChange={(v) => change({ [k]: v })}
-                        onScrubStart={state.beginTransaction}
-                        onScrubEnd={state.commitTransaction}
-                        onScrubCancel={state.cancelTransaction}
-                      />
-                    ))}
-                  </div>
-                  <div className="field-row">
-                    <NumberScrub
-                      label="Angle"
-                      value={Number(lineMetrics(element).angle.toFixed(1))}
-                      onChange={(v) => change(lineGeometryPatch(element, { angle: v }))}
-                      onScrubStart={state.beginTransaction}
-                      onScrubEnd={state.commitTransaction}
-                      onScrubCancel={state.cancelTransaction}
-                      step={1}
-                    />
-                    <NumberScrub
-                      label="Length"
-                      value={Number(lineMetrics(element).length.toFixed(1))}
-                      onChange={(v) => change(lineGeometryPatch(element, { length: v }))}
-                      onScrubStart={state.beginTransaction}
-                      onScrubEnd={state.commitTransaction}
-                      onScrubCancel={state.cancelTransaction}
-                    />
-                  </div>
-                  <NumberScrub
-                    label="Curve"
-                    value={Number((element.lineCurve || 0).toFixed(1))}
-                    onChange={(v) => change(lineGeometryPatch(element, { curve: v }))}
-                    onScrubStart={state.beginTransaction}
-                    onScrubEnd={state.commitTransaction}
-                    onScrubCancel={state.cancelTransaction}
-                    step={1}
-                  />
-                </>
-              ) : (
-                <div className="field-row">
-                  {(
-                    [
-                      ['X', 'x'],
-                      ['Y', 'y'],
-                      ['W', 'w'],
-                      ['H', 'h'],
-                    ] as const
-                  ).map(([l, k]) => (
-                    <NumberScrub
-                      key={k}
-                      label={l}
-                      value={element[k]}
-                      onChange={(v) => change({ [k]: v })}
-                      onScrubStart={state.beginTransaction}
-                      onScrubEnd={state.commitTransaction}
-                      onScrubCancel={state.cancelTransaction}
-                    />
-                  ))}
-                </div>
-              )}
-              <div className="field-row">
-                <NumberScrub
-                  label="Rotation"
-                  value={element.rotation}
-                  onChange={(v) => change({ rotation: v })}
-                  onScrubStart={state.beginTransaction}
-                  onScrubEnd={state.commitTransaction}
-                  onScrubCancel={state.cancelTransaction}
-                  step={1}
-                />
-                <NumberScrub
-                  label="Opacity"
-                  value={element.opacity}
-                  onChange={(v) => change({ opacity: v })}
-                  onScrubStart={state.beginTransaction}
-                  onScrubEnd={state.commitTransaction}
-                  onScrubCancel={state.cancelTransaction}
-                  step={0.1}
-                  min={0}
-                  max={1}
-                />
-              </div>
-            </div>
+            <InspectorGeometry
+              element={element}
+              selectedCount={selectedIds.length}
+              change={change}
+              alignSelection={alignSelection}
+            />
             {element.type === 'path' && (
               <div className="inspector-section">
                 <div className="inspector-heading">
@@ -304,84 +185,7 @@ export function EditorInspector({
                 )}
               </div>
             )}
-            {element.type === 'arc' && (
-              <div className="inspector-section">
-                <div className="inspector-heading">Arc geometry</div>
-                <div className="field-row">
-                  <div className="field-wrap">
-                    <label className="field-label">Start angle °</label>
-                    <NumberScrub
-                      label="Start angle"
-                      value={element.arcStartAngle ?? 135}
-                      onChange={(value) => change({ arcStartAngle: ((value % 360) + 360) % 360 })}
-                      onScrubStart={state.beginTransaction}
-                      onScrubEnd={state.commitTransaction}
-                      onScrubCancel={state.cancelTransaction}
-                      step={5}
-                    />
-                  </div>
-                  <div className="field-wrap">
-                    <label className="field-label">End angle °</label>
-                    <NumberScrub
-                      label="End angle"
-                      value={element.arcEndAngle ?? 45}
-                      onChange={(value) => change({ arcEndAngle: ((value % 360) + 360) % 360 })}
-                      onScrubStart={state.beginTransaction}
-                      onScrubEnd={state.commitTransaction}
-                      onScrubCancel={state.cancelTransaction}
-                      step={5}
-                    />
-                  </div>
-                </div>
-                <div className="field-row">
-                  <NumberScrub
-                    label="Range min"
-                    value={element.arcRangeMin ?? 0}
-                    onChange={(value) => change({ arcRangeMin: value })}
-                    onScrubStart={state.beginTransaction}
-                    onScrubEnd={state.commitTransaction}
-                    onScrubCancel={state.cancelTransaction}
-                  />
-                  <NumberScrub
-                    label="Range max"
-                    value={element.arcRangeMax ?? 100}
-                    onChange={(value) =>
-                      change({ arcRangeMax: Math.max((element.arcRangeMin ?? 0) + 1, value) })
-                    }
-                    onScrubStart={state.beginTransaction}
-                    onScrubEnd={state.commitTransaction}
-                    onScrubCancel={state.cancelTransaction}
-                  />
-                </div>
-                <div className="field-row">
-                  <NumberScrub
-                    label="Track width"
-                    value={element.arcLineWidth ?? 12}
-                    onChange={(value) => change({ arcLineWidth: Math.max(1, value) })}
-                    onScrubStart={state.beginTransaction}
-                    onScrubEnd={state.commitTransaction}
-                    onScrubCancel={state.cancelTransaction}
-                  />
-                  <label className="field-label">
-                    <input
-                      type="checkbox"
-                      checked={!!element.arcShowValue}
-                      onChange={(event) => change({ arcShowValue: event.target.checked })}
-                    />{' '}
-                    Show bound value
-                  </label>
-                </div>
-                <label className="field-label">Stroke caps</label>
-                <select
-                  className="field"
-                  value={element.arcCap ?? 'round'}
-                  onChange={(event) => change({ arcCap: event.target.value as 'butt' | 'round' })}
-                >
-                  <option value="round">Round</option>
-                  <option value="butt">Butt</option>
-                </select>
-              </div>
-            )}
+            {element.type === 'arc' && <InspectorArc element={element} change={change} />}
             <div className="inspector-section">
               <div className="inspector-heading">Appearance</div>
               {element.type === 'line' ? (
