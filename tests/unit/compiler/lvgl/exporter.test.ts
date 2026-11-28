@@ -416,6 +416,22 @@ describe('LVGL source export', () => {
     expect(output.files['visualvgl_ui.c']).toContain('lv_button_create');
     expect(output.files['visualvgl_ui.c']).toContain('lv_screen_load(screen_settings)');
   });
+  it('attaches screen-loaded flows to the generated screen', () => {
+    const project = structuredClone(starterProject),
+      label = project.screens[0].elements[0];
+    label.interactions = [
+      {
+        id: 'load',
+        trigger: 'screenLoaded',
+        conditions: [],
+        actions: [{ type: 'setVariable', variable: 'level', value: 25 }],
+      },
+    ];
+    const result = generateLvgl(project);
+    expect(result.files['visualvgl_ui.c']).toContain(
+      'lv_obj_add_event_cb(screen_home, interaction_home_el_title_0, LV_EVENT_SCREEN_LOADED, NULL)',
+    );
+  });
   it('makes touch-interactive labels and vector paths clickable in LVGL', () => {
     const project = structuredClone(starterProject),
       label = project.screens[0].elements[0];

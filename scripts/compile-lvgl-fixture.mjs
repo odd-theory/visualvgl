@@ -183,6 +183,7 @@ try {
     { name: 'mode', type: 'enum', value: 'Drive', options: ['Drive', 'Park'] },
     { name: 'message', type: 'string', value: 'Ready' },
     { name: 'enabled', type: 'boolean', value: true },
+    { name: 'loaded', type: 'boolean', value: false },
   );
   project.screens[0].elements.push({
     ...project.screens[0].elements[0],
@@ -192,6 +193,12 @@ try {
     variable: 'message',
     visible: true,
     interactions: [
+      {
+        id: 'screen-load',
+        trigger: 'screenLoaded',
+        conditions: [],
+        actions: [{ type: 'setVariable', variable: 'loaded', value: true }],
+      },
       {
         id: 'label-tap',
         trigger: 'tap',
@@ -333,6 +340,7 @@ int main(void) {
     lv_display_set_buffers(display, draw_buffer, NULL, sizeof(draw_buffer), LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_set_flush_cb(display, flush_display);
     visualvgl_init();
+    assert(visualvgl_get_loaded());
     lv_refr_now(display);
     assert(pixels[200 * 480 + 60] == lv_color_to_u16(lv_color_hex(0x0088FF)));
     assert(pixels[60 * 480 + 90] == lv_color_to_u16(lv_color_hex(0xAA5522)));

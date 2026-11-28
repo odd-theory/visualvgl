@@ -8,10 +8,7 @@ import { findPrototypeTarget } from '@/application/features/prototype/targets';
 import { reparentToFrames, subtreeIds } from '@/application/project/layerTree';
 import { mapNumeric, formatNumeric } from '@/application/features/simulation/numericBinding';
 import { useEditor } from '@/application/state/store';
-import {
-  executeInteractions,
-  projectRuntimeState,
-} from '@/application/features/simulation/interactionRuntime';
+import { dispatchPreviewInteraction } from '@/application/features/simulation/previewDispatch';
 import { InteractionTrigger } from '@/application/project/schema';
 import {
   AlignmentGuide,
@@ -995,31 +992,8 @@ export function SvgArtboard({
       ? (editor.runtimeVariables[e.variable] ??
         project.variables.find((v) => v.name === e.variable)?.value)
       : undefined;
-  const fireInteraction = (element: Element, trigger: InteractionTrigger) => {
-    const runtimeState = useEditor.getState();
-    const runtimeProject = projectRuntimeState(
-      project,
-      runtimeState.runtimeVariables,
-      runtimeState.runtimeVisibility,
-    );
-    const result = executeInteractions(runtimeProject, screenId, element.id, trigger);
-    if (result.diagnostics.length) editor.reportRuntimeDiagnostics(result.diagnostics);
-    for (const variable of result.project.variables) {
-      const before = runtimeProject.variables.find((item) => item.name === variable.name);
-      if (before && before.value !== variable.value)
-        editor.setVariable(variable.name, variable.value);
-    }
-    for (const screen of result.project.screens)
-      for (const target of screen.elements) {
-        const before = runtimeProject.screens
-          .find((item) => item.id === screen.id)
-          ?.elements.find((item) => item.id === target.id);
-        if (before && before.visible !== target.visible)
-          editor.setRuntimeVisibility(screen.id, target.id, target.visible);
-      }
-    if (result.navigateTo) editor.setPreviewTarget(result.navigateTo, result.navigateFrameId);
-    return result;
-  };
+  const fireInteraction = (element: Element, trigger: InteractionTrigger) =>
+    dispatchPreviewInteraction(project, screenId, element.id, trigger);
   const activate = (element: Element) => {
     const explicit = (element.interactions || []).some((flow) => flow.trigger === 'tap');
     if (explicit) fireInteraction(element, 'tap');

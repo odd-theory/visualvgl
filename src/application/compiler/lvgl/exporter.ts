@@ -39,6 +39,7 @@ const eventFor: Record<string, string> = {
   swipe: 'LV_EVENT_GESTURE',
   valueChanged: 'LV_EVENT_VALUE_CHANGED',
   focus: 'LV_EVENT_FOCUSED',
+  screenLoaded: 'LV_EVENT_SCREEN_LOADED',
 };
 const operatorFor: Record<string, string> = {
   eq: '==',
@@ -407,7 +408,9 @@ export function generateLvgl(project: Project) {
               warnings.push(`Interaction ${flow.id} on ${element.name} has no actions.`);
             continue;
           }
-          c.push(`    lv_obj_add_event_cb(${en}, ${flowFn}, ${event}, NULL);`);
+          c.push(
+            `    lv_obj_add_event_cb(${flow.trigger === 'screenLoaded' ? `screen_${sn}` : en}, ${flowFn}, ${event}, NULL);`,
+          );
           callbackDeclarations.push(`static void ${flowFn}(lv_event_t * e);`);
           callbackDefinitions.push(
             `static void ${flowFn}(lv_event_t * e) {`,
@@ -861,7 +864,9 @@ export function generateLvgl(project: Project) {
             warnings.push(`Interaction ${flow.id} on ${element.name} has no actions.`);
           continue;
         }
-        c.push(`    lv_obj_add_event_cb(${en}, ${fn}, ${event}, NULL);`);
+        c.push(
+          `    lv_obj_add_event_cb(${flow.trigger === 'screenLoaded' ? `screen_${sn}` : en}, ${fn}, ${event}, NULL);`,
+        );
         callbackDeclarations.push(`static void ${fn}(lv_event_t * e);`);
         callbackDefinitions.push(
           `static void ${fn}(lv_event_t * e) {`,

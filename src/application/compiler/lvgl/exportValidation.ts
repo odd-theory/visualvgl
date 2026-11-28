@@ -178,9 +178,16 @@ export function validateExport(project: Project): ExportDiagnostic[] {
       }
       for (const flow of element.interactions || []) {
         if (
-          !['tap', 'press', 'release', 'longPress', 'swipe', 'valueChanged', 'focus'].includes(
-            flow.trigger,
-          )
+          ![
+            'tap',
+            'press',
+            'release',
+            'longPress',
+            'swipe',
+            'valueChanged',
+            'focus',
+            'screenLoaded',
+          ].includes(flow.trigger)
         )
           fail('unsupported-trigger', `Trigger ${flow.trigger} cannot be exported.`);
         for (const condition of flow.conditions) {

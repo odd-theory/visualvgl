@@ -5,6 +5,7 @@ import { EditorStatusBar } from './EditorStatusBar';
 import { EditorInspector } from './EditorInspector';
 import { EditorElementLibrary } from './EditorElementLibrary';
 import { EditorLayers } from './EditorLayers';
+import { usePreviewLifecycle } from '@/application/hooks/usePreviewLifecycle';
 import { useCanvasPreferences } from '@/application/hooks/useCanvasPreferences';
 import { useLayerClipboard } from '@/application/hooks/useLayerClipboard';
 import { useLocalProjects } from '@/application/hooks/useLocalProjects';
@@ -72,6 +73,7 @@ export default function Home() {
   );
 }
 function Editor() {
+  usePreviewLifecycle();
   const dialog = useAppDialog();
   const state = useEditor(),
     { project, screenId, selected, selectedIds, preview, zoom } = state;
@@ -1284,7 +1286,7 @@ function Editor() {
           }}
           onContextMenu={(event) => onCanvasContextMenu(event, null)}
         >
-          {inspectorTab === 'prototype' ? (
+          {inspectorTab === 'prototype' && !preview ? (
             graphProject ? (
               <PrototypeCanvas
                 project={graphProject}
