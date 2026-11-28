@@ -443,7 +443,9 @@ function Editor() {
   const ungroupSelection = useCallback(() => {
     if (!screen || !element) return;
     try {
-      const result = ungroupLayer(screen.elements, element.id);
+      const result = ungroupLayer(screen.elements, element.id, (item) =>
+        resolveComponentElement(project, item),
+      );
       state.mutate((p) => ({
         ...p,
         screens: p.screens.map((page) =>
@@ -457,7 +459,7 @@ function Editor() {
         message: error instanceof Error ? error.message : String(error),
       });
     }
-  }, [screen, element, screenId, state, dialog]);
+  }, [screen, element, screenId, state, dialog, project]);
   const alignSelection = (axis: 'x' | 'y', edge: 'start' | 'center' | 'end') => {
     const items = (screen?.elements || []).filter((item) => selectedIds.includes(item.id));
     if (items.length < 2) return;

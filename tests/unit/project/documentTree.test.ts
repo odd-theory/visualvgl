@@ -70,6 +70,64 @@ describe('document hierarchy commands', () => {
     project.screens[0].elements = ungrouped.elements;
     expect(ProjectSchema.safeParse(project).success).toBe(true);
   });
+  it('preserves inherited visibility, opacity and locking when ungrouping', () => {
+    const base = structuredClone(starterProject.screens[0].elements[0]);
+    const group = {
+      ...base,
+      id: 'group',
+      type: 'group' as const,
+      opacity: 0.5,
+      locked: true,
+      visible: false,
+    };
+    const child = {
+      ...base,
+      id: 'child',
+      parentId: group.id,
+      opacity: 0.4,
+      locked: false,
+      visible: true,
+    };
+    const result = ungroupLayer([group, child], group.id);
+    expect(result.elements[0]).toMatchObject({
+      opacity: 0.2,
+      visible: false,
+      locked: true,
+      parentId: undefined,
+    });
+  });
+  it('does not silently discard frames, component links or interaction references', () => {
+    const base = structuredClone(starterProject.screens[0].elements[0]);
+    const group = { ...base, id: 'group', type: 'group' as const };
+    expect(() => ungroupLayer([{ ...group, frameShape: 'rectangular' }], group.id)).toThrow(
+      'frame',
+    );
+    expect(() => ungroupLayer([{ ...group, componentId: 'component' }], group.id)).toThrow(
+      'Detach',
+    );
+    const source = {
+      ...base,
+      id: 'source',
+      interactions: [
+        {
+          id: 'flow',
+          trigger: 'tap' as const,
+          conditions: [],
+          actions: [{ type: 'setVisibility' as const, elementId: group.id, visible: false }],
+        },
+      ],
+    };
+    expect(() => ungroupLayer([group, source], group.id)).toThrow('visibility target');
+    const instance = { ...base, id: 'instance', componentId: 'definition' };
+    expect(() =>
+      ungroupLayer([group, instance], group.id, (item) =>
+        item.id === instance.id ? { ...item, interactions: source.interactions } : item,
+      ),
+    ).toThrow('visibility target');
+    expect(() => ungroupLayer([{ ...group, interactions: source.interactions }], group.id)).toThrow(
+      'group interactions',
+    );
+  });
   it('deletes a complete subtree and rejects grouping different parents', () => {
     const elements = structuredClone(starterProject.screens[0].elements),
       parent = { ...elements[0], id: 'parent', type: 'group' as const };

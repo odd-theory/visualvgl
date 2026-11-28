@@ -83,14 +83,43 @@ export function groupLayers(
 export function ungroupLayer(
   elements: Element[],
   id: string,
+  resolve: (element: Element) => Element = (element) => element,
 ): { elements: Element[]; selectedIds: string[] } {
   const group = elements.find((item) => item.id === id);
   if (!group || group.type !== 'group') throw new Error('Select a group to ungroup.');
+  if (group.frameShape)
+    throw new Error('A frame cannot be ungrouped. Move its layers out instead.');
+  if (group.componentId || group.componentInstanceId || group.componentSourceId)
+    throw new Error('Detach the component instance before ungrouping this layer.');
+  if (group.interactions?.length)
+    throw new Error('Remove or move the group interactions before ungrouping this layer.');
+  if (
+    elements.some((item) =>
+      resolve(item).interactions?.some((flow) =>
+        flow.actions.some((action) => action.type === 'setVisibility' && action.elementId === id),
+      ),
+    )
+  )
+    throw new Error(
+      'This group is a visibility target. Update its interactions before ungrouping.',
+    );
   const children = elements.filter((item) => item.parentId === id);
+  if (group.opacity !== 1 && children.some((item) => item.componentId))
+    throw new Error('Detach component children before ungrouping a partially opaque group.');
   return {
     elements: elements
       .filter((item) => item.id !== id)
-      .map((item) => (item.parentId === id ? { ...item, parentId: group.parentId } : item)),
+      .map((item) =>
+        item.parentId === id
+          ? {
+              ...item,
+              parentId: group.parentId,
+              opacity: item.opacity * group.opacity,
+              visible: item.visible && group.visible,
+              locked: item.locked || group.locked,
+            }
+          : item,
+      ),
     selectedIds: children.map((item) => item.id),
   };
 }
