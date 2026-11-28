@@ -154,7 +154,7 @@ export const ElementSchema = z.object({
   designOnly: z.boolean().optional(),
   componentSourceId: z.string().optional(),
   componentInstanceId: z.string().optional(),
-  overrides: z.record(z.unknown()).optional(),
+  overrides: z.record(z.string(), z.unknown()).optional(),
 });
 export const VariableSchema = z.object({
   name: z.string(),
@@ -174,6 +174,7 @@ export const ComponentSchema = z
     elements: z.array(ElementSchema).max(1000).optional(),
     properties: z
       .record(
+        z.string(),
         z.object({
           type: z.enum(['number', 'boolean', 'string', 'color']),
           default: z.union([z.number(), z.boolean(), z.string()]),
@@ -429,7 +430,7 @@ const LegacyElementSchema = z.object({
   action: z.string().optional(),
   visible: z.boolean().default(true),
   componentId: z.string().optional(),
-  overrides: z.record(z.unknown()).optional(),
+  overrides: z.record(z.string(), z.unknown()).optional(),
 });
 const ProjectV1Schema = z.object({
   schemaVersion: z.literal(1),
