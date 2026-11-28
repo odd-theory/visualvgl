@@ -41,9 +41,17 @@ export function NumericBindingEditor({
                     inputMin: variable.min ?? 0,
                     inputMax: variable.max ?? 100,
                     outputMin:
-                      element.type === 'arc' ? (element.arcRangeMin ?? 0) : (variable.min ?? 0),
+                      element.type === 'arc'
+                        ? (element.arcRangeMin ?? 0)
+                        : element.type === 'line'
+                          ? -135
+                          : (variable.min ?? 0),
                     outputMax:
-                      element.type === 'arc' ? (element.arcRangeMax ?? 100) : (variable.max ?? 100),
+                      element.type === 'arc'
+                        ? (element.arcRangeMax ?? 100)
+                        : element.type === 'line'
+                          ? 135
+                          : (variable.max ?? 100),
                     clamp: true,
                   }
                 : undefined,

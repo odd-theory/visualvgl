@@ -267,6 +267,34 @@ describe('LVGL source export', () => {
     expect(source).toContain('lv_obj_set_style_line_dash_width(dash_line');
     expect(source).toContain('triangle_points');
   });
+  it('exports a mapped numeric line as a live rotating needle', () => {
+    const project = structuredClone(starterProject),
+      base = project.screens[0].elements[0];
+    project.screens[0].elements = [
+      {
+        ...base,
+        id: 'needle',
+        name: 'Needle',
+        type: 'line',
+        x: 100,
+        y: 100,
+        w: 100,
+        h: 10,
+        lineStartX: 0,
+        lineStartY: 5,
+        lineEndX: 100,
+        lineEndY: 5,
+        variable: 'level',
+        bindingMap: { inputMin: 0, inputMax: 100, outputMin: -135, outputMax: 135, clamp: true },
+      },
+    ];
+    const source = generateLvgl(project).files['visualvgl_ui.c'];
+    expect(source).toContain('lv_obj_set_style_transform_pivot_x(needle');
+    expect(source).toContain('lv_obj_set_style_transform_rotation(binding_screen_1_needle');
+    expect(source).toContain('fmod(');
+    project.screens[0].elements[0].rotation = 10;
+    expect(() => generateLvgl(project)).toThrow('Set the line rotation to 0');
+  });
   it('exports supported axis-aligned gradients and warns about unsupported gradients', () => {
     const project = structuredClone(starterProject),
       base = project.screens[0].elements[0];

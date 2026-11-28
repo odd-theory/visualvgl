@@ -1302,8 +1302,9 @@ export function SvgArtboard({
               ? `${e.strokeWidth} ${e.strokeWidth * 2}`
               : undefined,
         color = e.stroke === '#00000000' ? e.fill : e.stroke;
+      const angle = typeof raw === 'number' ? mapNumeric(raw, e.bindingMap) : 0;
       return (
-        <>
+        <g transform={e.variable ? `rotate(${angle} ${x1} ${y1})` : undefined}>
           <path
             d={`M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}`}
             fill="none"
@@ -1319,7 +1320,7 @@ export function SvgArtboard({
             strokeWidth={Math.max(12, e.strokeWidth + 8)}
             pointerEvents="stroke"
           />
-        </>
+        </g>
       );
     }
     if (e.type === 'polygon')

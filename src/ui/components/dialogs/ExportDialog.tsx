@@ -27,6 +27,8 @@ function guidance(item: ExportDiagnostic): string | undefined {
       return 'Choose an existing target in the interaction editor.';
     case 'invalid-mapping':
       return 'Set distinct, finite endpoints for the input and output ranges.';
+    case 'unsupported-needle-rotation':
+      return 'Set Rotation to 0° and use the numeric binding output range to position the needle.';
     case 'unsupported-mapping':
     case 'unsupported-format':
       return 'Bind a numeric variable to an arc or text layer, or remove the mapping or formatting.';

@@ -185,6 +185,7 @@ try {
     { name: 'message', type: 'string', value: 'Ready' },
     { name: 'enabled', type: 'boolean', value: true },
     { name: 'loaded', type: 'boolean', value: false },
+    { name: 'needle_angle', type: 'integer', value: 50, min: 0, max: 100 },
     { name: 'timer_value', type: 'integer', value: 0, min: 0, max: 100 },
   );
   project.screens[0].elements.push({
@@ -281,6 +282,26 @@ try {
     type: 'setVisibility',
     elementId: 'hidden-group',
     visible: true,
+  });
+  project.screens[0].elements.push({
+    ...project.screens[0].elements[0],
+    id: 'needle',
+    name: 'Needle',
+    type: 'line',
+    x: 350,
+    y: 300,
+    w: 100,
+    h: 10,
+    lineStartX: 0,
+    lineStartY: 5,
+    lineEndX: 100,
+    lineEndY: 5,
+    lineCurve: 0,
+    stroke: '#ffffff',
+    strokeWidth: 3,
+    visible: true,
+    variable: 'needle_angle',
+    bindingMap: { inputMin: 0, inputMax: 100, outputMin: -90, outputMax: 90, clamp: true },
   });
   button.interactions[0].conditions.push({ variable: 'mode', operator: 'eq', value: 'Drive' });
   button.interactions[0].actions.push(
@@ -499,6 +520,14 @@ static lv_obj_t * find_class(lv_obj_t * root, const lv_obj_class_t * type) {
     }
     return NULL;
 }
+static lv_obj_t * find_line_at(lv_obj_t * root, int32_t x, int32_t y) {
+    if (lv_obj_check_type(root, &lv_line_class) && lv_obj_get_x(root) == x && lv_obj_get_y(root) == y) return root;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(root); i++) {
+        lv_obj_t * found = find_line_at(lv_obj_get_child(root, (int32_t)i), x, y);
+        if (found) return found;
+    }
+    return NULL;
+}
 static lv_obj_t * find_label(lv_obj_t * root, const char * text) {
     if (lv_obj_check_type(root, &lv_label_class) && strcmp(lv_label_get_text(root), text) == 0) return root;
     for (uint32_t i = 0; i < lv_obj_get_child_count(root); i++) {
@@ -531,6 +560,13 @@ int main(void) {
     lv_obj_t * slider = find_class(initial, &lv_slider_class);
     lv_obj_t * button = find_class(initial, &lv_button_class);
     assert(arc && slider && button);
+    lv_obj_t * needle = find_line_at(initial, 347, 302);
+    assert(needle);
+    assert(lv_obj_get_style_transform_rotation(needle, LV_PART_MAIN) == 0);
+    visualvgl_set_needle_angle(100);
+    assert(lv_obj_get_style_transform_rotation(needle, LV_PART_MAIN) == 900);
+    lv_refr_now(display);
+    assert(pixels[380 * 480 + 350] == lv_color_to_u16(lv_color_hex(0xFFFFFF)));
     assert(find_label(initial, "100"));
     assert(find_label(initial, "rpm"));
     assert(lv_obj_get_style_radius(button, LV_PART_MAIN) == 8);

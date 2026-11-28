@@ -402,7 +402,7 @@ export function EditorInspector({
                 </div>
               </div>
             ) : null}
-            {['arc', 'slider', 'switch', 'text'].includes(element.type) ? (
+            {['arc', 'slider', 'switch', 'text', 'line'].includes(element.type) ? (
               <div className="inspector-section">
                 <div className="inspector-heading">Data binding</div>
                 <label className="field-label">Variable</label>
@@ -425,7 +425,9 @@ export function EditorInspector({
                     .filter((v) =>
                       element.type === 'switch'
                         ? v.type === 'boolean'
-                        : element.type === 'arc' || element.type === 'slider'
+                        : element.type === 'arc' ||
+                            element.type === 'slider' ||
+                            element.type === 'line'
                           ? v.type === 'integer' || v.type === 'float'
                           : true,
                     )
@@ -433,8 +435,14 @@ export function EditorInspector({
                       <option key={v.name}>{v.name}</option>
                     ))}
                 </select>
+                {element.type === 'line' && (
+                  <p className="field-label">
+                    A numeric variable rotates this line around its start point, in degrees. Set the
+                    line rotation to 0° for LVGL export.
+                  </p>
+                )}
                 {element.variable &&
-                  ['text', 'arc'].includes(element.type) &&
+                  ['text', 'arc', 'line'].includes(element.type) &&
                   (() => {
                     const variable = project.variables.find((v) => v.name === element.variable);
                     return variable &&

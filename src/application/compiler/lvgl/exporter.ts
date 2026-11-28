@@ -222,7 +222,8 @@ export function generateLvgl(project: Project) {
     })),
   };
   let usesMap = false,
-    usesFormat = false;
+    usesFormat = false,
+    usesMath = false;
   const runtimeVariables = project.variables.filter((variable) => variable.category !== 'token');
   const bindingRefs: string[] = [],
     bindingUpdates = new Map<string, string[]>(),
@@ -618,7 +619,7 @@ export function generateLvgl(project: Project) {
       const live =
         variable &&
         variable.category !== 'token' &&
-        (['arc', 'switch', 'slider'].includes(element.type)
+        (['arc', 'switch', 'slider', 'line'].includes(element.type)
           ? !textVariable(variable)
           : element.type === 'text');
       const ref = `binding_${screenIds.get(screen.id)!}_${elementId}`;
@@ -631,6 +632,12 @@ export function generateLvgl(project: Project) {
             bindingRefs.push(`static lv_obj_t * ${ref}_value;`);
             updates.push(`if (${ref}_value) ${formatLabel(`${ref}_value`, mapped('value'))}`);
           }
+        }
+        if (element.type === 'line') {
+          usesMath = true;
+          updates.push(
+            `if (${ref}) lv_obj_set_style_transform_rotation(${ref}, (int32_t)(fmod((double)(${mapped('value')}), 360.0) * 10.0), LV_PART_MAIN);`,
+          );
         }
         if (element.type === 'slider')
           updates.push(`if (${ref}) lv_slider_set_value(${ref}, (int32_t)value, LV_ANIM_OFF);`);
@@ -785,6 +792,17 @@ export function generateLvgl(project: Project) {
               ]
             : []),
         );
+        if (live) {
+          usesMath = true;
+          c.push(
+            `    lv_obj_set_style_transform_pivot_x(${en}, ${Math.round(sx - minX + pad)}, LV_PART_MAIN);`,
+            `    lv_obj_set_style_transform_pivot_y(${en}, ${Math.round(sy - minY + pad)}, LV_PART_MAIN);`,
+            `    lv_obj_set_style_transform_rotation(${en}, (int32_t)(fmod((double)(${mapped(`visualvgl_get_${id(variable.name)}()`)}), 360.0) * 10.0), LV_PART_MAIN);`,
+          );
+          warnings.push(
+            `Needle ${element.name} uses LVGL object transforms and tenths of a degree; target transform support and rendering must be verified.`,
+          );
+        }
         if (element.lineCap === 'square')
           warnings.push(
             `Square line caps on ${element.name} are approximated as butt caps in LVGL 9.2.2.`,
@@ -1068,7 +1086,12 @@ export function generateLvgl(project: Project) {
       '    lv_label_set_text(label, buffer);',
       '}',
     );
-  if (usesFormat) c.splice(3, 0, '#include <stdio.h>');
+  c.splice(
+    3,
+    0,
+    ...(usesFormat ? ['#include <stdio.h>'] : []),
+    ...(usesMath ? ['#include <math.h>'] : []),
+  );
   if (usesTimer) {
     callbackDeclarations.unshift('static void visualvgl_timer_lifecycle(lv_event_t * e);');
     callbackDefinitions.push(
@@ -1080,7 +1103,13 @@ export function generateLvgl(project: Project) {
     );
   }
   if (callbackDeclarations.length || bindingRefs.length || helpers.length)
-    c.splice(usesFormat ? 4 : 3, 0, ...bindingRefs, ...callbackDeclarations, ...helpers);
+    c.splice(
+      3 + (usesFormat ? 1 : 0) + (usesMath ? 1 : 0),
+      0,
+      ...bindingRefs,
+      ...callbackDeclarations,
+      ...helpers,
+    );
   for (const variable of runtimeVariables) {
     const updates = bindingUpdates.get(variable.name) || [];
     c.push(

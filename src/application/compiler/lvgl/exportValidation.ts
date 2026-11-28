@@ -122,13 +122,13 @@ export function validateExport(project: Project): ExportDiagnostic[] {
         const map = element.bindingMap,
           variable = element.variable ? variables.get(element.variable) : undefined;
         if (
-          !['arc', 'text'].includes(element.type) ||
+          !['arc', 'text', 'line'].includes(element.type) ||
           !variable ||
           !['integer', 'float'].includes(variable.type)
         )
           fail(
             'unsupported-mapping',
-            'Numeric mapping requires an arc or text bound to a numeric variable.',
+            'Numeric mapping requires an arc, line, or text bound to a numeric variable.',
           );
         else if (
           ![map.inputMin, map.inputMax, map.outputMin, map.outputMax].every(Number.isFinite) ||
@@ -149,6 +149,11 @@ export function validateExport(project: Project): ExportDiagnostic[] {
             'Number formatting requires an arc or text bound to a numeric variable.',
           );
       }
+      if (element.type === 'line' && element.variable && element.rotation !== 0)
+        fail(
+          'unsupported-needle-rotation',
+          'Set the line rotation to 0° before using a variable-driven needle; apply the desired angle through its mapping.',
+        );
       if (element.variable && !variables.has(element.variable))
         fail('missing-binding', `Variable ${element.variable} does not exist.`);
       if (element.variable && variables.has(element.variable)) {
@@ -156,7 +161,7 @@ export function validateExport(project: Project): ExportDiagnostic[] {
         const allowed =
           element.type === 'switch'
             ? ['boolean']
-            : element.type === 'arc' || element.type === 'slider'
+            : element.type === 'arc' || element.type === 'slider' || element.type === 'line'
               ? ['integer', 'float']
               : element.type === 'text'
                 ? ['integer', 'float', 'boolean', 'string', 'enum']
