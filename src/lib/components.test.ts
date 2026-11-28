@@ -1,6 +1,6 @@
 import {describe,expect,it} from 'vitest';
 import {starterProject} from './model';
-import {createComponentFromSelection,detachComponent,instantiateComponent,propagateComponentChildren,resolveComponentElement} from './components';
+import {createComponentFromSelection,detachComponent,detachComponentInstance,instantiateComponent,propagateComponentChildren,removeComponent,resolveComponentElement} from './components';
 import {generateLvgl} from './exporter';
 
 describe('component resolution',()=>{
@@ -35,6 +35,23 @@ describe('component resolution',()=>{
   const component=createComponentFromSelection([a,b],['a','b'],'Example',makeId),instance=instantiateComponent(component,0,0,makeId,'Example');
   const target=instance.find(item=>item.componentSourceId===component.elements?.[0].id)!;
   expect(instance.find(item=>item.interactions?.length)?.interactions?.[0].actions[0]).toMatchObject({elementId:target.id});
+ });
+ it('detaches the whole instance and retains its resolved root and children',()=>{
+  const project=structuredClone(starterProject),base=project.screens[0].elements[0];
+  const component={id:'c',name:'Example',element:{...base,id:'definition',type:'group' as const,fill:'#123456'},elements:[{...base,id:'child',parentId:'definition'}],properties:{}};
+  project.components=[component];let n=0;const instance=instantiateComponent(component,100,100,()=>`instance-${++n}`,'Instance');project.screens[0].elements=instance;
+  const next=detachComponentInstance(project,project.screens[0].id,instance[0].id),[root,child]=next.screens[0].elements;
+  expect(root.componentId).toBeUndefined();expect(root.fill).toBe('#123456');expect(child.componentSourceId).toBeUndefined();expect(child.componentInstanceId).toBeUndefined();expect(child.parentId).toBe(root.id);
+ });
+ it('removes a definition without deleting detached instances and removes all source descendants',()=>{
+  const project=structuredClone(starterProject),base=project.screens[0].elements[0];
+  const component={id:'c',name:'Example',element:{...base,id:'definition',type:'group' as const},elements:[{...base,id:'child',parentId:'definition'}],properties:{}};
+  project.components=[component];let n=0;const instance=instantiateComponent(component,100,100,()=>`instance-${++n}`,'Instance'),source=instantiateComponent(component,0,0,()=>`source-${++n}`,'Source').map(item=>({...item,designOnly:true}));
+  const extra={...base,id:'extra',parentId:source[1].id,designOnly:true};project.screens[0].elements=[...instance,...source,extra];
+  const next=removeComponent(project,'c');expect(next.components).toHaveLength(0);expect(next.screens[0].elements.map(item=>item.id)).toEqual(instance.map(item=>item.id));expect(next.screens[0].elements[1].componentInstanceId).toBeUndefined();
+ });
+ it('does not silently flatten selected component instances',()=>{
+  const base=starterProject.screens[0].elements[0];expect(()=>createComponentFromSelection([{...base,componentId:'nested'}],[base.id],'Outer',()=> 'new')).toThrow('Nested component instances');
  });
  it('uses definition changes and instance overrides in preview, detach and export',()=>{
   const project=structuredClone(starterProject),button=project.screens[0].elements.find(item=>item.type==='button')!;

@@ -1,4 +1,5 @@
 import type {Element,Project} from './model';
+import {subtreeIds} from './documentTree';
 
 /** Resolve instance appearance while preserving its document identity and placement. */
 export function resolveComponentElement(project:Project,element:Element):Element{
@@ -13,6 +14,22 @@ export function resolveComponentElement(project:Project,element:Element):Element
 export function detachComponent(project:Project,element:Element):Element{
  const resolved=resolveComponentElement(project,element);
  return {...resolved,componentId:undefined,overrides:undefined};
+}
+
+/** Detach one instance, preserving its resolved appearance and removing its child links. */
+export function detachComponentInstance(project:Project,screenId:string,rootId:string):Project{
+ return {...project,screens:project.screens.map(screen=>screen.id!==screenId?screen:{...screen,elements:screen.elements.map(item=>item.id===rootId&&item.componentId?detachComponent(project,item):item.componentInstanceId===rootId?{...item,componentInstanceId:undefined,componentSourceId:undefined}:item)})};
+}
+
+/** Remove a definition while retaining independent instances and their linked child layers. */
+export function removeComponent(project:Project,componentId:string):Project{
+ let result=project;
+ for(const screen of project.screens)for(const root of screen.elements.filter(item=>item.componentId===componentId&&!item.designOnly))result=detachComponentInstance(result,screen.id,root.id);
+ return {...result,components:result.components.filter(item=>item.id!==componentId),screens:result.screens.map(screen=>{
+  const sourceRoots=new Set(screen.elements.filter(item=>item.designOnly&&item.componentId===componentId).map(item=>item.id));
+  const removed=subtreeIds(screen.elements,[...sourceRoots]);
+  return {...screen,elements:screen.elements.filter(item=>!removed.has(item.id)&&!sourceRoots.has(item.componentInstanceId||''))};
+ })};
 }
 
 /** Rewrite references to layers copied as part of a component tree. */
@@ -61,6 +78,7 @@ export function createComponentFromSelection(elements:Element[],selectedIds:stri
  const selected=new Set(selectedIds);let changed=true;
  while(changed){changed=false;for(const item of elements)if(item.parentId&&selected.has(item.parentId)&&!selected.has(item.id)){selected.add(item.id);changed=true}}
  const members=elements.filter(item=>selected.has(item.id));if(!members.length)throw new Error('Select at least one layer.');
+ if(members.some(item=>item.componentId))throw new Error('Detach component instances before saving them as part of another component. Nested component instances are not supported yet.');
  const x=Math.min(...members.map(item=>item.x)),y=Math.min(...members.map(item=>item.y)),right=Math.max(...members.map(item=>item.x+item.w)),bottom=Math.max(...members.map(item=>item.y+item.h));
  const id=makeId();
  if(members.length===1){const item=members[0],rootId=makeId();return{id,name,element:{...remapLayerReferences(item,new Map([[item.id,rootId]])),id:rootId,name,x:0,y:0,parentId:undefined,componentId:undefined,componentSourceId:undefined,componentInstanceId:undefined,designOnly:undefined,overrides:undefined},properties:{}}}
