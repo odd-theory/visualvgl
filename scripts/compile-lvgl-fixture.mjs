@@ -426,6 +426,68 @@ try {
     h: 40.2,
     visible: true,
   });
+  project.screens[0].elements.push(
+    {
+      ...project.screens[0].elements[0],
+      id: 'alpha-group',
+      name: 'Alpha group',
+      type: 'group',
+      x: 10,
+      y: 400,
+      w: 30,
+      h: 30,
+      opacity: 0.5,
+      visible: true,
+    },
+    {
+      ...project.screens[0].elements[0],
+      id: 'alpha-rect',
+      name: 'Alpha rectangle',
+      type: 'rect',
+      parentId: 'alpha-group',
+      x: 10,
+      y: 400,
+      w: 30,
+      h: 30,
+      radius: 0,
+      opacity: 1,
+      fill: '#ff0000',
+      stroke: '#00000000',
+      visible: true,
+    },
+    {
+      ...project.screens[0].elements[0],
+      id: 'alpha-polygon-group',
+      name: 'Alpha polygon group',
+      type: 'group',
+      x: 60,
+      y: 400,
+      w: 30,
+      h: 30,
+      opacity: 0.5,
+      visible: true,
+    },
+    {
+      ...project.screens[0].elements[0],
+      id: 'alpha-polygon',
+      name: 'Alpha polygon',
+      type: 'polygon',
+      parentId: 'alpha-polygon-group',
+      x: 60,
+      y: 400,
+      w: 30,
+      h: 30,
+      opacity: 1,
+      fill: '#ff0000',
+      stroke: '#00000000',
+      polygonPoints: [
+        { x: 0, y: 0 },
+        { x: 30, y: 0 },
+        { x: 0, y: 30 },
+      ],
+      visible: true,
+    },
+  );
   let gaugeId = 0;
   project.screens[0].elements.push(
     ...gaugePreset.createGaugeScale(
@@ -576,6 +638,12 @@ int main(void) {
     assert((gradient_left & 0xF800) > (gradient_right & 0xF800));
     assert((gradient_right & 0x001F) > (gradient_left & 0x001F));
     assert(pixels[415 * 480 + 420] == lv_color_to_u16(lv_color_hex(0x00FF00)));
+    uint16_t translucent_red = pixels[410 * 480 + 20];
+    assert((translucent_red & 0xF800) > (pixels[440 * 480 + 20] & 0xF800));
+    assert((translucent_red & 0xF800) < (lv_color_to_u16(lv_color_hex(0xFF0000)) & 0xF800));
+    uint16_t translucent_polygon = pixels[405 * 480 + 65];
+    assert((translucent_polygon & 0xF800) > (pixels[440 * 480 + 65] & 0xF800));
+    assert((translucent_polygon & 0xF800) < (lv_color_to_u16(lv_color_hex(0xFF0000)) & 0xF800));
     lv_obj_t * initial = lv_screen_active();
     lv_obj_t * arc = find_class(initial, &lv_arc_class);
     lv_obj_t * slider = find_class(initial, &lv_slider_class);
