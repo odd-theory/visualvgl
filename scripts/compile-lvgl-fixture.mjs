@@ -406,6 +406,17 @@ try {
     'union',
     () => `boolean-result-${++booleanId}`,
   ).elements;
+  project.screens[0].elements.push({
+    ...project.screens[0].elements[0],
+    id: 'fraction',
+    name: 'Fraction',
+    type: 'rect',
+    x: 600.3,
+    y: 20.7,
+    w: 30.6,
+    h: 40.2,
+    visible: true,
+  });
   let gaugeId = 0;
   project.screens[0].elements.push(
     ...gaugePreset.createGaugeScale(

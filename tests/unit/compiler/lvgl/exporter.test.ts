@@ -267,6 +267,26 @@ describe('LVGL source export', () => {
     expect(source).toContain('lv_obj_set_style_line_dash_width(dash_line');
     expect(source).toContain('triangle_points');
   });
+  it('rounds fractional widget geometry explicitly and reports the approximation', () => {
+    const project = structuredClone(starterProject),
+      base = project.screens[0].elements[0];
+    project.screens[0].elements = [
+      {
+        ...base,
+        id: 'fraction',
+        name: 'Fraction',
+        type: 'rect',
+        x: 10.3,
+        y: 20.7,
+        w: 30.6,
+        h: 40.2,
+      },
+    ];
+    const result = generateLvgl(project);
+    expect(result.files['visualvgl_ui.c']).toContain('lv_obj_set_pos(fraction, 10, 21)');
+    expect(result.files['visualvgl_ui.c']).toContain('lv_obj_set_size(fraction, 31, 40)');
+    expect(result.warnings.join(' ')).toContain('rounded to whole pixels');
+  });
   it('exports gauge arcs without a native knob or unintended touch input', () => {
     const source = generateLvgl(structuredClone(starterProject)).files['visualvgl_ui.c'];
     expect(source).toContain('lv_obj_remove_style(progress_arc, NULL, LV_PART_KNOB)');

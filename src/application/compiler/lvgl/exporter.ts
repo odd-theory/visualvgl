@@ -425,6 +425,8 @@ export function generateLvgl(project: Project) {
       const element = parent
         ? { ...original, x: original.x - parent.x, y: original.y - parent.y }
         : original;
+      if ([element.x, element.y, element.w, element.h].some((value) => !Number.isInteger(value)))
+        warnings.push(`Geometry on ${element.name} is rounded to whole pixels in LVGL.`);
       const en = symbols.get(element.id);
       const elementId = elementIds.get(element.id)!;
       if (!en) continue;
@@ -845,8 +847,8 @@ export function generateLvgl(project: Project) {
           `    lv_obj_set_style_border_color(${en}, lv_color_hex(${stroke}), LV_PART_MAIN);`,
           `    lv_obj_set_style_border_width(${en}, ${element.stroke === '#00000000' ? 0 : Math.max(0, Math.round(element.strokeWidth))}, LV_PART_MAIN);`,
           `    lv_obj_set_style_border_opa(${en}, ${Math.round(element.opacity * 255)}, LV_PART_MAIN);`,
-          `    lv_obj_set_size(${en}, ${element.w}, ${element.h});`,
-          `    lv_obj_set_pos(${en}, ${element.x}, ${element.y});`,
+          `    lv_obj_set_size(${en}, ${Math.max(1, Math.round(element.w))}, ${Math.max(1, Math.round(element.h))});`,
+          `    lv_obj_set_pos(${en}, ${Math.round(element.x)}, ${Math.round(element.y)});`,
           `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${fill}), 0);`,
           `    lv_obj_set_style_bg_opa(${en}, ${Math.round(element.opacity * 255)}, 0);`,
           `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${color(element.pressedFill || element.fill, element.name)}), LV_STATE_PRESSED);`,
@@ -886,8 +888,8 @@ export function generateLvgl(project: Project) {
         c.push(
           `    lv_obj_t * ${en} = lv_obj_create(${parentSymbol});`,
           `    lv_obj_remove_style_all(${en});`,
-          `    lv_obj_set_size(${en}, ${element.w}, ${element.h});`,
-          `    lv_obj_set_pos(${en}, ${element.x}, ${element.y});`,
+          `    lv_obj_set_size(${en}, ${Math.max(1, Math.round(element.w))}, ${Math.max(1, Math.round(element.h))});`,
+          `    lv_obj_set_pos(${en}, ${Math.round(element.x)}, ${Math.round(element.y)});`,
           `    lv_obj_set_style_radius(${en}, ${radius}, LV_PART_MAIN);`,
           `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${fill}), LV_PART_MAIN);`,
           `    lv_obj_set_style_bg_opa(${en}, ${(typeof tokenValue === 'string' ? tokenValue : element.fill) === '#00000000' ? 0 : Math.round(element.opacity * 255)}, LV_PART_MAIN);`,
@@ -906,10 +908,10 @@ export function generateLvgl(project: Project) {
       } else if (element.type === 'switch') {
         c.push(
           `    lv_obj_t * ${en} = lv_switch_create(${parentSymbol});`,
-          `    lv_obj_set_size(${en}, ${element.w}, ${element.h});`,
-          `    lv_obj_set_pos(${en}, ${element.x}, ${element.y});`,
-          `    lv_obj_set_style_radius(${en}, ${element.radius}, LV_PART_MAIN);`,
-          `    lv_obj_set_style_radius(${en}, ${element.radius}, LV_PART_INDICATOR);`,
+          `    lv_obj_set_size(${en}, ${Math.max(1, Math.round(element.w))}, ${Math.max(1, Math.round(element.h))});`,
+          `    lv_obj_set_pos(${en}, ${Math.round(element.x)}, ${Math.round(element.y)});`,
+          `    lv_obj_set_style_radius(${en}, ${Math.max(0, Math.round(element.radius))}, LV_PART_MAIN);`,
+          `    lv_obj_set_style_radius(${en}, ${Math.max(0, Math.round(element.radius))}, LV_PART_INDICATOR);`,
           `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${fill}), LV_PART_MAIN);`,
           `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${color(element.onFill || '#b5ec64', element.name)}), LV_PART_INDICATOR | LV_STATE_CHECKED);`,
           `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${color(element.knobFill || '#dbe0e1', element.name)}), LV_PART_KNOB);`,
@@ -925,8 +927,8 @@ export function generateLvgl(project: Project) {
       } else if (element.type === 'slider') {
         c.push(
           `    lv_obj_t * ${en} = lv_slider_create(${parentSymbol});`,
-          `    lv_obj_set_size(${en}, ${element.w}, ${element.h});`,
-          `    lv_obj_set_pos(${en}, ${element.x}, ${element.y});`,
+          `    lv_obj_set_size(${en}, ${Math.max(1, Math.round(element.w))}, ${Math.max(1, Math.round(element.h))});`,
+          `    lv_obj_set_pos(${en}, ${Math.round(element.x)}, ${Math.round(element.y)});`,
           `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${stroke}), LV_PART_MAIN);`,
           `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${fill}), LV_PART_INDICATOR);`,
           `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${fill}), LV_PART_KNOB);`,
@@ -961,8 +963,8 @@ export function generateLvgl(project: Project) {
         c.push(
           `    lv_obj_t * ${en} = lv_obj_create(${parentSymbol});`,
           `    lv_obj_remove_style_all(${en});`,
-          `    lv_obj_set_size(${en}, ${element.w}, ${element.h});`,
-          `    lv_obj_set_pos(${en}, ${element.x}, ${element.y});`,
+          `    lv_obj_set_size(${en}, ${Math.max(1, Math.round(element.w))}, ${Math.max(1, Math.round(element.h))});`,
+          `    lv_obj_set_pos(${en}, ${Math.round(element.x)}, ${Math.round(element.y)});`,
           `    lv_obj_set_style_clip_corner(${en}, true, 0);`,
         );
         items.forEach((item, index) => {
@@ -988,8 +990,8 @@ export function generateLvgl(project: Project) {
           width = Math.max(1, Math.round(element.arcLineWidth ?? 12));
         c.push(
           `    lv_obj_t * ${en} = lv_arc_create(${parentSymbol});`,
-          `    lv_obj_set_size(${en}, ${element.w}, ${element.h});`,
-          `    lv_obj_set_pos(${en}, ${element.x}, ${element.y});`,
+          `    lv_obj_set_size(${en}, ${Math.max(1, Math.round(element.w))}, ${Math.max(1, Math.round(element.h))});`,
+          `    lv_obj_set_pos(${en}, ${Math.round(element.x)}, ${Math.round(element.y)});`,
           `    lv_obj_remove_style(${en}, NULL, LV_PART_KNOB);`,
           `    lv_obj_remove_flag(${en}, LV_OBJ_FLAG_CLICKABLE);`,
           `    lv_arc_set_bg_angles(${en}, ${Math.round(start)}, ${Math.round(end)});`,
@@ -1027,8 +1029,8 @@ export function generateLvgl(project: Project) {
       } else {
         c.push(
           `    lv_obj_t * ${en} = lv_obj_create(${parentSymbol});`,
-          `    lv_obj_set_size(${en}, ${element.w}, ${element.h});`,
-          `    lv_obj_set_pos(${en}, ${element.x}, ${element.y});`,
+          `    lv_obj_set_size(${en}, ${Math.max(1, Math.round(element.w))}, ${Math.max(1, Math.round(element.h))});`,
+          `    lv_obj_set_pos(${en}, ${Math.round(element.x)}, ${Math.round(element.y)});`,
           `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${fill}), 0);`,
           `    lv_obj_set_style_bg_opa(${en}, ${Math.round(element.opacity * 255)}, 0);`,
         );
