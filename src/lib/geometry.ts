@@ -28,6 +28,16 @@ export function nodesFromPolyline(points:Point[]):PathNode[]{
  return points.map((point,index)=>{const before=points[Math.max(0,index-1)],after=points[Math.min(points.length-1,index+1)],dx=(after.x-before.x)/6,dy=(after.y-before.y)/6;return{x:point.x,y:point.y,inX:point.x-dx,inY:point.y-dy,outX:point.x+dx,outY:point.y+dy,smooth:true}});
 }
 
+/** Drag a tangent from its original geometry; Option/Alt breaks the pair and Shift snaps to 15 degrees. */
+export function movePathHandle(node:PathNode,handle:'in'|'out',point:Point,options:{breakPair?:boolean;snap?:boolean}={}):PathNode{
+ let dx=point.x-node.x,dy=point.y-node.y;
+ if(options.snap){const length=Math.hypot(dx,dy),angle=Math.round(Math.atan2(dy,dx)/(Math.PI/12))*(Math.PI/12);dx=Math.cos(angle)*length;dy=Math.sin(angle)*length}
+ const result={...node,smooth:options.breakPair?false:node.smooth};
+ if(handle==='in'){result.inX=node.x+dx;result.inY=node.y+dy;if(result.smooth){result.outX=node.x-dx;result.outY=node.y-dy}}
+ else{result.outX=node.x+dx;result.outY=node.y+dy;if(result.smooth){result.inX=node.x-dx;result.inY=node.y-dy}}
+ return result;
+}
+
 /** Deterministically convert editable anchors and tangent handles into SVG path data. */
 export function pathFromNodes(nodes:PathNode[],closed=false):string{
  if(!nodes.length)return'';let path=`M ${fmt(nodes[0].x)} ${fmt(nodes[0].y)}`;for(let i=1;i<nodes.length;i++){const prev=nodes[i-1],next=nodes[i];path+=` C ${fmt(prev.outX)} ${fmt(prev.outY)} ${fmt(next.inX)} ${fmt(next.inY)} ${fmt(next.x)} ${fmt(next.y)}`}if(closed&&nodes.length>1){const last=nodes[nodes.length-1],first=nodes[0];path+=` C ${fmt(last.outX)} ${fmt(last.outY)} ${fmt(first.inX)} ${fmt(first.inY)} ${fmt(first.x)} ${fmt(first.y)} Z`}return path;

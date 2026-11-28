@@ -1,10 +1,15 @@
 import {describe,expect,it} from 'vitest';
-import {clientToDesign,insertPathNode,insertPolygonPoint,lineGeometryPatch,lineMetrics,moveSelectionMembers,nodesFromPolyline,pathFromNodes,transformElement} from './geometry';
+import {clientToDesign,insertPathNode,insertPolygonPoint,lineGeometryPatch,lineMetrics,movePathHandle,moveSelectionMembers,nodesFromPolyline,pathFromNodes,transformElement} from './geometry';
 import {starterProject} from './model';
 
 const element=()=>structuredClone(starterProject.screens[0].elements.find(e=>e.type==='button')!);
 
 describe('vector geometry',()=>{
+ it('supports independent and angle-snapped Bézier handles',()=>{
+  const node={x:10,y:20,inX:5,inY:20,outX:15,outY:20,smooth:true};
+  expect(movePathHandle(node,'out',{x:20,y:25},{breakPair:true})).toEqual({...node,outX:20,outY:25,smooth:false});
+  const snapped=movePathHandle(node,'out',{x:20,y:21},{snap:true});expect(snapped.outY).toBeCloseTo(20);expect(snapped.inY).toBeCloseTo(20);expect(snapped.outX-10).toBeCloseTo(10-snapped.inX);expect(node.outX).toBe(15);
+ });
  it('splits a Bézier segment without changing its curve',()=>{
   const nodes=[{x:0,y:0,inX:0,inY:0,outX:0,outY:100,smooth:false},{x:100,y:0,inX:100,inY:100,outX:100,outY:0,smooth:false}];const result=insertPathNode(nodes,{x:50,y:75},false,1)!;expect(result.index).toBe(1);expect(result.nodes).toHaveLength(3);expect(result.nodes[1].x).toBeCloseTo(50);expect(result.nodes[1].y).toBeCloseTo(75);expect(result.nodes[0].outY).toBeCloseTo(50);expect(result.nodes[2].inY).toBeCloseTo(50);expect(nodes[0].outY).toBe(100);expect(insertPathNode(nodes,{x:500,y:500},false,5)).toBeNull();
  });
