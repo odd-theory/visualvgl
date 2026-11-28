@@ -194,16 +194,24 @@ try {
     visible: true,
     interactions: [
       {
-        id: 'screen-load',
-        trigger: 'screenLoaded',
-        conditions: [],
-        actions: [{ type: 'setVariable', variable: 'loaded', value: true }],
-      },
-      {
         id: 'label-tap',
         trigger: 'tap',
         conditions: [],
         actions: [{ type: 'setVariable', variable: 'enabled', value: false }],
+      },
+    ],
+  });
+  project.screens[0].elements.push({
+    ...project.screens[0].elements[0],
+    id: 'hidden-lifecycle',
+    name: 'Hidden lifecycle',
+    visible: false,
+    interactions: [
+      {
+        id: 'screen-load',
+        trigger: 'screenLoaded',
+        conditions: [],
+        actions: [{ type: 'setVariable', variable: 'loaded', value: true }],
       },
     ],
   });
