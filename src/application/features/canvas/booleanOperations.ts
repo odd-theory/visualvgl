@@ -99,10 +99,122 @@ export function applyBooleanOperation(
         : operation === 'intersect'
           ? intersection(first, ...rest)
           : xor(first, ...rest);
-  if (result.some((shape) => shape.length !== 1))
-    throw new Error(
-      'The result has holes, which cannot be represented by the current LVGL polygon exporter.',
-    );
+  if (result.some((shape) => shape.length !== 1)) {
+    const style = operands[0];
+    const pieces = result
+      .flatMap((shape) => {
+        const outer = shape[0];
+        const holes = shape.slice(1);
+        if (holes.length > 32) throw new Error('The result has too many holes to decompose.');
+        if (!holes.length) return [outer.slice(0, -1)];
+        const xs = outer.map((point) => point[0]),
+          ys = outer.map((point) => point[1]),
+          minX = Math.min(...xs),
+          maxX = Math.max(...xs),
+          minY = Math.min(...ys),
+          maxY = Math.max(...ys),
+          margin = Math.max(1, maxX - minX, maxY - minY),
+          cuts = [
+            ...new Set(
+              holes.map((hole) => {
+                const values = hole.map((point) => point[0]);
+                return (Math.min(...values) + Math.max(...values)) / 2;
+              }),
+            ),
+          ].sort((a, b) => a - b),
+          bounds = [minX - margin, ...cuts, maxX + margin];
+        return bounds.slice(0, -1).flatMap((left, index) => {
+          const right = bounds[index + 1];
+          const clip: Polygon = [
+            [
+              [left, minY - margin],
+              [right, minY - margin],
+              [right, maxY + margin],
+              [left, maxY + margin],
+              [left, minY - margin],
+            ],
+          ];
+          return intersection(shape, clip).map((part) => {
+            if (part.length !== 1)
+              throw new Error('The result could not be decomposed into simple polygons.');
+            return part[0].slice(0, -1);
+          });
+        });
+      })
+      .filter((ring) => ring.length >= 3);
+    if (
+      pieces.length > 128 ||
+      pieces.some((ring) => !triangulatePolygon(ring.map(([x, y]) => ({ x, y }))))
+    )
+      throw new Error('The result is too complex to decompose into exportable polygons.');
+    const all = result.flatMap((shape) => shape[0]),
+      minX = Math.min(...all.map((point) => point[0])),
+      minY = Math.min(...all.map((point) => point[1])),
+      maxX = Math.max(...all.map((point) => point[0])),
+      maxY = Math.max(...all.map((point) => point[1])),
+      rootId = makeId();
+    const root: Element = {
+      ...style,
+      id: rootId,
+      name: `${operation} result`,
+      type: 'group',
+      x: minX,
+      y: minY,
+      w: Math.max(1, maxX - minX),
+      h: Math.max(1, maxY - minY),
+      rotation: 0,
+      scaleX: 1,
+      scaleY: 1,
+      fill: '#00000000',
+      stroke: '#00000000',
+      fillVariable: undefined,
+      interactions: undefined,
+      componentId: undefined,
+      overrides: undefined,
+    };
+    const layer = (ring: Pair[], index: number, outline: boolean): Element => {
+      const x = Math.min(...ring.map((point) => point[0])),
+        y = Math.min(...ring.map((point) => point[1]));
+      const right = Math.max(...ring.map((point) => point[0])),
+        bottom = Math.max(...ring.map((point) => point[1]));
+      return {
+        ...style,
+        id: makeId(),
+        name: `${outline ? 'Outline' : 'Fill'} ${index + 1}`,
+        type: 'polygon',
+        parentId: rootId,
+        x,
+        y,
+        w: Math.max(1, right - x),
+        h: Math.max(1, bottom - y),
+        rotation: 0,
+        scaleX: 1,
+        scaleY: 1,
+        opacity: 1,
+        radius: 0,
+        fill: outline ? '#00000000' : style.fill,
+        fillVariable: outline ? undefined : style.fillVariable,
+        stroke: outline ? style.stroke : '#00000000',
+        polygonPoints: ring.map(([px, py]) => ({ x: px - x, y: py - y })),
+        interactions: undefined,
+        componentId: undefined,
+        overrides: undefined,
+      };
+    };
+    const fills = pieces.map((ring, index) => layer(ring, index, false));
+    const outlines =
+      style.stroke === '#00000000'
+        ? []
+        : result
+            .flatMap((shape) => shape.map((ring) => ring.slice(0, -1)))
+            .map((ring, index) => layer(ring, index, true));
+    if (outlines.some((item) => !triangulatePolygon(item.polygonPoints || [])))
+      throw new Error('The result contains an outline too complex to export.');
+    const position = screen.elements.findIndex((item) => selected.has(item.id));
+    const remaining = screen.elements.filter((item) => !selected.has(item.id));
+    remaining.splice(position, 0, root, ...fills, ...outlines);
+    return { elements: remaining, selectedIds: [rootId] };
+  }
   const rings = result.map((shape) => shape[0].slice(0, -1)).filter((ring) => ring.length >= 3);
   if (rings.some((ring) => ring.length > 512))
     throw new Error('The result is too complex for the current LVGL polygon exporter.');

@@ -635,7 +635,7 @@ export function generateLvgl(project: Project) {
               ),
             );
             warnings.push(
-              `Fill on ${element.name} uses a sampled Bézier contour and may differ from the editor.`,
+              `Fill on ${element.name} uses a sampled Bézier contour and triangles; its shape may differ and antialiasing can leave visible seams.`,
             );
           } else
             warnings.push(
@@ -767,6 +767,8 @@ export function generateLvgl(project: Project) {
         warnings.push(`Stroke on ${element.name} is not included in the current export.`);
       if (element.type === 'polygon') {
         const source = element.polygonPoints || [];
+        if (source.some((point) => !Number.isInteger(point.x) || !Number.isInteger(point.y)))
+          warnings.push(`Vertices on polygon ${element.name} are rounded to whole pixels in LVGL.`);
         if (source.length < 3) {
           warnings.push(
             `Polygon ${element.name} has fewer than three vertices and is omitted from LVGL export.`,
@@ -806,11 +808,15 @@ export function generateLvgl(project: Project) {
               ]
             : []),
         );
-        if (element.fill !== '#00000000' && element.fill.toLowerCase() !== 'transparent') {
+        const polygonFill = typeof tokenValue === 'string' ? tokenValue : element.fill;
+        if (polygonFill !== '#00000000' && polygonFill.toLowerCase() !== 'transparent') {
           const triangles = triangulatePolygon(
             source.map((point) => ({ x: point.x - minX + pad, y: point.y - minY + pad })),
           );
           if (triangles) {
+            warnings.push(
+              `Fill on polygon ${element.name} uses triangles; antialiasing can leave visible seams between them in LVGL.`,
+            );
             const fn = `fill_polygon_${sn}_${elementId}`,
               lines = [
                 'lv_obj_t * obj = lv_event_get_target(e);',

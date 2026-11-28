@@ -31,8 +31,9 @@ describe('vector boolean operations', () => {
         .w,
     ).toBe(50);
   });
-  it('refuses holes and dangling interaction references', () => {
+  it('decomposes holes into editable fills with boundary-only outlines', () => {
     const project = setup();
+    project.screens[0].elements[0].stroke = '#ffffff';
     project.screens[0].elements[1] = {
       ...project.screens[0].elements[1],
       x: 20,
@@ -40,9 +41,42 @@ describe('vector boolean operations', () => {
       w: 20,
       h: 20,
     };
-    expect(() =>
-      applyBooleanOperation(project, 'screen-1', ['a', 'b'], 'subtract', () => 'result'),
-    ).toThrow('holes');
+    let id = 0;
+    const result = applyBooleanOperation(
+      project,
+      'screen-1',
+      ['a', 'b'],
+      'subtract',
+      () => `result-${++id}`,
+    );
+    const group = result.elements[0];
+    const fills = result.elements.filter((item) => item.name.startsWith('Fill '));
+    const outlines = result.elements.filter((item) => item.name.startsWith('Outline '));
+    expect(group.type).toBe('group');
+    expect(fills.length).toBeGreaterThan(1);
+    expect(outlines).toHaveLength(2);
+    expect(fills.every((item) => item.stroke === '#00000000' && item.parentId === group.id)).toBe(
+      true,
+    );
+    const area = fills.reduce((sum, item) => {
+      const points = item.polygonPoints!;
+      return (
+        sum +
+        Math.abs(
+          points.reduce((total, point, index) => {
+            const next = points[(index + 1) % points.length];
+            return total + point.x * next.y - next.x * point.y;
+          }, 0),
+        ) /
+          2
+      );
+    }, 0);
+    expect(area).toBeCloseTo(9600);
+    project.screens[0].elements = result.elements;
+    expect(generateLvgl(project).files['visualvgl_ui.c']).toContain('lv_draw_triangle');
+  });
+  it('refuses dangling interaction references', () => {
+    const project = setup();
     const ref = {
       ...project.screens[0].elements[0],
       id: 'ref',
@@ -59,5 +93,37 @@ describe('vector boolean operations', () => {
     expect(() =>
       applyBooleanOperation(project, 'screen-1', ['a', 'b'], 'union', () => 'result'),
     ).toThrow('referenced');
+  });
+  it('preserves color-token fills while decomposing multiple holes', () => {
+    const project = setup();
+    const [outer, hole] = project.screens[0].elements;
+    outer.fill = '#00000000';
+    outer.fillVariable = 'surface';
+    project.variables.push({
+      name: 'surface',
+      type: 'string',
+      category: 'token',
+      tokenType: 'color',
+      value: '#ff0000',
+    });
+    Object.assign(hole, { x: 10, y: 10, w: 20, h: 20 });
+    project.screens[0].elements.push({ ...hole, id: 'c', x: 60, y: 60 });
+    let id = 0;
+    const result = applyBooleanOperation(
+      project,
+      'screen-1',
+      ['a', 'b', 'c'],
+      'subtract',
+      () => `part-${++id}`,
+    );
+    project.screens[0].elements = result.elements;
+    const output = generateLvgl(project);
+    expect(
+      result.elements
+        .filter((item) => item.name.startsWith('Fill '))
+        .every((item) => item.fillVariable === 'surface'),
+    ).toBe(true);
+    expect(output.files['visualvgl_ui.c']).toContain('triangle.bg_color = lv_color_hex(0xFF0000)');
+    expect(output.warnings.some((warning) => warning.includes('visible seams'))).toBe(true);
   });
 });

@@ -479,6 +479,44 @@ try {
     'union',
     () => `boolean-result-${++booleanId}`,
   ).elements;
+  project.screens[0].elements.push(
+    {
+      ...project.screens[0].elements[0],
+      id: 'hole-outer',
+      name: 'Outer',
+      type: 'rect',
+      x: 310,
+      y: 400,
+      w: 50,
+      h: 50,
+      radius: 0,
+      fill: '#ffff00',
+      stroke: '#00000000',
+      visible: true,
+    },
+    {
+      ...project.screens[0].elements[0],
+      id: 'hole-inner',
+      name: 'Inner',
+      type: 'rect',
+      x: 325,
+      y: 415,
+      w: 20,
+      h: 20,
+      radius: 0,
+      fill: '#000000',
+      stroke: '#00000000',
+      visible: true,
+    },
+  );
+  let holeId = 0;
+  project.screens[0].elements = booleanOps.applyBooleanOperation(
+    project,
+    project.screens[0].id,
+    ['hole-outer', 'hole-inner'],
+    'subtract',
+    () => `hole-result-${++holeId}`,
+  ).elements;
   project.screens[0].elements.push({
     ...project.screens[0].elements[0],
     id: 'fraction',
@@ -713,6 +751,8 @@ int main(void) {
     assert((pixels[410 * 480 + 155] & 0xF800) > (pixels[410 * 480 + 205] & 0xF800));
     assert((pixels[410 * 480 + 205] & 0x001F) > (pixels[410 * 480 + 155] & 0x001F));
     assert(pixels[430 * 480 + 260] == lv_color_to_u16(lv_color_hex(0x00FFFF)));
+    assert(pixels[405 * 480 + 312] == lv_color_to_u16(lv_color_hex(0xFFFF00)));
+    assert(pixels[425 * 480 + 335] == lv_color_to_u16(lv_color_hex(0x11161A)));
     lv_obj_t * initial = lv_screen_active();
     lv_obj_t * arc = find_class(initial, &lv_arc_class);
     lv_obj_t * slider = find_class(initial, &lv_slider_class);

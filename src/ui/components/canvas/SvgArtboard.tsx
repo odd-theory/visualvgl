@@ -1373,7 +1373,7 @@ export function SvgArtboard({
           )
             .map((point) => `${point.x},${point.y}`)
             .join(' ')}
-          fill={e.fill === '#00000000' ? 'none' : e.fill}
+          fill={tokenFill === '#00000000' ? 'none' : base.fill}
           stroke={e.stroke === '#00000000' ? 'none' : e.stroke}
           strokeWidth={e.strokeWidth}
           strokeLinejoin="round"
