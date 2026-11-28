@@ -1,4 +1,5 @@
-import { difference, intersection, union, xor, type Pair, type Polygon } from 'polygon-clipping';
+import polygonClipping, { type Pair, type Polygon } from 'polygon-clipping';
+const { difference, intersection, union, xor } = polygonClipping;
 import type { Element, Project } from '../../project/schema';
 import { triangulatePolygon } from '../../common/geometry/triangulate';
 import { resolveComponentElement } from '../components/componentLibrary';
