@@ -182,6 +182,22 @@ export function generateLvgl(project: Project) {
     }),
   );
   if (legacyNavigation) c.push('static void navigate_event(lv_event_t * e);');
+  const emitInteractionFlags = (
+    element: Project['screens'][number]['elements'][number],
+    symbol: string,
+  ) => {
+    const flows = element.interactions || [];
+    if (
+      flows.some((flow) => ['tap', 'press', 'release', 'longPress', 'swipe'].includes(flow.trigger))
+    )
+      c.push(`    lv_obj_add_flag(${symbol}, LV_OBJ_FLAG_CLICKABLE);`);
+    if (flows.some((flow) => flow.trigger === 'swipe')) {
+      c.push(`    lv_obj_remove_flag(${symbol}, LV_OBJ_FLAG_GESTURE_BUBBLE);`);
+      warnings.push(
+        `Swipe on ${element.name} uses LVGL's input gesture thresholds; detection may differ from the editor preview.`,
+      );
+    }
+  };
   for (const screen of project.screens) {
     const sn = screenSymbol.get(screen.id)!;
     c.push(`static lv_obj_t * screen_${sn};`);
@@ -228,6 +244,7 @@ export function generateLvgl(project: Project) {
           warnings.push(`Opacity on group ${element.name} is not included in LVGL export.`);
         continue;
       }
+      if (!en) continue;
       if (element.type === 'path') {
         if (!element.pathNodes || element.pathNodes.length < 2) {
           warnings.push(
@@ -374,15 +391,7 @@ export function generateLvgl(project: Project) {
         if (visibilityTargets.has(element.id))
           c.push(`    ${visibilityTargets.get(element.id)} = ${en};`);
         if (!element.visible) c.push(`    lv_obj_add_flag(${en}, LV_OBJ_FLAG_HIDDEN);`);
-        if (element.interactions?.some((flow) => flow.trigger === 'swipe')) {
-          c.push(
-            `    lv_obj_add_flag(${en}, LV_OBJ_FLAG_CLICKABLE);`,
-            `    lv_obj_remove_flag(${en}, LV_OBJ_FLAG_GESTURE_BUBBLE);`,
-          );
-          warnings.push(
-            `Swipe on ${element.name} uses LVGL's input gesture thresholds; detection may differ from the editor preview.`,
-          );
-        }
+        emitInteractionFlags(element, en);
         for (const [index, flow] of (element.interactions || []).entries()) {
           const event = eventFor[flow.trigger];
           if (!event) {
@@ -409,7 +418,6 @@ export function generateLvgl(project: Project) {
         }
         continue;
       }
-      if (!en) continue;
       const mapped = (expression: string, reverse = false) => {
         const m = element.bindingMap;
         if (!m) return expression;
@@ -837,15 +845,7 @@ export function generateLvgl(project: Project) {
         );
         c.push(`    lv_obj_add_event_cb(${en}, ${fn}, LV_EVENT_VALUE_CHANGED, NULL);`);
       }
-      if (element.interactions?.some((flow) => flow.trigger === 'swipe')) {
-        c.push(
-          `    lv_obj_add_flag(${en}, LV_OBJ_FLAG_CLICKABLE);`,
-          `    lv_obj_remove_flag(${en}, LV_OBJ_FLAG_GESTURE_BUBBLE);`,
-        );
-        warnings.push(
-          `Swipe on ${element.name} uses LVGL's input gesture thresholds; detection may differ from the editor preview.`,
-        );
-      }
+      emitInteractionFlags(element, en);
       for (const [index, flow] of (element.interactions || []).entries()) {
         const event = eventFor[flow.trigger];
         if (!event) {

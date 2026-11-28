@@ -416,6 +416,32 @@ describe('LVGL source export', () => {
     expect(output.files['visualvgl_ui.c']).toContain('lv_button_create');
     expect(output.files['visualvgl_ui.c']).toContain('lv_screen_load(screen_settings)');
   });
+  it('makes touch-interactive labels and vector paths clickable in LVGL', () => {
+    const project = structuredClone(starterProject),
+      label = project.screens[0].elements[0];
+    label.interactions = [
+      {
+        id: 'tap',
+        trigger: 'tap',
+        conditions: [],
+        actions: [{ type: 'callback', name: 'on_label' }],
+      },
+    ];
+    project.screens[0].elements.push({
+      ...label,
+      id: 'path-touch',
+      name: 'Touch path',
+      type: 'path',
+      pathNodes: [
+        { x: 0, y: 0, inX: 0, inY: 0, outX: 0, outY: 0, smooth: false },
+        { x: 20, y: 20, inX: 20, inY: 20, outX: 20, outY: 20, smooth: false },
+      ],
+    });
+    const source = generateLvgl(project).files['visualvgl_ui.c'];
+    expect(source).toContain('lv_obj_add_flag(touch_path, LV_OBJ_FLAG_CLICKABLE)');
+    expect(source).toContain('lv_obj_add_flag(welcome, LV_OBJ_FLAG_CLICKABLE)');
+    expect(source).toContain('visualvgl_invoke_callback("on_label")');
+  });
   it('exports swipe interactions as LVGL gesture events', () => {
     const project = structuredClone(starterProject),
       button = project.screens[0].elements.find((item) => item.type === 'button')!;

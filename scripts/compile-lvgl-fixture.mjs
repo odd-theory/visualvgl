@@ -191,6 +191,14 @@ try {
     type: 'text',
     variable: 'message',
     visible: true,
+    interactions: [
+      {
+        id: 'label-tap',
+        trigger: 'tap',
+        conditions: [],
+        actions: [{ type: 'setVariable', variable: 'enabled', value: false }],
+      },
+    ],
   });
   button.interactions[0].conditions.push({ variable: 'mode', operator: 'eq', value: 'Drive' });
   button.interactions[0].actions.push(
@@ -332,6 +340,10 @@ int main(void) {
     lv_obj_t * title = find_label(initial, "Welcome");
     lv_obj_t * message = find_label(initial, "Ready");
     assert(title && message && lv_obj_has_flag(title, LV_OBJ_FLAG_HIDDEN));
+    assert(lv_obj_has_flag(message, LV_OBJ_FLAG_CLICKABLE));
+    assert(visualvgl_get_enabled());
+    assert(lv_obj_send_event(message, LV_EVENT_CLICKED, NULL) == LV_RESULT_OK);
+    assert(!visualvgl_get_enabled());
     visualvgl_set_level(200);
     assert(visualvgl_get_level() == 100);
     assert(lv_arc_get_value(arc) == 8000);
