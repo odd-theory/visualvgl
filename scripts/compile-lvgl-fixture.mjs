@@ -195,6 +195,7 @@ try {
     { name: 'needle_angle', type: 'integer', value: 50, min: 0, max: 100 },
     { name: 'timer_value', type: 'integer', value: 0, min: 0, max: 100 },
     { name: 'direction_value', type: 'integer', value: 0, min: 0, max: 100 },
+    { name: 'focus_value', type: 'integer', value: 0, min: 0, max: 100 },
   );
   project.screens[0].elements.push({
     ...project.screens[0].elements[0],
@@ -204,6 +205,12 @@ try {
     variable: 'message',
     visible: true,
     interactions: [
+      {
+        id: 'focus-flow',
+        trigger: 'focus',
+        conditions: [],
+        actions: [{ type: 'setVariable', variable: 'focus_value', value: 17 }],
+      },
       {
         id: 'timer-flow',
         trigger: 'timer',
@@ -692,6 +699,7 @@ int main(void) {
     touch_y = (message_area.y1 + message_area.y2) / 2;
     touch_state = LV_INDEV_STATE_PRESSED;
     lv_indev_read(touch);
+    assert(visualvgl_get_focus_value() == 17);
     lv_tick_inc(30);
     touch_state = LV_INDEV_STATE_RELEASED;
     lv_indev_read(touch);

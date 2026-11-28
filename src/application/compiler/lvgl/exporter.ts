@@ -321,9 +321,13 @@ export function generateLvgl(project: Project) {
   ) => {
     const flows = element.interactions || [];
     if (
-      flows.some((flow) => ['tap', 'press', 'release', 'longPress', 'swipe'].includes(flow.trigger))
+      flows.some((flow) =>
+        ['tap', 'press', 'release', 'longPress', 'swipe', 'focus'].includes(flow.trigger),
+      )
     )
       c.push(`    lv_obj_add_flag(${symbol}, LV_OBJ_FLAG_CLICKABLE);`);
+    if (flows.some((flow) => flow.trigger === 'focus'))
+      c.push(`    lv_obj_add_flag(${symbol}, LV_OBJ_FLAG_CLICK_FOCUSABLE);`);
     if (flows.some((flow) => flow.trigger === 'swipe')) {
       usesSwipe = true;
       c.push(`    lv_obj_remove_flag(${symbol}, LV_OBJ_FLAG_GESTURE_BUBBLE);`);
@@ -1038,7 +1042,7 @@ export function generateLvgl(project: Project) {
           warnings.push(`Arc angles on ${element.name} are rounded to whole degrees by LVGL.`);
         if (
           element.interactions?.some((flow) =>
-            ['tap', 'press', 'release', 'longPress', 'swipe'].includes(flow.trigger),
+            ['tap', 'press', 'release', 'longPress', 'swipe', 'focus'].includes(flow.trigger),
           )
         )
           warnings.push(

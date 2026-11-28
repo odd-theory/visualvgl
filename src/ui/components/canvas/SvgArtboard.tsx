@@ -1511,10 +1511,28 @@ export function SvgArtboard({
             const visual = resolve(element);
             const isSelected = selectedIds.includes(element.id) && !preview;
             const isPrimary = selected === element.id && !preview;
+            const focusable =
+              preview &&
+              (visual.type === 'button' ||
+                visual.interactions?.some(
+                  (flow) => flow.trigger === 'focus' || flow.trigger === 'tap',
+                ));
             const hs = 8 / zoom;
             return (
               <g
                 key={element.id}
+                tabIndex={focusable ? 0 : undefined}
+                onFocus={(event) => {
+                  if (focusable && event.target === event.currentTarget)
+                    fireInteraction(visual, 'focus');
+                }}
+                onKeyDown={(event) => {
+                  if (focusable && (event.key === 'Enter' || event.key === ' ')) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    activate(visual);
+                  }
+                }}
                 transform={`translate(${element.x} ${element.y}) rotate(${element.rotation} ${element.w / 2} ${element.h / 2})`}
                 opacity={
                   effectiveOpacity(visual) *
@@ -1543,6 +1561,7 @@ export function SvgArtboard({
                   }
                   if (preview) {
                     suppressClick.current = false;
+                    if (focusable) e.currentTarget.focus();
                     if (visual.interactions?.some((flow) => flow.trigger === 'swipe')) {
                       swipe.current = { element: visual, x: e.clientX, y: e.clientY, moved: false };
                       e.currentTarget.setPointerCapture(e.pointerId);

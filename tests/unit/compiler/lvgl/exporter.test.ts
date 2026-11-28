@@ -3,6 +3,22 @@ import { generateLvgl } from '../../../../src/application/compiler/lvgl/exporter
 import { starterProject } from '../../../../src/application/project/schema';
 
 describe('LVGL source export', () => {
+  it('makes layers with focus flows focusable in LVGL', () => {
+    const project = structuredClone(starterProject);
+    const label = project.screens[0].elements.find((item) => item.type === 'text')!;
+    label.interactions = [
+      {
+        id: 'focus',
+        trigger: 'focus',
+        conditions: [],
+        actions: [{ type: 'callback', name: 'focused' }],
+      },
+    ];
+    const source = generateLvgl(project).files['visualvgl_ui.c'];
+    expect(source).toContain('lv_obj_add_flag(welcome, LV_OBJ_FLAG_CLICKABLE)');
+    expect(source).toContain('lv_obj_add_flag(welcome, LV_OBJ_FLAG_CLICK_FOCUSABLE)');
+    expect(source).toContain('LV_EVENT_FOCUSED');
+  });
   it('reports hardware integration required by exported actions', () => {
     const project = structuredClone(starterProject);
     const button = project.screens[0].elements.find((element) => element.type === 'button')!;
