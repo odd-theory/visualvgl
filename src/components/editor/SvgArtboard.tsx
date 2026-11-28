@@ -1,4 +1,5 @@
 'use client';
+import type { DrawTool } from '@/types/editor';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Element, isDeviceScreen } from '@/lib/model';
 import { resolveComponentElement } from '@/lib/components';
@@ -52,8 +53,6 @@ const descendants = (elements: Element[], parentId: string): Element[] =>
       : [],
   );
 
-type DrawTool =
-  'select' | 'pan' | 'rect' | 'ellipse' | 'line' | 'path' | 'polygon' | 'nodes' | 'text';
 export function SvgArtboard({
   tool = 'select',
   onToolChange,
