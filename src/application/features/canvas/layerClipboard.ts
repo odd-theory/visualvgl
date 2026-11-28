@@ -1,4 +1,4 @@
-import type { Element } from '../../project/schema';
+import { InteractionSchema, type Element } from '../../project/schema';
 import { selectionRoots, subtreeIds } from '../../project/layerTree';
 import { remapLayerReferences } from '../components/componentLibrary';
 
@@ -20,18 +20,31 @@ export function captureLayers(elements: Element[], selectedIds: string[]): Layer
 /** Clone a captured layer tree and remap its internal identity and behavior references. */
 export function cloneLayers(clipboard: LayerClipboard, offset: number, makeId: () => string) {
   const ids = new Map(clipboard.elements.map((item) => [item.id, makeId()]));
-  const elements = clipboard.elements.map((item) => ({
-    ...remapLayerReferences(item, ids),
-    id: ids.get(item.id)!,
-    name: `${item.name} copy`,
-    x: item.x + offset,
-    y: item.y + offset,
-    parentId: item.parentId ? ids.get(item.parentId) : undefined,
-    componentInstanceId: item.componentInstanceId ? ids.get(item.componentInstanceId) : undefined,
-    componentSourceId:
-      item.componentInstanceId && !ids.has(item.componentInstanceId)
-        ? undefined
-        : item.componentSourceId,
-  }));
+  const elements = clipboard.elements.map((item) => {
+    const overrideInteractions = InteractionSchema.array().safeParse(item.overrides?.interactions);
+    const overrides = overrideInteractions.success
+      ? {
+          ...item.overrides,
+          interactions: remapLayerReferences(
+            { ...item, interactions: overrideInteractions.data },
+            ids,
+          ).interactions,
+        }
+      : item.overrides;
+    return {
+      ...remapLayerReferences(item, ids),
+      overrides,
+      id: ids.get(item.id)!,
+      name: `${item.name} copy`,
+      x: item.x + offset,
+      y: item.y + offset,
+      parentId: item.parentId ? ids.get(item.parentId) : undefined,
+      componentInstanceId: item.componentInstanceId ? ids.get(item.componentInstanceId) : undefined,
+      componentSourceId:
+        item.componentInstanceId && !ids.has(item.componentInstanceId)
+          ? undefined
+          : item.componentSourceId,
+    };
+  });
   return { elements, roots: clipboard.roots.map((id) => ids.get(id)!).filter(Boolean) };
 }

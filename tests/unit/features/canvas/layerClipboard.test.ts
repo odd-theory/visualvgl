@@ -32,6 +32,42 @@ describe('layer clipboard', () => {
     expect(copy.elements[1].componentInstanceId).toBe('copy-1');
     expect(copy.elements[1].interactions?.[0].actions[0]).toMatchObject({ elementId: 'copy-2' });
   });
+  it('remaps visibility targets in copied component interaction overrides', () => {
+    const base = starterProject.screens[0].elements[0];
+    const root = {
+      ...base,
+      id: 'root',
+      type: 'group' as const,
+      componentId: 'component',
+      overrides: {
+        interactions: [
+          {
+            id: 'flow',
+            trigger: 'tap',
+            conditions: [],
+            actions: [{ type: 'setVisibility', elementId: 'child', visible: false }],
+          },
+        ],
+      },
+    };
+    const child = {
+      ...base,
+      id: 'child',
+      parentId: 'root',
+      componentInstanceId: 'root',
+      componentSourceId: 'source',
+    };
+    let n = 0;
+    const copy = cloneLayers(captureLayers([root, child], ['root'])!, 0, () => `copy-${++n}`);
+    expect(copy.elements[0].overrides?.interactions).toEqual([
+      {
+        id: 'flow',
+        trigger: 'tap',
+        conditions: [],
+        actions: [{ type: 'setVisibility', elementId: 'copy-2', visible: false }],
+      },
+    ]);
+  });
   it('detaches copied children when their component root was not copied', () => {
     const child = {
       ...starterProject.screens[0].elements[0],
