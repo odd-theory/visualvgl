@@ -288,6 +288,21 @@ export function generateLvgl(project: Project) {
     warnings.push(`Invalid color "${value}" on ${context}; black is emitted for this property.`);
     return '0x000000';
   };
+  const emitGradient = (
+    symbol: string,
+    element: Project['screens'][number]['elements'][number],
+    gradient: NonNullable<ReturnType<typeof simpleGradient>>,
+    opacity: number,
+  ) => {
+    c.push(
+      `    lv_obj_set_style_bg_color(${symbol}, lv_color_hex(${color(gradient.start.color, element.name)}), LV_PART_MAIN);`,
+      `    lv_obj_set_style_bg_opa(${symbol}, ${Math.round(opacity * 255)}, LV_PART_MAIN);`,
+      `    lv_obj_set_style_bg_grad_color(${symbol}, lv_color_hex(${color(gradient.end.color, element.name)}), LV_PART_MAIN);`,
+      `    lv_obj_set_style_bg_grad_dir(${symbol}, ${gradient.direction}, LV_PART_MAIN);`,
+      `    lv_obj_set_style_bg_main_stop(${symbol}, ${Math.round(gradient.startOffset * 255)}, LV_PART_MAIN);`,
+      `    lv_obj_set_style_bg_grad_stop(${symbol}, ${Math.round(gradient.endOffset * 255)}, LV_PART_MAIN);`,
+    );
+  };
   const emitFont = (symbol: string, size: number, name: string) => {
     const available = Array.from({ length: 21 }, (_, index) => 8 + index * 2);
     const nearest = available.reduce((best, candidate) =>
@@ -495,7 +510,9 @@ export function generateLvgl(project: Project) {
             `    lv_obj_set_style_border_width(${en}, ${element.stroke === '#00000000' ? 0 : 1}, LV_PART_MAIN);`,
             `    lv_obj_set_style_border_opa(${en}, LV_OPA_COVER, LV_PART_MAIN);`,
           );
-          if (element.fillGradient)
+          const gradient = simpleGradient({ ...element, type: 'rect' });
+          if (gradient) emitGradient(en, element, gradient, 1);
+          else if (element.fillGradient)
             warnings.push(
               `Gradient on nested frame ${element.name} is not emitted; its solid fill is used.`,
             );
@@ -1103,15 +1120,7 @@ export function generateLvgl(project: Project) {
           `${element.type} ${element.name} currently exports as a visual container; interactive LVGL export is not implemented for this widget.`,
         );
       }
-      if (gradient)
-        c.push(
-          `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${color(gradient.start.color, element.name)}), LV_PART_MAIN);`,
-          `    lv_obj_set_style_bg_opa(${en}, ${Math.round(element.opacity * 255)}, LV_PART_MAIN);`,
-          `    lv_obj_set_style_bg_grad_color(${en}, lv_color_hex(${color(gradient.end.color, element.name)}), LV_PART_MAIN);`,
-          `    lv_obj_set_style_bg_grad_dir(${en}, ${gradient.direction}, LV_PART_MAIN);`,
-          `    lv_obj_set_style_bg_main_stop(${en}, ${Math.round(gradient.startOffset * 255)}, LV_PART_MAIN);`,
-          `    lv_obj_set_style_bg_grad_stop(${en}, ${Math.round(gradient.endOffset * 255)}, LV_PART_MAIN);`,
-        );
+      if (gradient) emitGradient(en, element, gradient, element.opacity);
       if (live) c.push(`    ${ref} = ${en};`);
       if (visibilityTargets.has(element.id))
         c.push(`    ${visibilityTargets.get(element.id)} = ${en};`);

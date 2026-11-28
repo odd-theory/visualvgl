@@ -76,6 +76,30 @@ try {
     visible: true,
   });
   project.screens[0].elements.push({
+    ...project.screens[0].elements[0],
+    id: 'nested-gradient-frame',
+    name: 'Nested gradient frame',
+    type: 'group',
+    frameShape: 'rectangular',
+    frameRole: 'design',
+    x: 150,
+    y: 400,
+    w: 60,
+    h: 30,
+    opacity: 1,
+    fill: '#ff0000',
+    fillGradient: {
+      type: 'linear',
+      angle: 0,
+      stops: [
+        { offset: 0, color: '#ff0000' },
+        { offset: 1, color: '#0000ff' },
+      ],
+    },
+    stroke: '#00000000',
+    visible: true,
+  });
+  project.screens[0].elements.push({
     id: 'compile-polygon',
     name: 'Compile polygon',
     type: 'polygon',
@@ -671,6 +695,8 @@ int main(void) {
     assert((translucent_polygon & 0xF800) > (pixels[440 * 480 + 65] & 0xF800));
     assert((translucent_polygon & 0xF800) < (lv_color_to_u16(lv_color_hex(0xFF0000)) & 0xF800));
     assert(pixels[410 * 480 + 120] == lv_color_to_u16(lv_color_hex(0x0000FF)));
+    assert((pixels[410 * 480 + 155] & 0xF800) > (pixels[410 * 480 + 205] & 0xF800));
+    assert((pixels[410 * 480 + 205] & 0x001F) > (pixels[410 * 480 + 155] & 0x001F));
     lv_obj_t * initial = lv_screen_active();
     lv_obj_t * arc = find_class(initial, &lv_arc_class);
     lv_obj_t * slider = find_class(initial, &lv_slider_class);
