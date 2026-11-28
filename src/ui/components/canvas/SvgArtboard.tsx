@@ -11,6 +11,7 @@ import { useEditor } from '@/application/state/store';
 import { dispatchPreviewInteraction } from '@/application/features/simulation/previewDispatch';
 import { swipeDirectionFromDelta } from '@/application/features/simulation/gestures';
 import { thresholdColor } from '@/application/features/gauges/threshold';
+import { createOpacityResolver } from '@/application/features/canvas/effectiveOpacity';
 import { Interaction, InteractionTrigger } from '@/application/project/schema';
 import {
   AlignmentGuide,
@@ -91,17 +92,7 @@ export function SvgArtboard({
     }
     return true;
   };
-  const effectiveOpacity = (element: Element) => {
-    let alpha = element.opacity,
-      node = element;
-    while (node.parentId) {
-      const parent = screen?.elements.find((e) => e.id === node.parentId);
-      if (!parent) break;
-      alpha *= parent.opacity;
-      node = parent;
-    }
-    return alpha;
-  };
+  const effectiveOpacity = createOpacityResolver(project, screenId);
   const effectivelyLocked = useCallback(
     (element: Element) => {
       let node: Element | undefined = element;
