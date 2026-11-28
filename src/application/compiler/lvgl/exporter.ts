@@ -284,6 +284,20 @@ export function generateLvgl(project: Project) {
     warnings.push(`Invalid color "${value}" on ${context}; black is emitted for this property.`);
     return '0x000000';
   };
+  const emitFont = (symbol: string, size: number, name: string) => {
+    const available = Array.from({ length: 21 }, (_, index) => 8 + index * 2);
+    const nearest = available.reduce((best, candidate) =>
+      Math.abs(candidate - size) < Math.abs(best - size) ? candidate : best,
+    );
+    c.push(
+      `#if LV_FONT_MONTSERRAT_${nearest}`,
+      `    lv_obj_set_style_text_font(${symbol}, &lv_font_montserrat_${nearest}, LV_PART_MAIN);`,
+      '#endif',
+    );
+    warnings.push(
+      `Text on ${name} requests LVGL Montserrat ${nearest}px${size !== nearest ? ` (nearest to ${size}px)` : ''}; enable LV_FONT_MONTSERRAT_${nearest} in lv_conf.h or the target default font will be used. Browser and LVGL glyph metrics may differ.`,
+    );
+  };
   const legacyNavigation = project.screens.some((screen) =>
     screen.elements.some((element) => {
       const component = element.componentId
@@ -818,13 +832,14 @@ export function generateLvgl(project: Project) {
           `    lv_obj_set_width(${en}, ${Math.max(1, Math.round(element.w))});`,
           `    lv_label_set_text(${en}, ${cString(element.text)});`,
           `    lv_obj_set_style_text_align(${en}, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);`,
+        );
+        emitFont(en, element.fontSize, element.name);
+        c.push(
           `    lv_obj_set_pos(${en}, ${Math.round(element.x)}, ${Math.round(element.y + element.h / 2)} - lv_font_get_line_height(lv_obj_get_style_text_font(${en}, LV_PART_MAIN)) / 2);`,
           `    lv_obj_set_style_text_color(${en}, lv_color_hex(${fill}), 0);`,
           `    lv_obj_set_style_text_opa(${en}, ${Math.round(element.opacity * 255)}, 0);`,
         );
-        warnings.push(
-          `Text on ${element.name} uses the target default font and clips to the layer width; glyph metrics may differ from the editor.`,
-        );
+        warnings.push(`Text on ${element.name} clips to the layer width in LVGL.`);
         if (live && variable.type === 'float' && !element.numberFormat)
           warnings.push(
             `Float binding on ${element.name} is displayed as an integer; custom formatting is not yet supported.`,
@@ -836,10 +851,6 @@ export function generateLvgl(project: Project) {
               : variable.type === 'boolean'
                 ? `    lv_label_set_text(${en}, visualvgl_get_${id(variable.name)}() ? "true" : "false");`
                 : `    ${formatLabel(en, mapped(`visualvgl_get_${id(variable.name)}()`))}`,
-          );
-        if (element.fontSize !== 16)
-          warnings.push(
-            `Font size ${element.fontSize} on ${element.name} is not included; the configured default font is used.`,
           );
       } else if (element.type === 'button') {
         c.push(
@@ -856,14 +867,13 @@ export function generateLvgl(project: Project) {
           `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${color(element.pressedFill || element.fill, element.name)}), LV_STATE_PRESSED);`,
           `    lv_obj_t * ${en}_label = lv_label_create(${en});`,
           `    lv_label_set_text(${en}_label, ${cString(element.text)});`,
+        );
+        emitFont(`${en}_label`, element.fontSize, element.name);
+        c.push(
           `    lv_obj_set_style_text_color(${en}_label, lv_color_hex(0x101414), LV_PART_MAIN);`,
           `    lv_obj_set_style_text_opa(${en}_label, ${Math.round(element.opacity * 255)}, LV_PART_MAIN);`,
           `    lv_obj_center(${en}_label);`,
         );
-        if (element.fontSize !== 16)
-          warnings.push(
-            `Font size ${element.fontSize} on ${element.name} is not included; the configured default font is used.`,
-          );
         if (element.stroke !== '#00000000' && element.strokeWidth > 0)
           warnings.push(
             `Border on ${element.name} is drawn inside its bounds in LVGL, whereas the editor centers the stroke.`,
@@ -1227,7 +1237,7 @@ export function generateLvgl(project: Project) {
       ];
     }),
   ];
-  const readme = `# ${project.name}\n\nGenerated for LVGL 9.2.2. Add the C, header, and integration files to your application and call visualvgl_init() after display initialization.\n\nDisplay: ${project.display.width}x${project.display.height}, ${project.display.shape}, ${project.display.colorDepth}-bit.\n\nRuntime variable accessors use bool, int32_t, double, or const char * according to the declared type. Text and enum setters copy at most 255 UTF-8 bytes and return false for values that do not fit; enum setters also reject undeclared options. Numeric setters clamp values to their declared minimum and maximum; float setters ignore non-finite values. Call visualvgl_dispatch_hardware_event(name) to deliver a named input event to the active screen. Call setters and event dispatch on the LVGL thread, or use your application’s LVGL locking mechanism. Implement the declared visualvgl_invoke_callback, visualvgl_play_sound, visualvgl_gpio_write, and visualvgl_emit_hardware_event hooks for target hardware. Unsupported features are listed as export warnings.\n`;
+  const readme = `# ${project.name}\n\nGenerated for LVGL 9.2.2. Add the C, header, and integration files to your application and call visualvgl_init() after display initialization.\n\nDisplay: ${project.display.width}x${project.display.height}, ${project.display.shape}, ${project.display.colorDepth}-bit.\n\nText layers request the nearest built-in Montserrat size; enable the corresponding LV_FONT_MONTSERRAT_* options in lv_conf.h. Disabled fonts fall back to the target default font.\n\nRuntime variable accessors use bool, int32_t, double, or const char * according to the declared type. Text and enum setters copy at most 255 UTF-8 bytes and return false for values that do not fit; enum setters also reject undeclared options. Numeric setters clamp values to their declared minimum and maximum; float setters ignore non-finite values. Call visualvgl_dispatch_hardware_event(name) to deliver a named input event to the active screen. Call setters and event dispatch on the LVGL thread, or use your application’s LVGL locking mechanism. Implement the declared visualvgl_invoke_callback, visualvgl_play_sound, visualvgl_gpio_write, and visualvgl_emit_hardware_event hooks for target hardware. Unsupported features are listed as export warnings.\n`;
   return {
     files: {
       'visualvgl_ui.c': c.join('\n'),

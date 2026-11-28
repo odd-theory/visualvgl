@@ -3,6 +3,20 @@ import { generateLvgl } from '../../../../src/application/compiler/lvgl/exporter
 import { starterProject } from '../../../../src/application/project/schema';
 
 describe('LVGL source export', () => {
+  it('requests the closest built-in LVGL font with an explicit fallback warning', () => {
+    const project = structuredClone(starterProject);
+    const label = project.screens[0].elements.find((element) => element.type === 'text')!;
+    label.fontSize = 23;
+    const output = generateLvgl(project);
+    expect(output.files['visualvgl_ui.c']).toContain('#if LV_FONT_MONTSERRAT_22');
+    expect(output.files['visualvgl_ui.c']).toContain('&lv_font_montserrat_22');
+    expect(
+      output.warnings.some(
+        (warning) =>
+          warning.includes('nearest to 23px') && warning.includes('LV_FONT_MONTSERRAT_22'),
+      ),
+    ).toBe(true);
+  });
   it('inherits group opacity through native and custom-drawn descendants', () => {
     const project = structuredClone(starterProject);
     const base = project.screens[0].elements[0];

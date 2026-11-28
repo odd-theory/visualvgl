@@ -1073,7 +1073,7 @@ export function SvgArtboard({
           dominantBaseline="central"
           fill={fill}
           fontSize={e.fontSize}
-          fontFamily="Inter,system-ui,sans-serif"
+          fontFamily="Montserrat,Inter,system-ui,sans-serif"
           fontWeight="550"
         >
           {e.variable
@@ -1139,7 +1139,7 @@ export function SvgArtboard({
             dominantBaseline="central"
             fill="#101414"
             fontSize={e.fontSize}
-            fontFamily="Inter,system-ui,sans-serif"
+            fontFamily="Montserrat,Inter,system-ui,sans-serif"
             fontWeight="600"
           >
             {e.text}
