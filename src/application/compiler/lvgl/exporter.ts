@@ -984,7 +984,7 @@ export function generateLvgl(project: Project) {
         );
       } else if (element.type === 'arc') {
         const min = element.arcRangeMin ?? 0,
-          max = Math.max(min + 1, element.arcRangeMax ?? 100),
+          max = element.arcRangeMax ?? 100,
           start = element.arcStartAngle ?? 135,
           end = element.arcEndAngle ?? 45,
           width = Math.max(1, Math.round(element.arcLineWidth ?? 12));

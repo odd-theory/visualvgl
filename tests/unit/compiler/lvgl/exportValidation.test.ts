@@ -3,6 +3,25 @@ import { starterProject, parseProject } from '../../../../src/application/projec
 import { validateExport } from '../../../../src/application/compiler/lvgl/exportValidation';
 
 describe('export preflight', () => {
+  it('rejects arc ranges that LVGL cannot represent safely', () => {
+    const project = structuredClone(starterProject);
+    const arc = project.screens[0].elements.find((item) => item.type === 'arc')!;
+    for (const [min, max] of [
+      [0.5, 100],
+      [10, 10],
+      [-2147483648, 1],
+      [0, 2147483648],
+    ]) {
+      arc.arcRangeMin = min;
+      arc.arcRangeMax = max;
+      expect(validateExport(project)).toContainEqual(
+        expect.objectContaining({ code: 'invalid-arc-range', elementId: arc.id }),
+      );
+    }
+    arc.arcRangeMin = -100;
+    arc.arcRangeMax = 100;
+    expect(validateExport(project).some((item) => item.code === 'invalid-arc-range')).toBe(false);
+  });
   it('identifies missing bindings and unsupported triggers at the affected layer', () => {
     const project = structuredClone(starterProject),
       arc = project.screens[0].elements.find((item) => item.type === 'arc')!;

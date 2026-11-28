@@ -105,6 +105,22 @@ export function validateExport(project: Project): ExportDiagnostic[] {
         );
       if (element.w <= 0 || element.h <= 0)
         fail('invalid-size', 'Width and height must be positive.');
+      if (element.type === 'arc') {
+        const min = element.arcRangeMin ?? 0;
+        const max = element.arcRangeMax ?? 100;
+        if (
+          !Number.isInteger(min) ||
+          !Number.isInteger(max) ||
+          min < -2147483648 ||
+          max > 2147483647 ||
+          min >= max ||
+          max - min > 2147483647
+        )
+          fail(
+            'invalid-arc-range',
+            'Arc range endpoints must be increasing whole numbers within signed 32-bit limits, with a span no greater than 2147483647.',
+          );
+      }
       if (element.fillVariable) {
         const token = project.variables.find((item) => item.name === element.fillVariable);
         if (
