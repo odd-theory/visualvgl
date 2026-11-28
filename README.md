@@ -63,4 +63,4 @@ Component instances can expose text, solid fill, stroke, opacity, and visibility
 
 Component instances can save and apply named design variants containing their exposed property values. These are design-time snapshots; interaction-driven variant switching is not implemented.
 
-The wheel selector supports discrete touch selection, integer-variable binding, value-change interactions, and independent selected/other text colors in preview and generated LVGL. Its internal layers are not yet individually editable; LVGL export does not yet reproduce scale falloff, easing, or item-specific content and actions.
+The wheel selector supports discrete touch selection, integer-variable binding, value-change interactions, independent selected/other text colors, and stepped scale and opacity falloff in preview and generated LVGL. Its internal layers are not yet individually editable; eased scrolling and item-specific content and actions remain incomplete. LVGL scale falloff uses object transforms and should be verified for target memory and rendering support.

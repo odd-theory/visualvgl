@@ -1129,6 +1129,7 @@ export function generateLvgl(project: Project) {
           ),
           spacing = Math.max(1, Math.round(element.carouselItemSpacing ?? 38)),
           falloff = Math.round((element.carouselOpacityFalloff ?? 0.28) * 1000),
+          scaleFalloff = Math.round((element.carouselScaleFalloff ?? 0.16) * 1000),
           selectedColor = color(element.carouselSelectedColor ?? '#b5ec64', element.name),
           textColor = color(element.carouselTextColor ?? '#e8ece7', element.name),
           wheel = `wheel_${sn}_${elementId}`;
@@ -1156,9 +1157,13 @@ export function generateLvgl(project: Project) {
           `        int32_t magnitude = distance < 0 ? -distance : distance;`,
           `        int32_t alpha = 1000 - magnitude * ${falloff};`,
           `        if (alpha < 160) alpha = 160;`,
+          `        int32_t scale = 1000 - magnitude * ${scaleFalloff};`,
+          `        if (scale < 550) scale = 550;`,
           `        lv_obj_align(${wheel}_items[i], LV_ALIGN_CENTER, 0, distance * ${spacing});`,
           `        lv_obj_set_style_text_color(${wheel}_items[i], lv_color_hex(i == index ? ${selectedColor} : ${textColor}), LV_PART_MAIN);`,
           `        lv_obj_set_style_text_opa(${wheel}_items[i], (lv_opa_t)(alpha * 255 / 1000), LV_PART_MAIN);`,
+          `        lv_obj_set_style_transform_scale_x(${wheel}_items[i], (scale * 256 + 500) / 1000, LV_PART_MAIN);`,
+          `        lv_obj_set_style_transform_scale_y(${wheel}_items[i], (scale * 256 + 500) / 1000, LV_PART_MAIN);`,
           `    }`,
           ...(live ? [`    if (notify) visualvgl_set_${id(variable.name)}(index);`] : []),
           `    if (notify && ${wheel}_index != previous) lv_obj_send_event(${wheel}_object, LV_EVENT_VALUE_CHANGED, NULL);`,
@@ -1197,10 +1202,13 @@ export function generateLvgl(project: Project) {
           `    VISUALVGL_SET_GESTURE_BUBBLE(${en}, false);`,
           `    ${wheel}_object = ${en};`,
         );
+        emitFont(en, element.fontSize || 18, element.name);
         items.forEach((item, index) => {
           c.push(
             `    ${wheel}_items[${index}] = lv_label_create(${en});`,
             `    lv_label_set_text(${wheel}_items[${index}], ${cString(item)});`,
+            `    lv_obj_set_style_transform_pivot_x(${wheel}_items[${index}], lv_pct(50), LV_PART_MAIN);`,
+            `    lv_obj_set_style_transform_pivot_y(${wheel}_items[${index}], lv_pct(50), LV_PART_MAIN);`,
           );
         });
         c.push(
@@ -1213,7 +1221,7 @@ export function generateLvgl(project: Project) {
             `Item spacing on wheel ${element.name} is rounded to whole pixels in LVGL.`,
           );
         warnings.push(
-          `Wheel selector ${element.name} snaps selection in discrete steps; scale falloff, easing, item-specific content and pixel-identical typography are not emitted.`,
+          `Wheel selector ${element.name} uses LVGL transforms for scale falloff; verify target memory and transform support. Selection snaps in discrete steps; easing, item-specific content and pixel-identical typography are not emitted.`,
         );
       } else if (element.type === 'arc') {
         const min = element.arcRangeMin ?? 0,

@@ -30,7 +30,10 @@ describe('LVGL source export', () => {
     expect(output.files['visualvgl_ui.c']).toMatch(
       /if \(notify && wheel_\w+_index != previous\) lv_obj_send_event/,
     );
-    expect(output.warnings.some((warning) => warning.includes('scale falloff, easing'))).toBe(true);
+    expect(output.files['visualvgl_ui.c']).toContain('lv_obj_set_style_transform_scale_x');
+    expect(
+      output.warnings.some((warning) => warning.includes('Selection snaps in discrete steps')),
+    ).toBe(true);
     project.variables.find((variable) => variable.name === 'choice')!.type = 'float';
     expect(() => generateLvgl(project)).toThrow('carousel cannot export a float binding');
   });

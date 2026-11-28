@@ -1023,6 +1023,7 @@ int main(void) {
     lv_obj_update_layout(initial);
     lv_obj_t * wheel_label = find_label(initial, "Drive");
     assert(wheel_label);
+    assert(lv_obj_get_style_transform_scale_x(wheel_label, LV_PART_MAIN) == 256);
     assert(lv_color_eq(lv_obj_get_style_text_color(wheel_label, LV_PART_MAIN), lv_color_hex(0xFF8800)));
     lv_obj_t * wheel = lv_obj_get_parent(wheel_label);
     lv_area_t wheel_area;
@@ -1037,12 +1038,14 @@ int main(void) {
     touch_state = LV_INDEV_STATE_RELEASED;
     lv_indev_read(touch);
     assert(visualvgl_get_wheel_choice() == 1);
+    assert(lv_obj_get_style_transform_scale_x(wheel_label, LV_PART_MAIN) == 215);
     assert(visualvgl_get_wheel_changed());
     assert(visualvgl_get_wheel_swiped());
     assert(!visualvgl_get_wheel_tapped());
     assert(lv_color_eq(lv_obj_get_style_text_color(wheel_label, LV_PART_MAIN), lv_color_hex(0xABCDEF)));
     visualvgl_set_wheel_choice(2);
     assert(visualvgl_get_wheel_choice() == 2);
+    assert(lv_obj_get_style_transform_scale_x(wheel_label, LV_PART_MAIN) == 174);
     lv_obj_update_layout(initial);
     assert(lv_obj_get_y(find_label(initial, "Display")) == lv_obj_get_y(wheel_label) + 76);
     visualvgl_set_wheel_changed(false);
