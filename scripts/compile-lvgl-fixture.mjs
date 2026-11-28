@@ -286,6 +286,44 @@ try {
     { type: 'setVariable', variable: 'mode', value: 'Park' },
     { type: 'setVariable', variable: 'message', value: 'Parked' },
   );
+  project.screens[0].elements.push(
+    {
+      ...project.screens[0].elements[0],
+      id: 'collision-a',
+      name: 'lv_label_create',
+      type: 'text',
+      text: 'Collision A',
+      x: 620,
+      y: 10,
+      visible: true,
+      interactions: [
+        {
+          id: 'tap-a',
+          trigger: 'tap',
+          conditions: [],
+          actions: [{ type: 'setVariable', variable: 'level', value: 1 }],
+        },
+      ],
+    },
+    {
+      ...project.screens[0].elements[0],
+      id: 'collision_a',
+      name: 'return',
+      type: 'text',
+      text: 'Collision B',
+      x: 620,
+      y: 30,
+      visible: true,
+      interactions: [
+        {
+          id: 'tap-b',
+          trigger: 'tap',
+          conditions: [],
+          actions: [{ type: 'setVariable', variable: 'level', value: 2 }],
+        },
+      ],
+    },
+  );
   let gaugeId = 0;
   project.screens[0].elements.push(
     ...gaugePreset.createGaugeScale(

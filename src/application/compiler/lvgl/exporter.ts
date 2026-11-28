@@ -11,6 +11,90 @@ import { lowerPrototypeProject, prototypeTargets } from '../../features/prototyp
 import { resolveComponentElement } from '../../features/components/componentLibrary';
 
 const id = (value: string) => value.replace(/[^a-zA-Z0-9_]/g, '_').replace(/^[0-9]/, '_$&');
+const cKeywords = new Set([
+  'auto',
+  'break',
+  'case',
+  'char',
+  'const',
+  'continue',
+  'default',
+  'do',
+  'double',
+  'else',
+  'enum',
+  'extern',
+  'float',
+  'for',
+  'goto',
+  'if',
+  'inline',
+  'int',
+  'long',
+  'register',
+  'restrict',
+  'return',
+  'short',
+  'signed',
+  'sizeof',
+  'static',
+  'struct',
+  'switch',
+  'typedef',
+  'union',
+  'unsigned',
+  'void',
+  'volatile',
+  'while',
+  '_Bool',
+  '_Complex',
+  '_Imaginary',
+  'bool',
+  'true',
+  'false',
+  'NULL',
+]);
+/** Allocate deterministic unique identifiers, even when user names normalize to the same C spelling. */
+function allocateIdentifiers(values: string[]): Map<string, string> {
+  const used = new Set<string>(),
+    result = new Map<string, string>();
+  for (const value of [...values].sort()) {
+    const base = id(value) || 'unnamed';
+    let name = base,
+      index = 2;
+    while (used.has(name)) name = `${base}_${index++}`;
+    used.add(name);
+    result.set(value, name);
+  }
+  return result;
+}
+function allocateObjectIdentifiers(
+  elements: Project['screens'][number]['elements'],
+): Map<string, string> {
+  const used = new Set<string>(),
+    result = new Map<string, string>();
+  for (const element of [...elements].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) {
+    let base = id(element.name.toLowerCase()) || 'layer';
+    if (
+      cKeywords.has(base) ||
+      /^(_|lv_|visualvgl_|screen_|binding_|visibility_|interaction_|timer_)/.test(base)
+    )
+      base = `layer_${base}`;
+    let symbol = base,
+      index = 2;
+    const claimed = (name: string) => [
+      name,
+      `${name}_label`,
+      `${name}_points`,
+      `${name}_value`,
+      ...Array.from({ length: 100 }, (_, i) => `${name}_item_${i}`),
+    ];
+    while (claimed(symbol).some((name) => used.has(name))) symbol = `${base}_${index++}`;
+    for (const name of claimed(symbol)) used.add(name);
+    result.set(element.id, symbol);
+  }
+  return result;
+}
 const cString = (value: string) =>
   JSON.stringify(value).replace(
     /\\u00([0-9a-f]{2})/gi,
@@ -199,6 +283,7 @@ export function generateLvgl(project: Project) {
       );
     }
   };
+  const screenIds = allocateIdentifiers(project.screens.map((screen) => screen.id));
   let usesTimer = false;
   const hardwareFlows: { screen: string; name: string; fn: string }[] = [];
   const emitFlow = (
@@ -208,8 +293,9 @@ export function generateLvgl(project: Project) {
     en: string,
     sn: string,
     visibilityTargets: Map<string, string>,
+    elementId: string,
   ) => {
-    const fn = `interaction_${sn}_${id(element.id)}_${index}`;
+    const fn = `interaction_${sn}_${elementId}_${index}`;
     const body = compileFlow(flow, project, screenSymbol, warnings, visibilityTargets);
     if (!body.length) {
       if (flow.actions.length === 0)
@@ -228,7 +314,7 @@ export function generateLvgl(project: Project) {
     }
     if (flow.trigger === 'timer') {
       usesTimer = true;
-      const timer = `timer_${sn}_${id(element.id)}_${index}`;
+      const timer = `timer_${sn}_${elementId}_${index}`;
       callbackDeclarations.push(`static void ${fn}(lv_timer_t * timer);`);
       callbackDefinitions.push(
         `static void ${fn}(lv_timer_t * timer) {`,
@@ -290,14 +376,8 @@ export function generateLvgl(project: Project) {
       }
     };
     visit(undefined);
-    const symbols = new Map<string, string>(),
-      used = new Set<string>();
-    for (const element of visible) {
-      const base = id(element.name.toLowerCase()),
-        symbol = used.has(base) ? `${base}_${id(element.id.slice(-6))}` : base;
-      used.add(symbol);
-      symbols.set(element.id, symbol);
-    }
+    const symbols = allocateObjectIdentifiers(visible);
+    const elementIds = allocateIdentifiers(visible.map((element) => element.id));
     c.push(
       `static void create_${sn}(void) {`,
       `    screen_${sn} = lv_obj_create(NULL);`,
@@ -313,6 +393,7 @@ export function generateLvgl(project: Project) {
         ? { ...original, x: original.x - parent.x, y: original.y - parent.y }
         : original;
       const en = symbols.get(element.id);
+      const elementId = elementIds.get(element.id)!;
       if (!en) continue;
       if (element.type === 'group') {
         c.push(
@@ -330,7 +411,7 @@ export function generateLvgl(project: Project) {
           warnings.push(`Opacity on group ${element.name} is not included in LVGL export.`);
         emitInteractionFlags(element, en);
         for (const [index, flow] of (element.interactions || []).entries())
-          emitFlow(flow, index, element, en, sn, visibilityTargets);
+          emitFlow(flow, index, element, en, sn, visibilityTargets, elementId);
         continue;
       }
       if (element.type === 'path') {
@@ -340,7 +421,7 @@ export function generateLvgl(project: Project) {
           );
           continue;
         }
-        const fn = `draw_path_${sn}_${id(element.id)}`,
+        const fn = `draw_path_${sn}_${elementId}`,
           stroke = color(element.stroke, element.name);
         if (element.fillGradient)
           warnings.push(
@@ -481,7 +562,7 @@ export function generateLvgl(project: Project) {
         if (!element.visible) c.push(`    lv_obj_add_flag(${en}, LV_OBJ_FLAG_HIDDEN);`);
         emitInteractionFlags(element, en);
         for (const [index, flow] of (element.interactions || []).entries())
-          emitFlow(flow, index, element, en, sn, visibilityTargets);
+          emitFlow(flow, index, element, en, sn, visibilityTargets, elementId);
         continue;
       }
       const mapped = (expression: string, reverse = false) => {
@@ -508,7 +589,7 @@ export function generateLvgl(project: Project) {
         (['arc', 'switch', 'slider'].includes(element.type)
           ? !textVariable(variable)
           : element.type === 'text');
-      const ref = `binding_${id(screen.id)}_${id(element.id)}`;
+      const ref = `binding_${screenIds.get(screen.id)!}_${elementId}`;
       if (live) {
         bindingRefs.push(`static lv_obj_t * ${ref};`);
         const updates = bindingUpdates.get(variable.name) || [];
@@ -597,7 +678,7 @@ export function generateLvgl(project: Project) {
             source.map((point) => ({ x: point.x - minX + pad, y: point.y - minY + pad })),
           );
           if (triangles) {
-            const fn = `fill_polygon_${sn}_${id(element.id)}`,
+            const fn = `fill_polygon_${sn}_${elementId}`,
               lines = [
                 'lv_obj_t * obj = lv_event_get_target(e);',
                 'lv_layer_t * layer = lv_event_get_layer(e);',
@@ -896,7 +977,7 @@ export function generateLvgl(project: Project) {
         c.push(`    ${visibilityTargets.get(element.id)} = ${en};`);
       if (!element.visible) c.push(`    lv_obj_add_flag(${en}, LV_OBJ_FLAG_HIDDEN);`);
       if (live && ['switch', 'arc', 'slider'].includes(element.type)) {
-        const fn = `binding_event_${sn}_${id(element.id)}`;
+        const fn = `binding_event_${sn}_${elementId}`;
         callbackDeclarations.push(`static void ${fn}(lv_event_t * e);`);
         const read =
           element.type === 'switch'
@@ -913,7 +994,7 @@ export function generateLvgl(project: Project) {
       }
       emitInteractionFlags(element, en);
       for (const [index, flow] of (element.interactions || []).entries())
-        emitFlow(flow, index, element, en, sn, visibilityTargets);
+        emitFlow(flow, index, element, en, sn, visibilityTargets, elementId);
     }
     c.push('}');
   }

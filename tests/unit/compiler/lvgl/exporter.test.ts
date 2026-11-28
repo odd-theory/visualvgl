@@ -267,6 +267,29 @@ describe('LVGL source export', () => {
     expect(source).toContain('lv_obj_set_style_line_dash_width(dash_line');
     expect(source).toContain('triangle_points');
   });
+  it('allocates distinct safe C identifiers for colliding IDs and reserved names', () => {
+    const project = structuredClone(starterProject),
+      base = project.screens[0].elements[0];
+    const interaction = {
+      id: 'tap',
+      trigger: 'tap' as const,
+      conditions: [],
+      actions: [{ type: 'setVariable' as const, variable: 'level', value: 1 }],
+    };
+    project.screens[0].elements = [
+      { ...base, id: 'x-y', name: 'return', interactions: [interaction] },
+      { ...base, id: 'x_y', name: 'lv_label_create', interactions: [interaction] },
+    ];
+    const source = generateLvgl(project).files['visualvgl_ui.c'];
+    expect(source).toContain('lv_obj_t * layer_return');
+    expect(source).toContain('lv_obj_t * layer_lv_label_create');
+    expect(source).toContain('interaction_home_x_y_0');
+    expect(source).toContain('interaction_home_x_y_2_0');
+    project.screens[0].elements.reverse();
+    const reordered = generateLvgl(project).files['visualvgl_ui.c'];
+    expect(reordered).toContain('interaction_home_x_y_0');
+    expect(reordered).toContain('interaction_home_x_y_2_0');
+  });
   it('creates nested parents before children and uses parent-relative geometry', () => {
     const project = structuredClone(starterProject),
       base = project.screens[0].elements[0];
