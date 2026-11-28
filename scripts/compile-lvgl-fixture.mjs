@@ -1,37 +1,283 @@
-import {mkdtempSync,rmSync,writeFileSync,readdirSync,readFileSync} from 'node:fs';
-import {tmpdir} from 'node:os';
-import {join,resolve} from 'node:path';
-import {spawnSync} from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync, readdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
 import exporter from '../src/lib/exporter.ts';
 import model from '../src/lib/model.ts';
 import gaugePreset from '../src/lib/gaugePreset.ts';
 
-const lvglRoot=resolve(process.env.LVGL_ROOT||'.deps/lvgl');
-const version=readFileSync(join(lvglRoot,'lv_version.h'),'utf8');for(const [part,value] of [['MAJOR',9],['MINOR',2],['PATCH',2]])if(!new RegExp(`#define\\s+LVGL_VERSION_${part}\\s+${value}\\b`).test(version))throw new Error('LVGL_ROOT must point to LVGL 9.2.2.');
-const fixture=mkdtempSync(join(tmpdir(),'visualvgl-lvgl-fixture-'));
-try{
- const project=structuredClone(model.starterProject);
- project.screens.push({id:'settings',name:'Settings',elements:[]});
- project.screens[0].elements.push({id:'compile-path',name:'Compile path',type:'path',x:30,y:40,w:120,h:60,rotation:0,locked:false,scaleX:1,scaleY:1,strokeWidth:2,fill:'#aa5522',closed:true,stroke:'#b5ec64',opacity:1,text:'',fontSize:16,radius:0,visible:true,pathNodes:[{x:0,y:0,inX:0,inY:0,outX:18,outY:0,smooth:true},{x:60,y:55,inX:40,inY:55,outX:75,outY:55,smooth:true},{x:120,y:10,inX:100,inY:10,outX:120,outY:10,smooth:true}]});
- project.screens[0].elements.push({id:'compile-line',name:'Compile line',type:'line',x:160,y:80,w:100,h:40,lineStartX:0,lineStartY:0,lineEndX:100,lineEndY:40,lineCurve:18,lineCap:'round',strokeStyle:'dashed',strokeWidth:3,rotation:0,locked:false,scaleX:1,scaleY:1,fill:'#00000000',stroke:'#ff5050',opacity:1,text:'',fontSize:16,radius:0,visible:true});
- project.screens[0].elements.push({id:'compile-polygon',name:'Compile polygon',type:'polygon',x:20,y:160,w:80,h:70,polygonPoints:[{x:40,y:0},{x:80,y:70},{x:0,y:70}],rotation:0,locked:false,scaleX:1,scaleY:1,strokeWidth:2,fill:'#0088ff',stroke:'#87c8ff',opacity:1,text:'',fontSize:16,radius:0,visible:true});
- project.screens[0].elements.push({id:'compile-carousel',name:'Compile wheel',type:'carousel',x:280,y:100,w:150,h:180,rotation:0,locked:false,scaleX:1,scaleY:1,strokeWidth:1,fill:'#20272b',stroke:'#454e52',opacity:1,text:'',fontSize:16,radius:8,visible:true,carouselItems:['Drive','Comfort','Display','Sound'],carouselItemSpacing:38,carouselScaleFalloff:.16,carouselOpacityFalloff:.28});
- project.screens[0].elements.push({...project.screens[0].elements[0],id:'compile-rect',name:'Rounded rectangle',type:'rect',x:380,y:300,w:70,h:60,radius:20,fill:'#ff0080',stroke:'#00000000',visible:true});
- project.screens[0].elements.push({...project.screens[0].elements[0],id:'compile-slider',name:'Compile slider',type:'slider',variable:'level'});
- project.screens[0].elements[0].visible=false;
- const compileArc=project.screens[0].elements.find(element=>element.type==='arc');Object.assign(compileArc,{bindingMap:{inputMin:0,inputMax:100,outputMin:0,outputMax:8000,clamp:true},numberFormat:{decimals:1,prefix:'',suffix:' rpm'},arcStartAngle:200,arcEndAngle:35,arcRangeMin:0,arcRangeMax:8000,arcLineWidth:14,arcShowValue:true,arcCap:'round'});
- const button=project.screens[0].elements.find(element=>element.type==='button');
- button.interactions=[{id:'compile-flow',trigger:'tap',conditions:[{variable:'level',operator:'gte',value:10}],actions:[{type:'setVariable',variable:'level',value:75},{type:'navigate',screenId:'settings'},{type:'gpio',pin:4,value:true},{type:'setVisibility',elementId:'el-title',visible:true}]}];
- button.interactions.push({id:'swipe-flow',trigger:'swipe',conditions:[],actions:[{type:'setVariable',variable:'level',value:55}]});
- project.variables.push({name:'mode',type:'enum',value:'Drive',options:['Drive','Park']},{name:'message',type:'string',value:'Ready'},{name:'enabled',type:'boolean',value:true});
- project.screens[0].elements.push({...project.screens[0].elements[0],id:'message-label',name:'Message label',type:'text',variable:'message',visible:true});
- button.interactions[0].conditions.push({variable:'mode',operator:'eq',value:'Drive'});button.interactions[0].actions.push({type:'setVariable',variable:'mode',value:'Park'},{type:'setVariable',variable:'message',value:'Parked'});
- let gaugeId=0;project.screens[0].elements.push(...gaugePreset.createGaugeScale({x:550,y:20,size:180,min:0,max:100,divisions:4,startAngle:135,endAngle:405,tickColor:'#ffffff',labelColor:'#ffffff'},()=>`fixture-gauge-${++gaugeId}`));
- const initialPage=project.screens[0];initialPage.frameMode='none';initialPage.kind='workspace';const frame={id:'frame-home',name:'Home frame',type:'group',frameShape:'circular',frameRole:'screen',designOnly:true,x:0,y:0,w:480,h:480,rotation:0,locked:false,scaleX:1,scaleY:1,strokeWidth:1,fill:'#11161a',stroke:'#50595c',opacity:1,text:'',fontSize:16,radius:0,visible:true};const nextFrame={...frame,id:'frame-next',name:'Next frame',x:600};initialPage.elements=initialPage.elements.map(element=>({...element,parentId:element.parentId??frame.id}));initialPage.elements.unshift(frame,nextFrame);button.interactions[0].actions.push({type:'navigate',screenId:initialPage.id,frameId:nextFrame.id});project.startScreenId=initialPage.id;project.startFrameId=frame.id;
- for(const [name,contents] of Object.entries(exporter.generateLvgl(project).files))writeFileSync(join(fixture,name),contents);
- const compile=spawnSync('clang',['-fsyntax-only','-std=c99','-Wall','-Wextra','-Werror','-DLV_CONF_SKIP','-I',join(lvglRoot,'src'),join(fixture,'visualvgl_ui.c'),join(fixture,'visualvgl_integration.c')],{encoding:'utf8'});
- if(compile.error)throw compile.error;if(compile.status!==0)throw new Error(`${compile.stdout}${compile.stderr}`);
- writeFileSync(join(fixture,'runtime.c'),`#include "visualvgl_ui.h"
+const lvglRoot = resolve(process.env.LVGL_ROOT || '.deps/lvgl');
+const version = readFileSync(join(lvglRoot, 'lv_version.h'), 'utf8');
+for (const [part, value] of [
+  ['MAJOR', 9],
+  ['MINOR', 2],
+  ['PATCH', 2],
+])
+  if (!new RegExp(`#define\\s+LVGL_VERSION_${part}\\s+${value}\\b`).test(version))
+    throw new Error('LVGL_ROOT must point to LVGL 9.2.2.');
+const fixture = mkdtempSync(join(tmpdir(), 'visualvgl-lvgl-fixture-'));
+try {
+  const project = structuredClone(model.starterProject);
+  project.screens.push({ id: 'settings', name: 'Settings', elements: [] });
+  project.screens[0].elements.push({
+    id: 'compile-path',
+    name: 'Compile path',
+    type: 'path',
+    x: 30,
+    y: 40,
+    w: 120,
+    h: 60,
+    rotation: 0,
+    locked: false,
+    scaleX: 1,
+    scaleY: 1,
+    strokeWidth: 2,
+    fill: '#aa5522',
+    closed: true,
+    stroke: '#b5ec64',
+    opacity: 1,
+    text: '',
+    fontSize: 16,
+    radius: 0,
+    visible: true,
+    pathNodes: [
+      { x: 0, y: 0, inX: 0, inY: 0, outX: 18, outY: 0, smooth: true },
+      { x: 60, y: 55, inX: 40, inY: 55, outX: 75, outY: 55, smooth: true },
+      { x: 120, y: 10, inX: 100, inY: 10, outX: 120, outY: 10, smooth: true },
+    ],
+  });
+  project.screens[0].elements.push({
+    id: 'compile-line',
+    name: 'Compile line',
+    type: 'line',
+    x: 160,
+    y: 80,
+    w: 100,
+    h: 40,
+    lineStartX: 0,
+    lineStartY: 0,
+    lineEndX: 100,
+    lineEndY: 40,
+    lineCurve: 18,
+    lineCap: 'round',
+    strokeStyle: 'dashed',
+    strokeWidth: 3,
+    rotation: 0,
+    locked: false,
+    scaleX: 1,
+    scaleY: 1,
+    fill: '#00000000',
+    stroke: '#ff5050',
+    opacity: 1,
+    text: '',
+    fontSize: 16,
+    radius: 0,
+    visible: true,
+  });
+  project.screens[0].elements.push({
+    id: 'compile-polygon',
+    name: 'Compile polygon',
+    type: 'polygon',
+    x: 20,
+    y: 160,
+    w: 80,
+    h: 70,
+    polygonPoints: [
+      { x: 40, y: 0 },
+      { x: 80, y: 70 },
+      { x: 0, y: 70 },
+    ],
+    rotation: 0,
+    locked: false,
+    scaleX: 1,
+    scaleY: 1,
+    strokeWidth: 2,
+    fill: '#0088ff',
+    stroke: '#87c8ff',
+    opacity: 1,
+    text: '',
+    fontSize: 16,
+    radius: 0,
+    visible: true,
+  });
+  project.screens[0].elements.push({
+    id: 'compile-carousel',
+    name: 'Compile wheel',
+    type: 'carousel',
+    x: 280,
+    y: 100,
+    w: 150,
+    h: 180,
+    rotation: 0,
+    locked: false,
+    scaleX: 1,
+    scaleY: 1,
+    strokeWidth: 1,
+    fill: '#20272b',
+    stroke: '#454e52',
+    opacity: 1,
+    text: '',
+    fontSize: 16,
+    radius: 8,
+    visible: true,
+    carouselItems: ['Drive', 'Comfort', 'Display', 'Sound'],
+    carouselItemSpacing: 38,
+    carouselScaleFalloff: 0.16,
+    carouselOpacityFalloff: 0.28,
+  });
+  project.screens[0].elements.push({
+    ...project.screens[0].elements[0],
+    id: 'compile-rect',
+    name: 'Rounded rectangle',
+    type: 'rect',
+    x: 380,
+    y: 300,
+    w: 70,
+    h: 60,
+    radius: 20,
+    fill: '#ff0080',
+    stroke: '#00000000',
+    visible: true,
+  });
+  project.screens[0].elements.push({
+    ...project.screens[0].elements[0],
+    id: 'compile-slider',
+    name: 'Compile slider',
+    type: 'slider',
+    variable: 'level',
+  });
+  project.screens[0].elements[0].visible = false;
+  const compileArc = project.screens[0].elements.find((element) => element.type === 'arc');
+  Object.assign(compileArc, {
+    bindingMap: { inputMin: 0, inputMax: 100, outputMin: 0, outputMax: 8000, clamp: true },
+    numberFormat: { decimals: 1, prefix: '', suffix: ' rpm' },
+    arcStartAngle: 200,
+    arcEndAngle: 35,
+    arcRangeMin: 0,
+    arcRangeMax: 8000,
+    arcLineWidth: 14,
+    arcShowValue: true,
+    arcCap: 'round',
+  });
+  const button = project.screens[0].elements.find((element) => element.type === 'button');
+  button.interactions = [
+    {
+      id: 'compile-flow',
+      trigger: 'tap',
+      conditions: [{ variable: 'level', operator: 'gte', value: 10 }],
+      actions: [
+        { type: 'setVariable', variable: 'level', value: 75 },
+        { type: 'navigate', screenId: 'settings' },
+        { type: 'gpio', pin: 4, value: true },
+        { type: 'setVisibility', elementId: 'el-title', visible: true },
+      ],
+    },
+  ];
+  button.interactions.push({
+    id: 'swipe-flow',
+    trigger: 'swipe',
+    conditions: [],
+    actions: [{ type: 'setVariable', variable: 'level', value: 55 }],
+  });
+  project.variables.push(
+    { name: 'mode', type: 'enum', value: 'Drive', options: ['Drive', 'Park'] },
+    { name: 'message', type: 'string', value: 'Ready' },
+    { name: 'enabled', type: 'boolean', value: true },
+  );
+  project.screens[0].elements.push({
+    ...project.screens[0].elements[0],
+    id: 'message-label',
+    name: 'Message label',
+    type: 'text',
+    variable: 'message',
+    visible: true,
+  });
+  button.interactions[0].conditions.push({ variable: 'mode', operator: 'eq', value: 'Drive' });
+  button.interactions[0].actions.push(
+    { type: 'setVariable', variable: 'mode', value: 'Park' },
+    { type: 'setVariable', variable: 'message', value: 'Parked' },
+  );
+  let gaugeId = 0;
+  project.screens[0].elements.push(
+    ...gaugePreset.createGaugeScale(
+      {
+        x: 550,
+        y: 20,
+        size: 180,
+        min: 0,
+        max: 100,
+        divisions: 4,
+        startAngle: 135,
+        endAngle: 405,
+        tickColor: '#ffffff',
+        labelColor: '#ffffff',
+      },
+      () => `fixture-gauge-${++gaugeId}`,
+    ),
+  );
+  const initialPage = project.screens[0];
+  initialPage.frameMode = 'none';
+  initialPage.kind = 'workspace';
+  const frame = {
+    id: 'frame-home',
+    name: 'Home frame',
+    type: 'group',
+    frameShape: 'circular',
+    frameRole: 'screen',
+    designOnly: true,
+    x: 0,
+    y: 0,
+    w: 480,
+    h: 480,
+    rotation: 0,
+    locked: false,
+    scaleX: 1,
+    scaleY: 1,
+    strokeWidth: 1,
+    fill: '#11161a',
+    stroke: '#50595c',
+    opacity: 1,
+    text: '',
+    fontSize: 16,
+    radius: 0,
+    visible: true,
+  };
+  const nextFrame = { ...frame, id: 'frame-next', name: 'Next frame', x: 600 };
+  initialPage.elements = initialPage.elements.map((element) => ({
+    ...element,
+    parentId: element.parentId ?? frame.id,
+  }));
+  initialPage.elements.unshift(frame, nextFrame);
+  button.interactions[0].actions.push({
+    type: 'navigate',
+    screenId: initialPage.id,
+    frameId: nextFrame.id,
+  });
+  project.startScreenId = initialPage.id;
+  project.startFrameId = frame.id;
+  for (const [name, contents] of Object.entries(exporter.generateLvgl(project).files))
+    writeFileSync(join(fixture, name), contents);
+  const compile = spawnSync(
+    'clang',
+    [
+      '-fsyntax-only',
+      '-std=c99',
+      '-Wall',
+      '-Wextra',
+      '-Werror',
+      '-DLV_CONF_SKIP',
+      '-I',
+      join(lvglRoot, 'src'),
+      join(fixture, 'visualvgl_ui.c'),
+      join(fixture, 'visualvgl_integration.c'),
+    ],
+    { encoding: 'utf8' },
+  );
+  if (compile.error) throw compile.error;
+  if (compile.status !== 0) throw new Error(`${compile.stdout}${compile.stderr}`);
+  writeFileSync(
+    join(fixture, 'runtime.c'),
+    `#include "visualvgl_ui.h"
 #include <assert.h>
 #include <string.h>
 static unsigned gpio_calls;
@@ -105,10 +351,51 @@ int main(void) {
     assert(lv_screen_active() != initial);
     return 0;
 }
-`);
- const sourceFiles=[];const collect=dir=>{for(const entry of readdirSync(dir,{withFileTypes:true})){const path=join(dir,entry.name);if(entry.isDirectory())collect(path);else if(entry.name.endsWith('.c'))sourceFiles.push(path)}};collect(join(lvglRoot,'src'));sourceFiles.sort();
- const executable=join(fixture,'runtime-fixture');const link=spawnSync('clang',['-std=c99','-O0','-w','-DLV_CONF_SKIP','-I',lvglRoot,'-I',join(lvglRoot,'src'),'-I',fixture,...sourceFiles,join(fixture,'visualvgl_ui.c'),join(fixture,'visualvgl_integration.c'),join(fixture,'runtime.c'),'-lm','-o',executable],{encoding:'utf8'});
- if(link.error)throw link.error;if(link.status!==0)throw new Error(`LVGL link failed:\n${link.stdout}${link.stderr}`);
- const run=spawnSync(executable,[],{encoding:'utf8',timeout:30000});if(run.error)throw run.error;if(run.status!==0)throw new Error(`LVGL runtime fixture failed (${run.status}):\n${run.stdout}${run.stderr}`);
- process.stdout.write('Generated fixture syntax-checks, links, and passes runtime assertions against LVGL 9.2.2.\n');
-}finally{rmSync(fixture,{recursive:true,force:true})}
+`,
+  );
+  const sourceFiles = [];
+  const collect = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) collect(path);
+      else if (entry.name.endsWith('.c')) sourceFiles.push(path);
+    }
+  };
+  collect(join(lvglRoot, 'src'));
+  sourceFiles.sort();
+  const executable = join(fixture, 'runtime-fixture');
+  const link = spawnSync(
+    'clang',
+    [
+      '-std=c99',
+      '-O0',
+      '-w',
+      '-DLV_CONF_SKIP',
+      '-I',
+      lvglRoot,
+      '-I',
+      join(lvglRoot, 'src'),
+      '-I',
+      fixture,
+      ...sourceFiles,
+      join(fixture, 'visualvgl_ui.c'),
+      join(fixture, 'visualvgl_integration.c'),
+      join(fixture, 'runtime.c'),
+      '-lm',
+      '-o',
+      executable,
+    ],
+    { encoding: 'utf8' },
+  );
+  if (link.error) throw link.error;
+  if (link.status !== 0) throw new Error(`LVGL link failed:\n${link.stdout}${link.stderr}`);
+  const run = spawnSync(executable, [], { encoding: 'utf8', timeout: 30000 });
+  if (run.error) throw run.error;
+  if (run.status !== 0)
+    throw new Error(`LVGL runtime fixture failed (${run.status}):\n${run.stdout}${run.stderr}`);
+  process.stdout.write(
+    'Generated fixture syntax-checks, links, and passes runtime assertions against LVGL 9.2.2.\n',
+  );
+} finally {
+  rmSync(fixture, { recursive: true, force: true });
+}
