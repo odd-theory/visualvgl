@@ -11,6 +11,8 @@ export type GaugeScaleOptions = {
   endAngle: number;
   tickColor: string;
   labelColor: string;
+  minorTicks?: number;
+  unit?: string;
 };
 
 /** Create an editable scale from ordinary line and text layers, not a special widget. */
@@ -19,13 +21,30 @@ export function createGaugeScale(
   makeId: () => string,
   parentId?: string,
 ): Element[] {
-  const { x, y, size, min, max, divisions, startAngle, endAngle, tickColor, labelColor } = options;
+  const {
+    x,
+    y,
+    size,
+    min,
+    max,
+    divisions,
+    startAngle,
+    endAngle,
+    tickColor,
+    labelColor,
+    minorTicks = 0,
+    unit = '',
+  } = options;
   if (
     ![x, y, size, min, max, divisions, startAngle, endAngle].every(Number.isFinite) ||
     size < 48 ||
     !Number.isInteger(divisions) ||
     divisions < 1 ||
     divisions > 100 ||
+    !Number.isInteger(minorTicks) ||
+    minorTicks < 0 ||
+    minorTicks > 9 ||
+    unit.length > 32 ||
     max <= min ||
     endAngle <= startAngle ||
     endAngle - startAngle > 360
@@ -62,13 +81,13 @@ export function createGaugeScale(
     h: size,
   };
   const layers: Element[] = [root];
-  for (let index = 0; index <= divisions; index++) {
-    const fraction = index / divisions,
-      angle = ((startAngle + (endAngle - startAngle) * fraction) * Math.PI) / 180,
+  const addTick = (fraction: number, major: boolean, index: number) => {
+    const angle = ((startAngle + (endAngle - startAngle) * fraction) * Math.PI) / 180,
       cos = Math.cos(angle),
       sin = Math.sin(angle),
-      ax = x + center + inner * cos,
-      ay = y + center + inner * sin,
+      tickInner = major ? inner : size * 0.435,
+      ax = x + center + tickInner * cos,
+      ay = y + center + tickInner * sin,
       bx = x + center + outer * cos,
       by = y + center + outer * sin,
       left = Math.min(ax, bx),
@@ -76,7 +95,7 @@ export function createGaugeScale(
     layers.push({
       ...common,
       id: makeId(),
-      name: `Tick ${index + 1}`,
+      name: `${major ? 'Tick' : 'Minor tick'} ${index + 1}`,
       type: 'line',
       parentId: rootId,
       x: left,
@@ -89,7 +108,22 @@ export function createGaugeScale(
       lineEndY: by - top,
       lineCap: 'round',
       stroke: tickColor,
+      strokeWidth: major ? 2 : 1,
     });
+  };
+  for (let index = 0; index <= divisions; index++) {
+    const fraction = index / divisions,
+      angle = ((startAngle + (endAngle - startAngle) * fraction) * Math.PI) / 180,
+      cos = Math.cos(angle),
+      sin = Math.sin(angle);
+    addTick(fraction, true, index);
+    if (index < divisions)
+      for (let minor = 1; minor <= minorTicks; minor++)
+        addTick(
+          (index + minor / (minorTicks + 1)) / divisions,
+          false,
+          index * minorTicks + minor - 1,
+        );
     const value = min + (max - min) * fraction,
       label = String(Number(value.toPrecision(6)));
     layers.push({
@@ -106,5 +140,19 @@ export function createGaugeScale(
       text: label,
     });
   }
+  if (unit)
+    layers.push({
+      ...common,
+      id: makeId(),
+      name: 'Unit',
+      type: 'text',
+      parentId: rootId,
+      x: x + center - size * 0.2,
+      y: y + center + size * 0.14,
+      w: size * 0.4,
+      h: 24,
+      fill: labelColor,
+      text: unit,
+    });
   return layers;
 }

@@ -36,6 +36,31 @@ describe('editable gauge scale preset', () => {
     expect(source).toContain('lv_line_create');
     expect(source).toContain('"100"');
   });
+  it('creates independently editable minor ticks and a unit label', () => {
+    let n = 0;
+    const layers = createGaugeScale(
+      {
+        x: 0,
+        y: 0,
+        size: 240,
+        min: 0,
+        max: 100,
+        divisions: 4,
+        minorTicks: 2,
+        startAngle: 135,
+        endAngle: 405,
+        tickColor: '#ffffff',
+        labelColor: '#ffffff',
+        unit: 'km/h',
+      },
+      () => `id-${++n}`,
+    );
+    expect(layers.filter((item) => item.name.startsWith('Minor tick'))).toHaveLength(8);
+    expect(layers.find((item) => item.name === 'Unit')).toMatchObject({
+      type: 'text',
+      text: 'km/h',
+    });
+  });
   it('rejects invalid or excessive scale geometry', () => {
     expect(() =>
       createGaugeScale(

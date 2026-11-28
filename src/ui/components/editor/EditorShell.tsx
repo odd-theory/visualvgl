@@ -16,7 +16,11 @@ import { useCanvasPreferences } from '@/application/hooks/useCanvasPreferences';
 import { useLayerClipboard } from '@/application/hooks/useLayerClipboard';
 import { useLocalProjects } from '@/application/hooks/useLocalProjects';
 import type { DrawTool } from '@/application/types/editor';
-import { createGaugeScale } from '@/application/features/gauges/gaugePreset';
+import {
+  createGaugeScale,
+  type GaugeScaleOptions,
+} from '@/application/features/gauges/gaugePreset';
+import { GaugeScaleDialog } from '../dialogs/GaugeScaleDialog';
 import { createPortal } from 'react-dom';
 import { ToolButton } from '../controls/ToolButton';
 import { VariablesPanel } from '../panels/VariablesPanel';
@@ -90,6 +94,7 @@ function Editor() {
     [leftWidth, setLeftWidth] = useState(228),
     [rightWidth, setRightWidth] = useState(264);
   const [showLibrary, setShowLibrary] = useState(false);
+  const [showGaugeScale, setShowGaugeScale] = useState(false);
   const [canvasSettings, setCanvasSettings] = useState(false);
   const {
     saveStatus,
@@ -263,7 +268,7 @@ function Editor() {
     }));
     state.select(group.id);
   };
-  const addGaugeScale = () => {
+  const addGaugeScale = (settings: Omit<GaugeScaleOptions, 'x' | 'y' | 'size'>) => {
     if (!screen) return;
     let anchor = screen.elements.find((item) => item.id === selected);
     while (anchor && !anchor.frameShape && anchor.parentId)
@@ -280,13 +285,7 @@ function Editor() {
         x,
         y,
         size,
-        min: 0,
-        max: 100,
-        divisions: 10,
-        startAngle: 135,
-        endAngle: 405,
-        tickColor: '#eaf0ee',
-        labelColor: '#eaf0ee',
+        ...settings,
       },
       uid,
       frame?.id,
@@ -1034,7 +1033,11 @@ function Editor() {
             </button>
           </div>
           <EditorLayers />
-          <EditorElementLibrary tool={tool} setTool={setTool} addGaugeScale={addGaugeScale} />
+          <EditorElementLibrary
+            tool={tool}
+            setTool={setTool}
+            addGaugeScale={() => setShowGaugeScale(true)}
+          />
           <EditorComponentLibrary />
           <div className="section-title">Project</div>
           <VariablesPanel project={project} />
@@ -1333,6 +1336,9 @@ function Editor() {
         zoom={zoom}
         onZoom={state.setZoom}
       />
+      {showGaugeScale && (
+        <GaugeScaleDialog onClose={() => setShowGaugeScale(false)} onCreate={addGaugeScale} />
+      )}
       {showLibrary && (
         <ProjectLibrary
           activeId={activeLocalId}

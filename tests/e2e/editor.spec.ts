@@ -5,6 +5,10 @@ test('adds and undoes an editable gauge scale', async ({ page }) => {
   await expect(page.locator('.save-status')).toHaveText('Saved');
   await expect(page.getByLabel('Project name')).toBeVisible();
   await page.getByRole('button', { name: 'Gauge scale' }).click();
+  await page
+    .getByRole('dialog', { name: 'Create gauge scale' })
+    .getByRole('button', { name: 'Create scale' })
+    .click();
   await expect(page.locator('.layers').getByText('Gauge scale', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: /Undo/ }).click();
   await expect(page.locator('.layers').getByText('Gauge scale', { exact: true })).toHaveCount(0);
