@@ -990,6 +990,8 @@ export function generateLvgl(project: Project) {
           `    lv_obj_t * ${en} = lv_arc_create(${parentSymbol});`,
           `    lv_obj_set_size(${en}, ${element.w}, ${element.h});`,
           `    lv_obj_set_pos(${en}, ${element.x}, ${element.y});`,
+          `    lv_obj_remove_style(${en}, NULL, LV_PART_KNOB);`,
+          `    lv_obj_remove_flag(${en}, LV_OBJ_FLAG_CLICKABLE);`,
           `    lv_arc_set_bg_angles(${en}, ${start}, ${end});`,
           `    lv_arc_set_range(${en}, ${Math.round(min)}, ${Math.round(max)});`,
           `    lv_arc_set_value(${en}, ${element.variable ? `(int32_t)(${mapped(`visualvgl_get_${id(element.variable)}()`)})` : `${Math.round(min)}`});`,
@@ -1000,6 +1002,14 @@ export function generateLvgl(project: Project) {
           `    lv_obj_set_style_arc_rounded(${en}, ${element.arcCap !== 'butt' ? 'true' : 'false'}, LV_PART_INDICATOR);`,
           `    lv_obj_set_style_arc_opa(${en}, ${Math.round(element.opacity * 255)}, LV_PART_INDICATOR);`,
         );
+        if (
+          element.interactions?.some((flow) =>
+            ['tap', 'press', 'release', 'longPress', 'swipe'].includes(flow.trigger),
+          )
+        )
+          warnings.push(
+            `Arc ${element.name} has touch interactions; LVGL may also adjust its value when touched.`,
+          );
         if (element.arcShowValue) {
           const initial = element.variable
             ? mapped(`visualvgl_get_${id(element.variable)}()`)

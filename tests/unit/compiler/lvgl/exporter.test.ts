@@ -267,6 +267,11 @@ describe('LVGL source export', () => {
     expect(source).toContain('lv_obj_set_style_line_dash_width(dash_line');
     expect(source).toContain('triangle_points');
   });
+  it('exports gauge arcs without a native knob or unintended touch input', () => {
+    const source = generateLvgl(structuredClone(starterProject)).files['visualvgl_ui.c'];
+    expect(source).toContain('lv_obj_remove_style(progress_arc, NULL, LV_PART_KNOB)');
+    expect(source).toContain('lv_obj_remove_flag(progress_arc, LV_OBJ_FLAG_CLICKABLE)');
+  });
   it('exports a mapped numeric line as a live rotating needle', () => {
     const project = structuredClone(starterProject),
       base = project.screens[0].elements[0];

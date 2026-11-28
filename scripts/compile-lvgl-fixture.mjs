@@ -560,6 +560,8 @@ int main(void) {
     lv_obj_t * slider = find_class(initial, &lv_slider_class);
     lv_obj_t * button = find_class(initial, &lv_button_class);
     assert(arc && slider && button);
+    assert(!lv_obj_has_flag(arc, LV_OBJ_FLAG_CLICKABLE));
+    assert(lv_obj_get_style_bg_opa(arc, LV_PART_KNOB) == LV_OPA_TRANSP);
     lv_obj_t * needle = find_line_at(initial, 347, 302);
     assert(needle);
     assert(lv_obj_get_style_transform_rotation(needle, LV_PART_MAIN) == 0);
