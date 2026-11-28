@@ -56,3 +56,5 @@ Device-frame export currently requires unrotated frames matching the project dis
 Display profiles can declare audio output, GPIO output and external hardware input as available, unavailable or unspecified. Export blocks interactions that require explicitly unavailable capabilities and reports the target hooks that must be implemented. Existing projects default to unspecified capabilities.
 
 Numeric-bound arcs, lines and labels can use an inclusive color threshold. The threshold compares the raw runtime input before any display mapping; generated LVGL setters update the color alongside the bound value.
+
+The gauge-scale preset can optionally add an editable needle bound to a numeric variable. Its range maps to the configured scale angles, and it can change color at the warning-zone threshold.

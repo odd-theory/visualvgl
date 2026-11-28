@@ -14,6 +14,7 @@ export type GaugeScaleOptions = {
   minorTicks?: number;
   unit?: string;
   warningZone?: { start: number; end: number; color: string };
+  needle?: { variable: string; color: string; useWarningZone?: boolean };
 };
 
 /** Create an editable scale from ordinary line and text layers, not a special widget. */
@@ -36,6 +37,7 @@ export function createGaugeScale(
     minorTicks = 0,
     unit = '',
     warningZone,
+    needle,
   } = options;
   if (
     ![x, y, size, min, max, divisions, startAngle, endAngle].every(Number.isFinite) ||
@@ -63,6 +65,10 @@ export function createGaugeScale(
       warningZone.start >= warningZone.end)
   )
     throw new Error('Warning zone must be an increasing range within the scale.');
+  if (needle && !needle.variable.trim())
+    throw new Error('Choose a numeric variable for the needle.');
+  if (needle?.useWarningZone && !warningZone)
+    throw new Error('Add a warning zone before using its color for the needle.');
   const rootId = makeId(),
     center = size / 2,
     outer = size * 0.47,
@@ -191,5 +197,38 @@ export function createGaugeScale(
       fill: labelColor,
       text: unit,
     });
+  if (needle) {
+    const length = size * 0.34;
+    layers.push({
+      ...common,
+      id: makeId(),
+      name: 'Needle',
+      type: 'line',
+      parentId: rootId,
+      x: x + center,
+      y: y + center,
+      w: length,
+      h: 1,
+      lineStartX: 0,
+      lineStartY: 0,
+      lineEndX: length,
+      lineEndY: 0,
+      lineCap: 'round',
+      stroke: needle.color,
+      strokeWidth: Math.max(2, size * 0.015),
+      variable: needle.variable,
+      bindingMap: {
+        inputMin: min,
+        inputMax: max,
+        outputMin: startAngle,
+        outputMax: endAngle,
+        clamp: true,
+      },
+      valueThreshold:
+        needle.useWarningZone && warningZone
+          ? { at: warningZone.start, color: warningZone.color }
+          : undefined,
+    });
+  }
   return layers;
 }

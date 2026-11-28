@@ -1,10 +1,11 @@
 'use client';
 import { useState } from 'react';
 import type { GaugeScaleOptions } from '@/application/features/gauges/gaugePreset';
+import type { Variable } from '@/application/project/schema';
 import { ColorField } from '../controls/ColorField';
 
 type Settings = Omit<GaugeScaleOptions, 'x' | 'y' | 'size'>;
-type Props = { onClose: () => void; onCreate: (settings: Settings) => void };
+type Props = { onClose: () => void; onCreate: (settings: Settings) => void; variables: Variable[] };
 const defaults: Settings = {
   min: 0,
   max: 100,
@@ -16,7 +17,7 @@ const defaults: Settings = {
   labelColor: '#eaf0ee',
   unit: '',
 };
-export function GaugeScaleDialog({ onClose, onCreate }: Props) {
+export function GaugeScaleDialog({ onClose, onCreate, variables }: Props) {
   const [settings, setSettings] = useState(defaults),
     [error, setError] = useState(''),
     [showWarning, setShowWarning] = useState(false);
@@ -49,6 +50,7 @@ export function GaugeScaleDialog({ onClose, onCreate }: Props) {
     >
       <section
         className="modal"
+        style={{ maxHeight: 'calc(100vh - 32px)', overflowY: 'auto' }}
         role="dialog"
         aria-modal="true"
         aria-labelledby="gauge-scale-title"
@@ -117,6 +119,10 @@ export function GaugeScaleDialog({ onClose, onCreate }: Props) {
                       color: '#ef6b56',
                     }
                   : undefined,
+                needle:
+                  !checked && current.needle
+                    ? { ...current.needle, useWarningZone: false }
+                    : current.needle,
               }));
             }}
           />{' '}
@@ -165,6 +171,69 @@ export function GaugeScaleDialog({ onClose, onCreate }: Props) {
                 }))
               }
             />
+          </>
+        )}
+        <label className="field-label" htmlFor="gauge-needle-variable">
+          Needle variable
+        </label>
+        <select
+          id="gauge-needle-variable"
+          className="field"
+          value={settings.needle?.variable || ''}
+          onChange={(event) =>
+            setSettings((current) => ({
+              ...current,
+              needle: event.target.value
+                ? {
+                    variable: event.target.value,
+                    color: current.needle?.color ?? '#eaf0ee',
+                    useWarningZone: current.needle?.useWarningZone,
+                  }
+                : undefined,
+            }))
+          }
+        >
+          <option value="">No needle</option>
+          {variables
+            .filter(
+              (variable) =>
+                variable.category !== 'token' &&
+                (variable.type === 'integer' || variable.type === 'float'),
+            )
+            .map((variable) => (
+              <option key={variable.name} value={variable.name}>
+                {variable.name}
+              </option>
+            ))}
+        </select>
+        {settings.needle && (
+          <>
+            <span className="field-label">Needle color</span>
+            <ColorField
+              compact
+              value={settings.needle.color}
+              onChange={(color) =>
+                setSettings((current) => ({ ...current, needle: { ...current.needle!, color } }))
+              }
+            />
+            {showWarning && (
+              <label className="variable-check">
+                <input
+                  type="checkbox"
+                  checked={!!settings.needle.useWarningZone}
+                  onChange={(event) =>
+                    setSettings((current) => ({
+                      ...current,
+                      needle: { ...current.needle!, useWarningZone: event.target.checked },
+                    }))
+                  }
+                />{' '}
+                Use warning-zone color at its starting value
+              </label>
+            )}
+            <p className="field-label">
+              The scale range maps to the needle's start and end angles.
+            </p>
           </>
         )}
         {error && (

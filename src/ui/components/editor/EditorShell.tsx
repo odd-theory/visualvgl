@@ -236,6 +236,16 @@ function Editor() {
   };
   const addGaugeScale = (settings: Omit<GaugeScaleOptions, 'x' | 'y' | 'size'>) => {
     if (!screen) return;
+    if (
+      settings.needle &&
+      !project.variables.some(
+        (variable) =>
+          variable.name === settings.needle?.variable &&
+          variable.category !== 'token' &&
+          ['integer', 'float'].includes(variable.type),
+      )
+    )
+      throw new Error('Choose an existing numeric variable for the needle.');
     let anchor = screen.elements.find((item) => item.id === selected);
     while (anchor && !anchor.frameShape && anchor.parentId)
       anchor = screen.elements.find((item) => item.id === anchor?.parentId);
@@ -1320,7 +1330,11 @@ function Editor() {
         onZoom={state.setZoom}
       />
       {showGaugeScale && (
-        <GaugeScaleDialog onClose={() => setShowGaugeScale(false)} onCreate={addGaugeScale} />
+        <GaugeScaleDialog
+          onClose={() => setShowGaugeScale(false)}
+          onCreate={addGaugeScale}
+          variables={project.variables}
+        />
       )}
       {showLibrary && (
         <ProjectLibrary

@@ -4,6 +4,42 @@ import { generateLvgl } from '../../../../src/application/compiler/lvgl/exporter
 import { starterProject } from '../../../../src/application/project/schema';
 
 describe('editable gauge scale preset', () => {
+  it('creates a bound editable needle that maps the scale and warning zone', () => {
+    let n = 0;
+    const layers = createGaugeScale(
+      {
+        x: 20,
+        y: 30,
+        size: 240,
+        min: 0,
+        max: 100,
+        divisions: 4,
+        startAngle: 135,
+        endAngle: 405,
+        tickColor: '#ffffff',
+        labelColor: '#ffffff',
+        warningZone: { start: 80, end: 100, color: '#ff0000' },
+        needle: { variable: 'level', color: '#ffffff', useWarningZone: true },
+      },
+      () => `layer-${++n}`,
+    );
+    const needle = layers.find((item) => item.name === 'Needle')!;
+    expect(needle).toMatchObject({
+      type: 'line',
+      parentId: layers[0].id,
+      variable: 'level',
+      x: 140,
+      y: 150,
+      rotation: 0,
+      bindingMap: { inputMin: 0, inputMax: 100, outputMin: 135, outputMax: 405, clamp: true },
+      valueThreshold: { at: 80, color: '#ff0000' },
+    });
+    const project = structuredClone(starterProject);
+    project.screens[0].elements = layers;
+    const source = generateLvgl(project).files['visualvgl_ui.c'];
+    expect(source).toContain('lv_obj_set_style_transform_rotation');
+    expect(source).toContain('lv_obj_set_style_line_color(binding_screen_1_');
+  });
   it('builds a grouped scale with individual editable ticks and labels that exports', () => {
     let next = 0;
     const layers = createGaugeScale(
