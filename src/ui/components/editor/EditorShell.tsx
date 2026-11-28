@@ -1,5 +1,6 @@
 'use client';
 import { downloadText } from '@/ui/utils/download';
+import { convertWheelToLayers } from '@/application/features/widgets/convertWheel';
 import { ColorField } from '../controls/ColorField';
 import {
   applyBooleanOperation,
@@ -204,69 +205,22 @@ function Editor() {
   };
   const detachWheel = () => {
     if (!element || element.type !== 'carousel' || !screen) return;
-    const items = element.carouselItems?.length
-        ? element.carouselItems
-        : ['Drive', 'Comfort', 'Display', 'Sound', 'System'],
-      value = element.variable
-        ? Number(project.variables.find((v) => v.name === element.variable)?.value ?? 0)
-        : 0,
-      selectedIndex = Math.max(0, Math.min(items.length - 1, Math.round(value))),
-      spacing = element.carouselItemSpacing ?? 38,
-      scaleFalloff = element.carouselScaleFalloff ?? 0.16,
-      opacityFalloff = element.carouselOpacityFalloff ?? 0.28;
-    const group: Element = {
-      ...element,
-      type: 'group',
-      fill: '#00000000',
-      stroke: '#00000000',
-      variable: undefined,
-      interactions: undefined,
-    };
-    const background: Element = {
-      ...element,
-      id: uid(),
-      name: 'Background',
-      type: 'rect',
-      parentId: group.id,
-      variable: undefined,
-      interactions: undefined,
-    };
-    const labels: Element[] = items.map((text, index) => {
-      const distance = index - selectedIndex,
-        scale = Math.max(0.55, 1 - Math.abs(distance) * scaleFalloff);
-      return {
-        ...element,
-        id: uid(),
-        name: `Item ${index + 1} · ${text}`,
-        type: 'text',
-        parentId: group.id,
-        x: element.x,
-        y: Math.round(element.y + element.h / 2 + distance * spacing - 16),
-        w: element.w,
-        h: 32,
-        text,
-        fontSize: Math.round(element.fontSize * scale),
-        opacity: element.opacity * Math.max(0.16, 1 - Math.abs(distance) * opacityFalloff),
-        fill: index === selectedIndex ? element.fill : '#e8ece7',
-        stroke: '#00000000',
-        variable: undefined,
-        interactions: undefined,
-      };
-    });
+    const value = element.variable
+      ? Number(project.variables.find((v) => v.name === element.variable)?.value ?? 0)
+      : 0;
+    const layers = convertWheelToLayers(element, value, uid);
     state.mutate((p) => ({
       ...p,
       screens: p.screens.map((page) =>
         page.id === screenId
           ? {
               ...page,
-              elements: page.elements.flatMap((item) =>
-                item.id === element.id ? [group, background, ...labels] : [item],
-              ),
+              elements: page.elements.flatMap((item) => (item.id === element.id ? layers : [item])),
             }
           : page,
       ),
     }));
-    state.select(group.id);
+    state.select(element.id);
   };
   const addGaugeScale = (settings: Omit<GaugeScaleOptions, 'x' | 'y' | 'size'>) => {
     if (!screen) return;

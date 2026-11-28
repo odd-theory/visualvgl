@@ -495,12 +495,19 @@ export function EditorInspector({
                 <button
                   className="pill-btn"
                   style={{ width: '100%', justifyContent: 'center', marginBottom: 8 }}
+                  disabled={
+                    !!(
+                      element.componentId ||
+                      element.componentInstanceId ||
+                      element.componentSourceId
+                    )
+                  }
                   onClick={async () => {
                     if (
                       await dialog.confirm({
                         title: 'Convert wheel to layers?',
                         message:
-                          'Scrolling, binding, and interactions will be removed. Undo restores the wheel.',
+                          'Scrolling, binding, and value-changed interactions will be removed. Other interactions remain on the group. Undo restores the wheel.',
                         confirmLabel: 'Convert to layers',
                       })
                     )
@@ -509,6 +516,13 @@ export function EditorInspector({
                 >
                   Convert to editable layers
                 </button>
+                {(element.componentId ||
+                  element.componentInstanceId ||
+                  element.componentSourceId) && (
+                  <span className="field-label">
+                    Detach the component instance before converting this wheel.
+                  </span>
+                )}
                 <label className="field-label">Items · one per line</label>
                 <textarea
                   className="field"
