@@ -200,6 +200,7 @@ export function generateLvgl(project: Project) {
     }
   };
   let usesTimer = false;
+  const hardwareFlows: { screen: string; name: string; fn: string }[] = [];
   const emitFlow = (
     flow: Interaction,
     index: number,
@@ -213,6 +214,16 @@ export function generateLvgl(project: Project) {
     if (!body.length) {
       if (flow.actions.length === 0)
         warnings.push(`Interaction ${flow.id} on ${element.name} has no actions.`);
+      return;
+    }
+    if (flow.trigger === 'hardwareEvent') {
+      callbackDeclarations.push(`static void ${fn}(void);`);
+      callbackDefinitions.push(
+        `static void ${fn}(void) {`,
+        ...body.map((line) => `    ${line}`),
+        '}',
+      );
+      hardwareFlows.push({ screen: sn, name: flow.eventName ?? 'button_a', fn });
       return;
     }
     if (flow.trigger === 'timer') {
@@ -278,7 +289,10 @@ export function generateLvgl(project: Project) {
         element.visible ||
         visibilityTargets.has(element.id) ||
         !!element.interactions?.some(
-          (flow) => flow.trigger === 'screenLoaded' || flow.trigger === 'timer',
+          (flow) =>
+            flow.trigger === 'screenLoaded' ||
+            flow.trigger === 'timer' ||
+            flow.trigger === 'hardwareEvent',
         )
       );
     });
@@ -938,6 +952,20 @@ export function generateLvgl(project: Project) {
     );
   }
   if (callbackDefinitions.length) c.push('', ...callbackDefinitions);
+  c.push(
+    'void visualvgl_dispatch_hardware_event(const char * name) {',
+    '    if (!name) return;',
+    ...(hardwareFlows.length
+      ? [
+          '    lv_obj_t * active = lv_screen_active();',
+          ...hardwareFlows.map(
+            (flow) =>
+              `    if (active == screen_${flow.screen} && strcmp(name, ${cString(flow.name)}) == 0) ${flow.fn}();`,
+          ),
+        ]
+      : []),
+    '}',
+  );
   const first =
     project.screens.find((screen) => screen.id === project.startScreenId) || project.screens[0];
   c.push(
@@ -958,6 +986,7 @@ export function generateLvgl(project: Project) {
       `${textVariable(variable) ? 'bool' : 'void'} visualvgl_set_${id(variable.name)}(${variableType(variable)} value);`,
       `void visualvgl_refresh_${id(variable.name)}(${variableType(variable)} value);`,
     ]),
+    'void visualvgl_dispatch_hardware_event(const char * name);',
     'void visualvgl_invoke_callback(const char * name);',
     'void visualvgl_play_sound(const char * asset_id);',
     'void visualvgl_gpio_write(uint32_t pin, bool value);',
@@ -1012,7 +1041,7 @@ export function generateLvgl(project: Project) {
       ];
     }),
   ];
-  const readme = `# ${project.name}\n\nGenerated for LVGL 9.2.2. Add the C, header, and integration files to your application and call visualvgl_init() after display initialization.\n\nDisplay: ${project.display.width}x${project.display.height}, ${project.display.shape}, ${project.display.colorDepth}-bit.\n\nRuntime variable accessors use bool, int32_t, double, or const char * according to the declared type. Text and enum setters copy at most 255 UTF-8 bytes and return false for values that do not fit; enum setters also reject undeclared options. Numeric setters clamp values to their declared minimum and maximum; float setters ignore non-finite values. Call setters on the LVGL thread, or use your application’s LVGL locking mechanism. Implement the declared visualvgl_invoke_callback, visualvgl_play_sound, visualvgl_gpio_write, and visualvgl_emit_hardware_event hooks for target hardware. Unsupported features are listed as export warnings.\n`;
+  const readme = `# ${project.name}\n\nGenerated for LVGL 9.2.2. Add the C, header, and integration files to your application and call visualvgl_init() after display initialization.\n\nDisplay: ${project.display.width}x${project.display.height}, ${project.display.shape}, ${project.display.colorDepth}-bit.\n\nRuntime variable accessors use bool, int32_t, double, or const char * according to the declared type. Text and enum setters copy at most 255 UTF-8 bytes and return false for values that do not fit; enum setters also reject undeclared options. Numeric setters clamp values to their declared minimum and maximum; float setters ignore non-finite values. Call visualvgl_dispatch_hardware_event(name) to deliver a named input event to the active screen. Call setters and event dispatch on the LVGL thread, or use your application’s LVGL locking mechanism. Implement the declared visualvgl_invoke_callback, visualvgl_play_sound, visualvgl_gpio_write, and visualvgl_emit_hardware_event hooks for target hardware. Unsupported features are listed as export warnings.\n`;
   return {
     files: {
       'visualvgl_ui.c': c.join('\n'),

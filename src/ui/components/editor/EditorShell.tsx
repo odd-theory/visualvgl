@@ -3,6 +3,7 @@ import { downloadText } from '@/ui/utils/download';
 import { ColorField } from '../controls/ColorField';
 import { EditorStatusBar } from './EditorStatusBar';
 import { EditorInspector } from './EditorInspector';
+import { HardwareEventControls } from './HardwareEventControls';
 import { EditorElementLibrary } from './EditorElementLibrary';
 import { EditorLayers } from './EditorLayers';
 import { usePreviewLifecycle } from '@/application/hooks/usePreviewLifecycle';
@@ -1401,7 +1402,7 @@ function Editor() {
               <Plus size={14} /> Add display frame
             </button>
           )}
-          {preview && inspectorTab === 'design' && (
+          {preview && (
             <>
               <div className="preview-bar">SIMULATION · {screen?.name}</div>
               {simPanel && (
@@ -1449,6 +1450,7 @@ function Editor() {
                         )}
                       </div>
                     ))}
+                  <HardwareEventControls />
                   {state.runtimeDiagnostics.length > 0 && (
                     <div className="diagnostics" role="status">
                       <strong>Simulation issues</strong>

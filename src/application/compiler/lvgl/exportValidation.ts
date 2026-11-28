@@ -107,7 +107,10 @@ export function validateExport(project: Project): ExportDiagnostic[] {
         fail('invalid-size', 'Width and height must be positive.');
       if (
         element.interactions?.some(
-          (flow) => flow.trigger === 'screenLoaded' || flow.trigger === 'timer',
+          (flow) =>
+            flow.trigger === 'screenLoaded' ||
+            flow.trigger === 'timer' ||
+            flow.trigger === 'hardwareEvent',
         )
       ) {
         let parent = element.parentId
@@ -117,7 +120,7 @@ export function validateExport(project: Project): ExportDiagnostic[] {
           if (!parent.visible) {
             fail(
               'unsupported-lifecycle-parent',
-              'Screen-loaded and timer interactions under a hidden group cannot be exported yet. Move the interaction to a standalone layer.',
+              'Screen-loaded, timer and hardware interactions under a hidden group cannot be exported yet. Move the interaction to a standalone layer.',
             );
             break;
           }
@@ -209,9 +212,15 @@ export function validateExport(project: Project): ExportDiagnostic[] {
             'focus',
             'screenLoaded',
             'timer',
+            'hardwareEvent',
           ].includes(flow.trigger)
         )
           fail('unsupported-trigger', `Trigger ${flow.trigger} cannot be exported.`);
+        if (flow.trigger === 'hardwareEvent' && !validText(flow.eventName ?? 'button_a'))
+          fail(
+            'invalid-event-name',
+            'Hardware event names must contain no null character and at most 255 UTF-8 bytes.',
+          );
         for (const condition of flow.conditions) {
           const variable = variables.get(condition.variable);
           if (

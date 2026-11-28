@@ -26,7 +26,7 @@ function guidance(item: ExportDiagnostic): string | undefined {
     case 'missing-target':
       return 'Choose an existing target in the interaction editor.';
     case 'unsupported-lifecycle-parent':
-      return 'Move the screen-loaded or timer interaction to a layer outside the hidden group.';
+      return 'Move the screen-loaded, timer or hardware interaction to a layer outside the hidden group.';
     case 'unsupported-visibility':
       return 'Target a standalone, exportable layer instead of a group or grouped layer.';
     case 'invalid-mapping':

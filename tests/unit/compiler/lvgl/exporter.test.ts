@@ -416,6 +416,22 @@ describe('LVGL source export', () => {
     expect(output.files['visualvgl_ui.c']).toContain('lv_button_create');
     expect(output.files['visualvgl_ui.c']).toContain('lv_screen_load(screen_settings)');
   });
+  it('exports named hardware input dispatch for the active screen', () => {
+    const project = structuredClone(starterProject),
+      label = project.screens[0].elements[0];
+    label.interactions = [
+      {
+        id: 'input',
+        trigger: 'hardwareEvent',
+        eventName: 'button_a',
+        conditions: [],
+        actions: [{ type: 'setVariable', variable: 'level', value: 20 }],
+      },
+    ];
+    const result = generateLvgl(project);
+    expect(result.files['visualvgl_ui.h']).toContain('visualvgl_dispatch_hardware_event');
+    expect(result.files['visualvgl_ui.c']).toContain('strcmp(name, "button_a")');
+  });
   it('emits timers that start and stop with their screen', () => {
     const project = structuredClone(starterProject),
       label = project.screens[0].elements[0];

@@ -7,7 +7,7 @@ describe('export preflight', () => {
     const project = structuredClone(starterProject),
       arc = project.screens[0].elements.find((item) => item.type === 'arc')!;
     arc.variable = 'missing';
-    arc.interactions = [{ id: 'f', trigger: 'hardwareEvent', conditions: [], actions: [] }];
+    arc.interactions = [{ id: 'f', trigger: 'variableChanged', conditions: [], actions: [] }];
     const diagnostics = validateExport(project);
     expect(diagnostics.map((item) => item.code)).toEqual(
       expect.arrayContaining(['missing-binding', 'unsupported-trigger']),

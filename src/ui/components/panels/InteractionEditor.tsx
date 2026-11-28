@@ -152,6 +152,20 @@ export function InteractionEditor({ element, project, screenId, onChange }: Prop
               <Trash2 size={12} />
             </button>
           </div>
+          {flow.trigger === 'hardwareEvent' && (
+            <label className="field-label">
+              Hardware event name
+              <input
+                className="field small-field"
+                aria-label="Hardware event name"
+                maxLength={128}
+                value={flow.eventName ?? 'button_a'}
+                onChange={(event) =>
+                  update(index, { ...flow, eventName: event.target.value || undefined })
+                }
+              />
+            </label>
+          )}
           {flow.trigger === 'timer' && (
             <label className="field-label">
               Interval (ms)

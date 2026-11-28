@@ -202,6 +202,13 @@ try {
         actions: [{ type: 'setVariable', variable: 'timer_value', value: 42 }],
       },
       {
+        id: 'hardware-flow',
+        trigger: 'hardwareEvent',
+        eventName: 'button_a',
+        conditions: [],
+        actions: [{ type: 'toggleVariable', variable: 'enabled' }],
+      },
+      {
         id: 'label-tap',
         trigger: 'tap',
         conditions: [],
@@ -390,6 +397,10 @@ int main(void) {
     touch_state = LV_INDEV_STATE_RELEASED;
     lv_indev_read(touch);
     assert(!visualvgl_get_enabled());
+    visualvgl_dispatch_hardware_event("other");
+    assert(!visualvgl_get_enabled());
+    visualvgl_dispatch_hardware_event("button_a");
+    assert(visualvgl_get_enabled());
     assert(visualvgl_get_timer_value() == 0);
     lv_tick_inc(1000);
     lv_timer_handler();
@@ -411,6 +422,8 @@ int main(void) {
     assert(strcmp(lv_label_get_text(message), "Parked") == 0);
     assert(!lv_obj_has_flag(title, LV_OBJ_FLAG_HIDDEN));
     assert(lv_screen_active() != initial);
+    visualvgl_dispatch_hardware_event("button_a");
+    assert(visualvgl_get_enabled());
     visualvgl_set_timer_value(0);
     lv_tick_inc(2000);
     lv_timer_handler();

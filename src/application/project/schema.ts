@@ -43,6 +43,7 @@ export const InteractionSchema = z.object({
   id: z.string(),
   trigger: InteractionTriggerSchema,
   intervalMs: z.number().int().min(10).max(86400000).optional(),
+  eventName: z.string().min(1).max(128).optional(),
   conditions: z.array(InteractionConditionSchema).default([]),
   actions: z.array(InteractionActionSchema).default([]),
 });
