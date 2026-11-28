@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { starterProject } from '../../../../src/application/project/schema';
 import {
+  addImportedComponent,
   createComponentFromSelection,
   detachComponent,
   detachComponentInstance,
@@ -92,6 +93,24 @@ describe('component resolution', () => {
       instance.find((item) => item.id !== instance[0].id && item.type === 'text')?.parentId,
     ).toBe(groupInstance.id);
     expect(instance.find((item) => item.type === 'text')?.x).toBe(210);
+  });
+  it('imports a colliding component as a separate definition without changing existing instances', () => {
+    const project = structuredClone(starterProject),
+      base = project.screens[0].elements[0],
+      existing = { id: 'c', name: 'Control', element: { ...base, id: 'root' }, properties: {} };
+    project.components = [existing];
+    project.screens[0].elements[0].componentId = 'c';
+    const next = addImportedComponent(
+      project,
+      { ...existing, element: { ...existing.element, fill: '#abcdef' } },
+      () => 'new-id',
+    );
+    expect(next.components).toHaveLength(2);
+    expect(next.components[0]).toEqual(existing);
+    expect(next.components[1]).toMatchObject({ id: 'new-id', name: 'Control (imported)' });
+    expect(resolveComponentElement(next, next.screens[0].elements[0]).fill).toBe(
+      existing.element.fill,
+    );
   });
   it('updates a definition from a nested layer instance and preserves peer edits', () => {
     const project = structuredClone(starterProject),

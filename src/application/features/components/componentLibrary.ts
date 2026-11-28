@@ -248,6 +248,30 @@ export function propagateComponentChildren(
   };
 }
 
+/** Add an imported definition without changing components already used by a document. */
+export function addImportedComponent(
+  project: Project,
+  component: Project['components'][number],
+  makeId: () => string,
+): Project {
+  if (!project.components.some((item) => item.id === component.id))
+    return { ...project, components: [...project.components, component] };
+  const id = makeId();
+  if (project.components.some((item) => item.id === id))
+    throw new Error('Could not create a unique component ID. Try importing again.');
+  const usedNames = new Set(project.components.map((item) => item.name.toLowerCase()));
+  let name = `${component.name} (imported)`,
+    index = 2;
+  while (usedNames.has(name.toLowerCase())) name = `${component.name} (imported ${index++})`;
+  return {
+    ...project,
+    components: [
+      ...project.components,
+      { ...component, id, name, element: { ...component.element, name } },
+    ],
+  };
+}
+
 /** Update a component definition from an editable instance and reconcile its peers. */
 export function updateComponentFromInstance(
   project: Project,

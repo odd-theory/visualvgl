@@ -27,6 +27,7 @@ import {
 } from '@/application/features/prototype/targets';
 import { AppDialogProvider, useAppDialog } from '../dialogs/AppDialog';
 import {
+  addImportedComponent,
   createComponentFromSelection,
   detachComponentInstance,
   instantiateComponent,
@@ -275,10 +276,7 @@ function Editor() {
     reader.onload = () => {
       try {
         const component = ComponentSchema.parse(JSON.parse(String(reader.result)));
-        state.mutate((p) => ({
-          ...p,
-          components: [...p.components.filter((c) => c.id !== component.id), component],
-        }));
+        state.mutate((p) => addImportedComponent(p, component, uid));
       } catch {
         void dialog.notice({
           title: 'Invalid component file',
