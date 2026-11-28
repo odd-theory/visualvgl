@@ -751,7 +751,10 @@ export function generateLvgl(project: Project) {
         warnings.push(
           `${element.fillGradient.type} gradient on ${element.name} is not emitted by the LVGL 9.2.2 compiler; solid fallback color is used.`,
         );
-      if (element.rotation !== 0)
+      const nativeRotation = ['rect', 'circle', 'button', 'switch', 'slider', 'arc'].includes(
+        element.type,
+      );
+      if (element.rotation !== 0 && !nativeRotation)
         warnings.push(`Rotation on ${element.name} is not included in the current export.`);
       if (
         !['arc', 'line', 'polygon', 'rect', 'button', 'circle'].includes(element.type) &&
@@ -1121,6 +1124,16 @@ export function generateLvgl(project: Project) {
         );
       }
       if (gradient) emitGradient(en, element, gradient, element.opacity);
+      if (nativeRotation && element.rotation !== 0) {
+        c.push(
+          `    lv_obj_set_style_transform_pivot_x(${en}, ${Math.round(element.w / 2)}, LV_PART_MAIN);`,
+          `    lv_obj_set_style_transform_pivot_y(${en}, ${Math.round(element.h / 2)}, LV_PART_MAIN);`,
+          `    lv_obj_set_style_transform_rotation(${en}, ${Math.round((element.rotation % 360) * 10)}, LV_PART_MAIN);`,
+        );
+        warnings.push(
+          `Rotation on ${element.name} uses an LVGL object transform rounded to tenths of a degree; verify target transform support and input hit testing.`,
+        );
+      }
       if (live) c.push(`    ${ref} = ${en};`);
       if (visibilityTargets.has(element.id))
         c.push(`    ${visibilityTargets.get(element.id)} = ${en};`);

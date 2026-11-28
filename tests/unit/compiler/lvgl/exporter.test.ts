@@ -3,6 +3,32 @@ import { generateLvgl } from '../../../../src/application/compiler/lvgl/exporter
 import { starterProject } from '../../../../src/application/project/schema';
 
 describe('LVGL source export', () => {
+  it('exports supported native-object rotation with an explicit transform warning', () => {
+    const project = structuredClone(starterProject);
+    const base = project.screens[0].elements[0];
+    project.screens[0].elements.push({
+      ...base,
+      id: 'rotated',
+      name: 'Rotated',
+      type: 'rect',
+      w: 80,
+      h: 20,
+      rotation: 45.06,
+    });
+    const output = generateLvgl(project);
+    expect(output.files['visualvgl_ui.c']).toContain(
+      'lv_obj_set_style_transform_pivot_x(rotated, 40, LV_PART_MAIN)',
+    );
+    expect(output.files['visualvgl_ui.c']).toContain(
+      'lv_obj_set_style_transform_pivot_y(rotated, 10, LV_PART_MAIN)',
+    );
+    expect(output.files['visualvgl_ui.c']).toContain(
+      'lv_obj_set_style_transform_rotation(rotated, 451, LV_PART_MAIN)',
+    );
+    expect(
+      output.warnings.some((warning) => warning.includes('verify target transform support')),
+    ).toBe(true);
+  });
   it('exports supported nested frame gradients and reports unsupported gradients', () => {
     const project = structuredClone(starterProject);
     const base = project.screens[0].elements[0];

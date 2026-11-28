@@ -48,6 +48,21 @@ try {
     ],
   });
   project.screens[0].elements.push({
+    ...project.screens[0].elements[0],
+    id: 'rotated-rectangle',
+    name: 'Rotated rectangle',
+    type: 'rect',
+    x: 230,
+    y: 400,
+    w: 60,
+    h: 20,
+    radius: 0,
+    rotation: 90,
+    fill: '#00ffff',
+    stroke: '#00000000',
+    visible: true,
+  });
+  project.screens[0].elements.push({
     id: 'compile-line',
     name: 'Compile line',
     type: 'line',
@@ -697,6 +712,7 @@ int main(void) {
     assert(pixels[410 * 480 + 120] == lv_color_to_u16(lv_color_hex(0x0000FF)));
     assert((pixels[410 * 480 + 155] & 0xF800) > (pixels[410 * 480 + 205] & 0xF800));
     assert((pixels[410 * 480 + 205] & 0x001F) > (pixels[410 * 480 + 155] & 0x001F));
+    assert(pixels[430 * 480 + 260] == lv_color_to_u16(lv_color_hex(0x00FFFF)));
     lv_obj_t * initial = lv_screen_active();
     lv_obj_t * arc = find_class(initial, &lv_arc_class);
     lv_obj_t * slider = find_class(initial, &lv_slider_class);
