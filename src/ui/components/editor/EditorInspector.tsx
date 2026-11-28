@@ -7,7 +7,7 @@ import type { Element, Project } from '@/application/project/schema';
 import type { DrawTool } from '@/application/types/editor';
 import { resolveComponentElement } from '@/application/features/components/componentLibrary';
 import { findPrototypeTarget } from '@/application/features/prototype/targets';
-import { pathFromNodes } from '@/application/features/canvas/geometry';
+import { pathFromNodes, reversePathNodes } from '@/application/features/canvas/geometry';
 import { useAppDialog } from '../dialogs/AppDialog';
 import { NumberScrub } from '../controls/NumberScrub';
 import { ColorField } from '../controls/ColorField';
@@ -113,6 +113,18 @@ export function EditorInspector({
                     Close path
                   </label>
                 </div>
+                {element.pathNodes && element.pathNodes.length > 1 && (
+                  <button
+                    className="pill-btn"
+                    onClick={() => {
+                      const nodes = reversePathNodes(element.pathNodes!);
+                      change({ pathNodes: nodes, pathData: pathFromNodes(nodes, element.closed) });
+                      setTool('select');
+                    }}
+                  >
+                    Reverse path direction
+                  </button>
+                )}
                 <label className="field-label">SVG path data</label>
                 <textarea
                   className="field"

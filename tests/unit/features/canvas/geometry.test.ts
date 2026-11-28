@@ -9,6 +9,7 @@ import {
   moveSelectionMembers,
   nodesFromPolyline,
   pathFromNodes,
+  reversePathNodes,
   setNodeHandleMode,
   transformElement,
 } from '../../../../src/application/features/canvas/geometry';
@@ -18,6 +19,16 @@ const element = () =>
   structuredClone(starterProject.screens[0].elements.find((e) => e.type === 'button')!);
 
 describe('vector geometry', () => {
+  it('reverses path direction without changing Bézier control points', () => {
+    const nodes = [
+      { x: 0, y: 0, inX: -2, inY: 0, outX: 3, outY: 8, smooth: false },
+      { x: 10, y: 5, inX: 8, inY: 9, outX: 14, outY: 2, smooth: true },
+    ];
+    const reversed = reversePathNodes(nodes);
+    expect(pathFromNodes(reversed)).toBe('M 10 5 C 8 9 3 8 0 0');
+    expect(reversePathNodes(reversed)).toEqual(nodes);
+    expect(pathFromNodes(reversePathNodes(reversed), true)).toBe(pathFromNodes(nodes, true));
+  });
   it('supports independent and angle-snapped Bézier handles', () => {
     const node = { x: 10, y: 20, inX: 5, inY: 20, outX: 15, outY: 20, smooth: true };
     expect(movePathHandle(node, 'out', { x: 20, y: 25 }, { breakPair: true })).toEqual({

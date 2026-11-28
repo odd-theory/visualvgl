@@ -107,6 +107,17 @@ export function nodesFromPolyline(points: Point[]): PathNode[] {
 }
 
 export type HandleMode = 'corner' | 'aligned' | 'mirrored';
+/** Reverse a path without changing its shape, including its Bézier tangents. */
+export function reversePathNodes(nodes: PathNode[]): PathNode[] {
+  return [...nodes].reverse().map((node) => ({
+    ...node,
+    inX: node.outX,
+    inY: node.outY,
+    outX: node.inX,
+    outY: node.inY,
+  }));
+}
+
 /** Set the relationship between a node's handles without moving its anchor. */
 export function setNodeHandleMode(node: PathNode, mode: HandleMode): PathNode {
   const result = { ...node, handleMode: mode, smooth: mode !== 'corner' };
