@@ -1,5 +1,6 @@
 import {isDeviceScreen,type Element,type Project,type InteractionAction} from './model';
 import {subtreeIds} from './documentTree';
+import {resolveComponentElement} from './components';
 
 export type PrototypeTarget={pageId:string;frameId?:string;name:string;frame?:Element};
 /** Enumerate explicit device frames and legacy page screens independently of editor pages. */
@@ -39,7 +40,15 @@ export function lowerPrototypeProject(project:Project,strict=true):Project{
   const members=frameMembers(project,target),memberIds=new Set(members.map(item=>item.id));
   return {id:ids.get(key(target.pageId,target.frameId))!,name:`${target.name} · ${index+1}`,background:frame.fill,prototypeWidth:frame.w,prototypeHeight:frame.h,prototypeShape:frame.frameShape,prototypePosition:frame.prototypePosition,elements:members.map(item=>({...item,x:item.x-frame.x,y:item.y-frame.y,parentId:item.parentId&&memberIds.has(item.parentId)?item.parentId:undefined}))};
  });
- const loweredScreens=screens.map(page=>({...page,elements:page.elements.map(item=>{const original=item.action&&!(item.interactions||[]).some(flow=>flow.trigger==='tap')?project.screens.find(candidate=>candidate.name===item.action):undefined;const target=original?findPrototypeTarget(project,original.id):undefined;if(strict&&original&&!target)throw new Error(`Navigation target ${item.action} is missing or ambiguous.`);const loweredName=target?screens.find(candidate=>candidate.id===ids.get(key(target.pageId,target.frameId)))?.name:undefined;return {...item,action:loweredName||item.action,interactions:item.interactions?.map(flow=>({...flow,actions:flow.actions.map(lowerAction)}))}})}));
+ const loweredScreens=screens.map(page=>({...page,elements:page.elements.map(item=>{
+  if(strict&&item.componentId&&!project.components.some(component=>component.id===item.componentId))throw new Error(`Component definition ${item.componentId} does not exist.`);
+  // Resolve before lowering so actions inherited from a component are translated too.
+  const resolved=resolveComponentElement(project,item);
+  const original=resolved.action&&!(resolved.interactions||[]).some(flow=>flow.trigger==='tap')?project.screens.find(candidate=>candidate.name===resolved.action):undefined;
+  const target=original?findPrototypeTarget(project,original.id):undefined;if(strict&&original&&!target)throw new Error(`Navigation target ${resolved.action} is missing or ambiguous.`);
+  const loweredName=target?screens.find(candidate=>candidate.id===ids.get(key(target.pageId,target.frameId)))?.name:undefined;
+  return {...resolved,designOnly:item.designOnly,componentSourceId:item.componentSourceId,componentInstanceId:item.componentInstanceId,componentId:undefined,overrides:undefined,action:loweredName||resolved.action,interactions:resolved.interactions?.map(flow=>({...flow,actions:flow.actions.map(lowerAction)}))};
+ })}));
  const first=project.startScreenId?findPrototypeTarget(project,project.startScreenId,project.startFrameId):undefined;if(strict&&project.startFrameId&&!first)throw new Error('The starting frame is missing or no longer a device screen.');
  return {...project,screens:loweredScreens,startFrameId:undefined,startScreenId:first?ids.get(key(first.pageId,first.frameId)):loweredScreens[0]?.id};
 }
