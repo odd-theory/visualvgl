@@ -1027,6 +1027,7 @@ export function generateLvgl(project: Project) {
           `    lv_obj_set_pos(${en}, ${Math.round(element.x)}, ${Math.round(element.y)});`,
           `    lv_obj_remove_style(${en}, NULL, LV_PART_KNOB);`,
           `    lv_obj_remove_flag(${en}, LV_OBJ_FLAG_CLICKABLE);`,
+          `    lv_obj_set_style_opa(${en}, ${Math.round(element.opacity * 255)}, LV_PART_MAIN);`,
           `    lv_arc_set_bg_angles(${en}, ${Math.round(start)}, ${Math.round(end)});`,
           `    lv_arc_set_range(${en}, ${Math.round(min)}, ${Math.round(max)});`,
           `    lv_arc_set_value(${en}, ${element.variable ? `(int32_t)(${mapped(`visualvgl_get_${id(element.variable)}()`)})` : `${Math.round(min)}`});`,
@@ -1036,7 +1037,6 @@ export function generateLvgl(project: Project) {
           `    lv_obj_set_style_arc_width(${en}, ${width}, LV_PART_INDICATOR);`,
           `    lv_obj_set_style_arc_rounded(${en}, ${element.arcCap !== 'butt' ? 'true' : 'false'}, LV_PART_MAIN);`,
           `    lv_obj_set_style_arc_rounded(${en}, ${element.arcCap !== 'butt' ? 'true' : 'false'}, LV_PART_INDICATOR);`,
-          `    lv_obj_set_style_arc_opa(${en}, ${Math.round(element.opacity * 255)}, LV_PART_INDICATOR);`,
         );
         if (!Number.isInteger(start) || !Number.isInteger(end))
           warnings.push(`Arc angles on ${element.name} are rounded to whole degrees by LVGL.`);

@@ -3,6 +3,15 @@ import { generateLvgl } from '../../../../src/application/compiler/lvgl/exporter
 import { starterProject } from '../../../../src/application/project/schema';
 
 describe('LVGL source export', () => {
+  it('applies arc opacity to the track, indicator and optional value label', () => {
+    const project = structuredClone(starterProject);
+    const arc = project.screens[0].elements.find((item) => item.type === 'arc')!;
+    arc.opacity = 0.5;
+    arc.arcShowValue = true;
+    const source = generateLvgl(project).files['visualvgl_ui.c'];
+    expect(source).toContain('lv_obj_set_style_opa(progress_arc, 128, LV_PART_MAIN)');
+    expect(source).not.toContain('lv_obj_set_style_arc_opa(progress_arc, 128, LV_PART_INDICATOR)');
+  });
   it('makes layers with focus flows focusable in LVGL', () => {
     const project = structuredClone(starterProject);
     const label = project.screens[0].elements.find((item) => item.type === 'text')!;

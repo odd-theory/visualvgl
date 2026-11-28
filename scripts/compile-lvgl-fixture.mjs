@@ -150,6 +150,7 @@ try {
   project.screens[0].elements[0].visible = false;
   const compileArc = project.screens[0].elements.find((element) => element.type === 'arc');
   Object.assign(compileArc, {
+    opacity: 0.5,
     bindingMap: { inputMin: 0, inputMax: 100, outputMin: 0, outputMax: 8000, clamp: true },
     numberFormat: { decimals: 1, prefix: '', suffix: ' rpm' },
     arcStartAngle: 200,
@@ -657,6 +658,7 @@ int main(void) {
     lv_obj_t * button = find_class(initial, &lv_button_class);
     assert(arc && slider && button);
     assert(!lv_obj_has_flag(arc, LV_OBJ_FLAG_CLICKABLE));
+    assert(lv_obj_get_style_opa(arc, LV_PART_MAIN) == 128);
     assert(lv_obj_get_style_bg_opa(arc, LV_PART_KNOB) == LV_OPA_TRANSP);
     lv_obj_t * needle = find_line_at(initial, 347, 302);
     assert(needle);
