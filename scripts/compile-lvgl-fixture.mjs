@@ -289,6 +289,14 @@ try {
 #include <assert.h>
 #include <string.h>
 static unsigned gpio_calls;
+static lv_indev_state_t touch_state = LV_INDEV_STATE_RELEASED;
+static int32_t touch_x, touch_y;
+static void read_touch(lv_indev_t * indev, lv_indev_data_t * data) {
+    (void)indev;
+    data->point.x = touch_x;
+    data->point.y = touch_y;
+    data->state = touch_state;
+}
 static uint16_t draw_buffer[480 * 40];
 static uint16_t pixels[480 * 480];
 static void flush_display(lv_display_t * display, const lv_area_t * area, uint8_t * data) {
@@ -342,7 +350,21 @@ int main(void) {
     assert(title && message && lv_obj_has_flag(title, LV_OBJ_FLAG_HIDDEN));
     assert(lv_obj_has_flag(message, LV_OBJ_FLAG_CLICKABLE));
     assert(visualvgl_get_enabled());
-    assert(lv_obj_send_event(message, LV_EVENT_CLICKED, NULL) == LV_RESULT_OK);
+    lv_indev_t * touch = lv_indev_create();
+    assert(touch);
+    lv_indev_set_type(touch, LV_INDEV_TYPE_POINTER);
+    lv_indev_set_display(touch, display);
+    lv_indev_set_read_cb(touch, read_touch);
+    lv_obj_update_layout(initial);
+    lv_area_t message_area;
+    lv_obj_get_coords(message, &message_area);
+    touch_x = (message_area.x1 + message_area.x2) / 2;
+    touch_y = (message_area.y1 + message_area.y2) / 2;
+    touch_state = LV_INDEV_STATE_PRESSED;
+    lv_indev_read(touch);
+    lv_tick_inc(30);
+    touch_state = LV_INDEV_STATE_RELEASED;
+    lv_indev_read(touch);
     assert(!visualvgl_get_enabled());
     visualvgl_set_level(200);
     assert(visualvgl_get_level() == 100);
