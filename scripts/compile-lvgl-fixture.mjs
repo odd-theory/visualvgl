@@ -430,6 +430,7 @@ try {
     strokeWidth: 3,
     visible: true,
     variable: 'needle_angle',
+    valueThreshold: { at: 75, color: '#ff0000' },
     bindingMap: { inputMin: 0, inputMax: 100, outputMin: -90, outputMax: 90, clamp: true },
   });
   button.interactions[0].conditions.push({ variable: 'mode', operator: 'eq', value: 'Drive' });
@@ -823,10 +824,14 @@ int main(void) {
     lv_obj_t * needle = find_line_at(initial, 347, 302);
     assert(needle);
     assert(lv_obj_get_style_transform_rotation(needle, LV_PART_MAIN) == 0);
+    assert(lv_color_eq(lv_obj_get_style_line_color(needle, LV_PART_MAIN), lv_color_hex(0xFFFFFF)));
     visualvgl_set_needle_angle(100);
     assert(lv_obj_get_style_transform_rotation(needle, LV_PART_MAIN) == 900);
+    assert(lv_color_eq(lv_obj_get_style_line_color(needle, LV_PART_MAIN), lv_color_hex(0xFF0000)));
     lv_refr_now(display);
-    assert(pixels[380 * 480 + 350] == lv_color_to_u16(lv_color_hex(0xFFFFFF)));
+    assert(pixels[380 * 480 + 350] == lv_color_to_u16(lv_color_hex(0xFF0000)));
+    visualvgl_set_needle_angle(50);
+    assert(lv_color_eq(lv_obj_get_style_line_color(needle, LV_PART_MAIN), lv_color_hex(0xFFFFFF)));
     assert(find_label(initial, "100"));
     assert(find_label(initial, "rpm"));
     assert(lv_obj_get_style_radius(button, LV_PART_MAIN) == 8);

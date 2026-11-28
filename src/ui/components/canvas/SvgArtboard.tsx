@@ -10,6 +10,7 @@ import { mapNumeric, formatNumeric } from '@/application/features/simulation/num
 import { useEditor } from '@/application/state/store';
 import { dispatchPreviewInteraction } from '@/application/features/simulation/previewDispatch';
 import { swipeDirectionFromDelta } from '@/application/features/simulation/gestures';
+import { thresholdColor } from '@/application/features/gauges/threshold';
 import { Interaction, InteractionTrigger } from '@/application/project/schema';
 import {
   AlignmentGuide,
@@ -1078,7 +1079,11 @@ export function SvgArtboard({
         : undefined,
       tokenFill = typeof token === 'string' ? token : e.fill;
     const fill =
-      pressed === element.id && e.type === 'button' ? e.pressedFill || tokenFill : tokenFill;
+      pressed === element.id && e.type === 'button'
+        ? e.pressedFill || tokenFill
+        : ['text', 'arc'].includes(e.type)
+          ? thresholdColor(raw, e.valueThreshold, tokenFill)
+          : tokenFill;
     const base = {
       fill: e.fillGradient ? `url(#gradient-${e.id.replace(/[^a-zA-Z0-9_-]/g, '')})` : fill,
       stroke: e.stroke === '#00000000' ? 'none' : e.stroke,
@@ -1339,7 +1344,11 @@ export function SvgArtboard({
             : e.strokeStyle === 'dotted'
               ? `${e.strokeWidth} ${e.strokeWidth * 2}`
               : undefined,
-        color = e.stroke === '#00000000' ? e.fill : e.stroke;
+        color = thresholdColor(
+          raw,
+          e.valueThreshold,
+          e.stroke === '#00000000' ? tokenFill : e.stroke,
+        );
       const angle = typeof raw === 'number' ? mapNumeric(raw, e.bindingMap) : 0;
       return (
         <g transform={e.variable ? `rotate(${angle} ${x1} ${y1})` : undefined}>

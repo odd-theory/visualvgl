@@ -39,6 +39,7 @@ function rewriteProperties<T extends Record<string, unknown>>(
     if (!to) {
       result.bindingMap = undefined;
       result.numberFormat = undefined;
+      result.valueThreshold = undefined;
     }
   }
   if (properties.fillVariable === from) result.fillVariable = to;

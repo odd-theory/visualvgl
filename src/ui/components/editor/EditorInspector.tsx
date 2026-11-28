@@ -13,6 +13,7 @@ import { NumberScrub } from '../controls/NumberScrub';
 import { ColorField } from '../controls/ColorField';
 import { ColorTokenField } from '../controls/ColorTokenField';
 import { NumericBindingEditor } from '../controls/NumericBindingEditor';
+import { ThresholdEditor } from '../controls/ThresholdEditor';
 import { FillEditor } from '../controls/FillEditor';
 import { InteractionEditor } from '../panels/InteractionEditor';
 import { PrototypePanel } from '../panels/PrototypePanel';
@@ -426,7 +427,11 @@ export function EditorInspector({
                     change({
                       variable: e.target.value || undefined,
                       ...(!variable || !['integer', 'float'].includes(variable.type)
-                        ? { bindingMap: undefined, numberFormat: undefined }
+                        ? {
+                            bindingMap: undefined,
+                            numberFormat: undefined,
+                            valueThreshold: undefined,
+                          }
                         : {}),
                     });
                   }}
@@ -459,14 +464,24 @@ export function EditorInspector({
                     const variable = project.variables.find((v) => v.name === element.variable);
                     return variable &&
                       (variable.type === 'integer' || variable.type === 'float') ? (
-                      <NumericBindingEditor
-                        element={element}
-                        variable={variable}
-                        onChange={change}
-                        onStart={state.beginTransaction}
-                        onEnd={state.commitTransaction}
-                        onCancel={state.cancelTransaction}
-                      />
+                      <>
+                        <NumericBindingEditor
+                          element={element}
+                          variable={variable}
+                          onChange={change}
+                          onStart={state.beginTransaction}
+                          onEnd={state.commitTransaction}
+                          onCancel={state.cancelTransaction}
+                        />
+                        <ThresholdEditor
+                          element={element}
+                          variable={variable}
+                          onChange={change}
+                          onStart={state.beginTransaction}
+                          onEnd={state.commitTransaction}
+                          onCancel={state.cancelTransaction}
+                        />
+                      </>
                     ) : null;
                   })()}
               </div>

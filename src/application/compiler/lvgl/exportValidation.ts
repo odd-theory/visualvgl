@@ -153,6 +153,18 @@ export function validateExport(project: Project): ExportDiagnostic[] {
         )
           fail('invalid-mapping', 'Mapping ranges must have distinct endpoints.');
       }
+      if (element.valueThreshold) {
+        const variable = element.variable ? variables.get(element.variable) : undefined;
+        if (
+          !['arc', 'text', 'line'].includes(element.type) ||
+          !variable ||
+          !['integer', 'float'].includes(variable.type)
+        )
+          fail(
+            'unsupported-threshold',
+            'A color threshold requires an arc, line, or text bound to a numeric variable.',
+          );
+      }
       if (element.numberFormat) {
         const variable = element.variable ? variables.get(element.variable) : undefined;
         if (

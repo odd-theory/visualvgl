@@ -868,8 +868,7 @@ export function generateLvgl(project: Project) {
             element.name,
           );
       } else if (element.type === 'line') {
-        const lineStroke =
-          element.stroke === '#00000000' ? color(element.fill, element.name) : stroke;
+        const lineStroke = element.stroke === '#00000000' ? fill : stroke;
         const sx = element.lineStartX ?? 0,
           sy = element.lineStartY ?? 0,
           ex = element.lineEndX ?? element.w,
@@ -1183,6 +1182,23 @@ export function generateLvgl(project: Project) {
       if (gradient) emitGradient(en, element, gradient, element.opacity);
       if (nativeRotation && element.rotation !== 0) {
         emitRotation(en, element.w / 2, element.h / 2, element.rotation, element.name);
+      }
+      if (live && element.valueThreshold && ['arc', 'line', 'text'].includes(element.type)) {
+        const setter =
+          element.type === 'arc'
+            ? 'lv_obj_set_style_arc_color'
+            : element.type === 'line'
+              ? 'lv_obj_set_style_line_color'
+              : 'lv_obj_set_style_text_color';
+        const part = element.type === 'arc' ? 'LV_PART_INDICATOR' : 'LV_PART_MAIN';
+        const base = element.type === 'line' && element.stroke !== '#00000000' ? stroke : fill;
+        const active = color(element.valueThreshold.color, element.name);
+        const choose = (expression: string) =>
+          `((${expression}) >= ${numeric(element.valueThreshold!.at)} ? lv_color_hex(${active}) : lv_color_hex(${base}))`;
+        c.push(`    ${setter}(${en}, ${choose(`visualvgl_get_${id(variable.name)}()`)}, ${part});`);
+        bindingUpdates
+          .get(variable.name)!
+          .push(`if (${ref}) ${setter}(${ref}, ${choose('value')}, ${part});`);
       }
       if (live) c.push(`    ${ref} = ${en};`);
       if (visibilityTargets.has(element.id))

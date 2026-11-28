@@ -136,6 +136,7 @@ export const ElementSchema = z
     fontSize: z.number().default(16),
     radius: z.number().default(4),
     variable: z.string().optional(),
+    valueThreshold: z.object({ at: z.number(), color: z.string() }).optional(),
     bindingMap: z
       .object({
         inputMin: z.number(),

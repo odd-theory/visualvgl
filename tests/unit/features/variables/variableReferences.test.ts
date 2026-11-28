@@ -34,6 +34,7 @@ describe('variable reference rewriting', () => {
     element.variable = 'level';
     element.bindingMap = { inputMin: 0, inputMax: 100, outputMin: 0, outputMax: 1, clamp: true };
     element.numberFormat = { decimals: 1, prefix: '', suffix: '' };
+    element.valueThreshold = { at: 50, color: '#ff0000' };
     element.interactions = [
       {
         id: 'conditional',
@@ -61,6 +62,7 @@ describe('variable reference rewriting', () => {
     expect(result.variable).toBeUndefined();
     expect(result.bindingMap).toBeUndefined();
     expect(result.numberFormat).toBeUndefined();
+    expect(result.valueThreshold).toBeUndefined();
     expect(result.interactions).toEqual([
       {
         id: 'other',

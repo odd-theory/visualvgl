@@ -3,6 +3,18 @@ import { generateLvgl } from '../../../../src/application/compiler/lvgl/exporter
 import { starterProject } from '../../../../src/application/project/schema';
 
 describe('LVGL source export', () => {
+  it('updates bound gauge colors using the raw input threshold', () => {
+    const project = structuredClone(starterProject);
+    const arc = project.screens[0].elements.find((element) => element.type === 'arc')!;
+    arc.valueThreshold = { at: 75, color: '#ff0000' };
+    const output = generateLvgl(project);
+    expect(output.files['visualvgl_ui.c']).toContain('value) >= 75.0 ? lv_color_hex(0xFF0000)');
+    expect(output.files['visualvgl_ui.c']).toContain(
+      'lv_obj_set_style_arc_color(binding_screen_1_el_arc',
+    );
+    arc.variable = undefined;
+    expect(() => generateLvgl(project)).toThrow('color threshold requires');
+  });
   it('rotates line and polygon objects around their original layer centers', () => {
     const project = structuredClone(starterProject);
     const base = project.screens[0].elements[0];
