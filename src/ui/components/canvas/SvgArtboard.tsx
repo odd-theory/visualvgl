@@ -1585,6 +1585,7 @@ export function SvgArtboard({
               return (
                 <g
                   key={element.id}
+                  data-element-type={visual.type}
                   tabIndex={focusable ? 0 : undefined}
                   onFocus={(event) => {
                     if (focusable && event.target === event.currentTarget)

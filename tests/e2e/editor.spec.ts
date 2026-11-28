@@ -1,5 +1,26 @@
 import { expect, test } from '@playwright/test';
 
+test('binds and drags a wheel selector in preview', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.save-status')).toHaveText('Saved');
+  await page.getByRole('button', { name: 'Wheel selector' }).click();
+  const binding = page.locator('.inspector-section').filter({ hasText: 'Data binding' });
+  await binding.locator('select').first().selectOption('level');
+  await page.getByRole('button', { name: 'Preview', exact: true }).click();
+  const wheel = page.locator('[data-element-type="carousel"]');
+  const box = await wheel.boundingBox();
+  expect(box).not.toBeNull();
+  const x = box!.x + 8,
+    y = box!.y + box!.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + ((38 * box!.width) / 160) * 1.1, { steps: 4 });
+  await page.mouse.up();
+  await expect(
+    page.locator('.sim-variable').filter({ hasText: 'level' }).locator('input'),
+  ).toHaveValue('3');
+});
+
 test('exposes and edits an instance text property', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('.save-status')).toHaveText('Saved');
@@ -46,6 +67,18 @@ test('adds and undoes an editable gauge scale', async ({ page }) => {
   await expect(page.locator('.layers').getByText('Gauge scale', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: /Undo/ }).click();
   await expect(page.locator('.layers').getByText('Gauge scale', { exact: true })).toHaveCount(0);
+});
+
+test('creates a gauge scale with a bound warning needle', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.save-status')).toHaveText('Saved');
+  await page.getByRole('button', { name: 'Gauge scale' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Create gauge scale' });
+  await dialog.getByLabel('Warning zone', { exact: true }).check();
+  await dialog.getByLabel('Needle variable').selectOption('level');
+  await dialog.getByLabel('Use warning-zone color at its starting value').check();
+  await dialog.getByRole('button', { name: 'Create scale' }).click();
+  await expect(page.locator('.layers').getByText('Needle', { exact: true })).toBeVisible();
 });
 
 test('preflights LVGL export before download', async ({ page }) => {
