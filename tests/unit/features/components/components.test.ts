@@ -8,6 +8,7 @@ import {
   propagateComponentChildren,
   removeComponent,
   resolveComponentElement,
+  updateComponentFromInstance,
 } from '../../../../src/application/features/components/componentLibrary';
 import { generateLvgl } from '../../../../src/application/compiler/lvgl/exporter';
 
@@ -91,6 +92,27 @@ describe('component resolution', () => {
       instance.find((item) => item.id !== instance[0].id && item.type === 'text')?.parentId,
     ).toBe(groupInstance.id);
     expect(instance.find((item) => item.type === 'text')?.x).toBe(210);
+  });
+  it('updates a definition from a nested layer instance and preserves peer edits', () => {
+    const project = structuredClone(starterProject),
+      base = project.screens[0].elements[0];
+    const component = {
+      id: 'c',
+      name: 'Example',
+      element: { ...base, id: 'definition', type: 'group' as const },
+      elements: [{ ...base, id: 'child', parentId: 'definition', text: 'Default' }],
+      properties: {},
+    };
+    let n = 0;
+    const makeId = () => `id-${++n}`,
+      source = instantiateComponent(component, 0, 0, makeId, 'Source'),
+      peer = instantiateComponent(component, 200, 0, makeId, 'Peer');
+    project.components = [component];
+    project.screens[0].elements = [...source, ...peer];
+    source[1].text = 'Updated';
+    const next = updateComponentFromInstance(project, project.screens[0].id, source[0].id, makeId);
+    expect(next.components[0].elements?.[0].text).toBe('Updated');
+    expect(next.screens[0].elements.find((item) => item.id === peer[1].id)?.text).toBe('Updated');
   });
   it('reconciles nested additions and removals without losing instance overrides', () => {
     const project = structuredClone(starterProject),

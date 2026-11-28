@@ -248,6 +248,73 @@ export function propagateComponentChildren(
   };
 }
 
+/** Update a component definition from an editable instance and reconcile its peers. */
+export function updateComponentFromInstance(
+  project: Project,
+  screenId: string,
+  elementId: string,
+  makeId: () => string,
+): Project {
+  const screen = project.screens.find((page) => page.id === screenId),
+    instance = screen?.elements.find((item) => item.id === elementId);
+  if (!screen || !instance?.componentId) throw new Error('Select a component instance.');
+  const base = project.components.find((item) => item.id === instance.componentId);
+  if (!base) throw new Error('The component definition is missing.');
+  const element = resolveComponentElement(project, instance),
+    descendantIds = subtreeIds(screen.elements, [element.id]);
+  descendantIds.delete(element.id);
+  const children = screen.elements.filter((item) => descendantIds.has(item.id));
+  if (children.some((item) => item.componentId))
+    throw new Error(
+      'Updating a component containing another component instance is not supported yet. Detach the nested instance first; the component has not been changed.',
+    );
+  const ids = new Map<string, string>([[element.id, base.element.id]]);
+  for (const child of children) ids.set(child.id, child.componentSourceId || makeId());
+  const source = {
+    ...remapLayerReferences(
+      { ...base.element, ...(element.overrides as Partial<Element> | undefined) },
+      ids,
+    ),
+    id: base.element.id,
+    name: base.name,
+    x: 0,
+    y: 0,
+    componentId: undefined,
+    overrides: undefined,
+  };
+  const updated = children.map((item) => ({
+    ...remapLayerReferences(item, ids),
+    id: ids.get(item.id)!,
+    x: item.x - element.x,
+    y: item.y - element.y,
+    parentId: ids.get(item.parentId || '') || source.id,
+    componentId: undefined,
+    componentSourceId: undefined,
+    componentInstanceId: undefined,
+    designOnly: undefined,
+    overrides: undefined,
+  }));
+  const withDefinition = {
+    ...project,
+    screens: project.screens.map((page) =>
+      page.id !== screen.id
+        ? page
+        : {
+            ...page,
+            elements: page.elements.map((item) =>
+              descendantIds.has(item.id)
+                ? { ...item, componentSourceId: ids.get(item.id), componentInstanceId: element.id }
+                : item,
+            ),
+          },
+    ),
+    components: project.components.map((component) =>
+      component.id === base.id ? { ...component, element: source } : component,
+    ),
+  };
+  return propagateComponentChildren(withDefinition, base.id, element.id, updated, makeId);
+}
+
 /** Build an editable definition from selected layers, retaining the selected groups' hierarchy. */
 export function createComponentFromSelection(
   elements: Element[],

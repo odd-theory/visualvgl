@@ -16,12 +16,7 @@ import { VariablesPanel } from '../panels/VariablesPanel';
 import { PrototypeCanvas } from '../canvas/PrototypeCanvas';
 import { ScreensPanel } from '../panels/ScreensPanel';
 import { PanelResizeHandle } from '../controls/PanelResizeHandle';
-import {
-  groupLayers,
-  reparentToFrames,
-  subtreeIds,
-  ungroupLayer,
-} from '@/application/project/layerTree';
+import { groupLayers, reparentToFrames, ungroupLayer } from '@/application/project/layerTree';
 import { ExportDialog } from '../dialogs/ExportDialog';
 import { ProjectLibrary } from '../dialogs/ProjectLibrary';
 import { CreateProjectDialog } from '../dialogs/CreateProjectDialog';
@@ -35,10 +30,9 @@ import {
   createComponentFromSelection,
   detachComponentInstance,
   instantiateComponent,
-  propagateComponentChildren,
-  remapLayerReferences,
   removeComponent,
   resolveComponentElement,
+  updateComponentFromInstance,
 } from '@/application/features/components/componentLibrary';
 import { SvgArtboard } from '../canvas/SvgArtboard';
 import { readSavedProject } from '@/application/persistence/persistence';
@@ -226,69 +220,15 @@ function Editor() {
     }
   };
   const updateComponentFromSelection = () => {
-    if (!element?.componentId || !screen) return;
-    const base = project.components.find((c) => c.id === element.componentId);
-    if (!base) return;
-    const descendantIds = subtreeIds(screen.elements, [element.id]);
-    descendantIds.delete(element.id);
-    const children = screen.elements.filter((item) => descendantIds.has(item.id));
-    if (children.some((item) => item.componentId)) {
+    if (!element?.componentId) return;
+    try {
+      state.mutate((p) => updateComponentFromInstance(p, screenId, element.id, uid));
+    } catch (error) {
       void dialog.notice({
-        title: 'Nested component instances',
-        message:
-          'Updating a component containing another component instance is not supported yet. Detach the nested instance first; the component has not been changed.',
+        title: 'Could not update component',
+        message: error instanceof Error ? error.message : String(error),
       });
-      return;
     }
-    const ids = new Map<string, string>([[element.id, base.element.id]]);
-    for (const child of children) ids.set(child.id, child.componentSourceId || uid());
-    const source = {
-      ...remapLayerReferences(
-        { ...base.element, ...(element.overrides as Partial<Element> | undefined) },
-        ids,
-      ),
-      id: base.element.id,
-      name: base.name,
-      x: 0,
-      y: 0,
-      componentId: undefined,
-      overrides: undefined,
-    };
-    const updated = children.map((item) => ({
-      ...remapLayerReferences(item, ids),
-      id: ids.get(item.id)!,
-      x: item.x - element.x,
-      y: item.y - element.y,
-      parentId: ids.get(item.parentId || '') || source.id,
-      componentId: undefined,
-      componentSourceId: undefined,
-      componentInstanceId: undefined,
-      designOnly: undefined,
-      overrides: undefined,
-    }));
-    state.mutate((p) => {
-      const withDefinition = {
-        ...p,
-        screens: p.screens.map((page) =>
-          page.id !== screen.id
-            ? page
-            : {
-                ...page,
-                elements: page.elements.map((item) =>
-                  descendantIds.has(item.id)
-                    ? {
-                        ...item,
-                        componentSourceId: ids.get(item.id),
-                        componentInstanceId: element.id,
-                      }
-                    : item,
-                ),
-              },
-        ),
-        components: p.components.map((c) => (c.id === base.id ? { ...c, element: source } : c)),
-      };
-      return propagateComponentChildren(withDefinition, base.id, element.id, updated);
-    });
   };
   const addComponentInstance = (component: Project['components'][number]) => {
     const instanceNumber =
