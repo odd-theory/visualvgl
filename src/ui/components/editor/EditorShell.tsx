@@ -5,6 +5,7 @@ import { EditorStatusBar } from './EditorStatusBar';
 import { EditorInspector } from './EditorInspector';
 import { HardwareEventControls } from './HardwareEventControls';
 import { EditorElementLibrary } from './EditorElementLibrary';
+import { EditorComponentLibrary } from './EditorComponentLibrary';
 import { EditorLayers } from './EditorLayers';
 import { usePreviewLifecycle } from '@/application/hooks/usePreviewLifecycle';
 import { useCanvasPreferences } from '@/application/hooks/useCanvasPreferences';
@@ -28,20 +29,12 @@ import {
   lowerPrototypeProject,
 } from '@/application/features/prototype/targets';
 import { AppDialogProvider, useAppDialog } from '../dialogs/AppDialog';
-import {
-  addImportedComponent,
-  createComponentFromSelection,
-  detachComponentInstance,
-  instantiateComponent,
-  removeComponent,
-  resolveComponentElement,
-  updateComponentFromInstance,
-} from '@/application/features/components/componentLibrary';
+import { resolveComponentElement } from '@/application/features/components/componentLibrary';
 import { SvgArtboard } from '../canvas/SvgArtboard';
 import { readSavedProject } from '@/application/persistence/persistence';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useEditor } from '@/application/state/store';
-import { ComponentSchema, Element, Project, parseProject } from '@/application/project/schema';
+import { Element, Project, parseProject } from '@/application/project/schema';
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
@@ -62,7 +55,6 @@ import {
   Undo2,
   Play,
   Pause,
-  Download,
   Trash2,
 } from 'lucide-react';
 const uid = () => crypto.randomUUID();
@@ -115,7 +107,6 @@ function Editor() {
   const profileRef = useRef<HTMLDivElement>(null),
     canvasSettingsRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const componentFileRef = useRef<HTMLInputElement>(null);
   const spacePanRef = useRef(false);
   const canvasPanRef = useRef<{ x: number; y: number; pan: { x: number; y: number } } | null>(null);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
@@ -202,106 +193,6 @@ function Editor() {
     };
     r.readAsText(f);
   };
-  const saveSelectedComponent = async () => {
-    if (!element || !screen) return;
-    const name = await dialog.prompt({
-      title: 'Save component',
-      message: 'The selected layers will be available in the Components library.',
-      confirmLabel: 'Save component',
-      initialValue: selectedIds.length > 1 ? 'Custom component' : element.name,
-    });
-    if (!name?.trim()) return;
-    try {
-      const component = createComponentFromSelection(
-        screen.elements,
-        selectedIds,
-        name.trim(),
-        uid,
-      );
-      state.mutate((p) => ({ ...p, components: [...p.components, component] }));
-    } catch (error) {
-      void dialog.notice({ title: 'Could not save component', message: String(error) });
-    }
-  };
-  const updateComponentFromSelection = () => {
-    if (!element?.componentId) return;
-    try {
-      state.mutate((p) => updateComponentFromInstance(p, screenId, element.id, uid));
-    } catch (error) {
-      void dialog.notice({
-        title: 'Could not update component',
-        message: error instanceof Error ? error.message : String(error),
-      });
-    }
-  };
-  const addComponentInstance = (component: Project['components'][number]) => {
-    const instanceNumber =
-      (screen?.elements.filter((e) => e.componentId === component.id).length || 0) + 1;
-    const x = Math.round((project.display.width - component.element.w) / 2),
-      y = Math.round((project.display.height - component.element.h) / 2),
-      elements = instantiateComponent(component, x, y, uid, `${component.name} ${instanceNumber}`);
-    state.mutate((p) => ({
-      ...p,
-      screens: p.screens.map((s) =>
-        s.id === screenId ? { ...s, elements: [...s.elements, ...elements] } : s,
-      ),
-    }));
-    state.select(elements[0].id);
-  };
-  const placeComponentSource = (component: Project['components'][number]) => {
-    const existing = screen?.elements.find(
-      (item) => item.designOnly && item.componentId === component.id,
-    );
-    if (existing) {
-      state.select(existing.id);
-      state.setPan({
-        x: -(existing.x + existing.w / 2 - project.display.width / 2) * zoom,
-        y: -(existing.y + existing.h / 2 - project.display.height / 2) * zoom,
-      });
-      return;
-    }
-    const x = project.display.width + 80,
-      y = Math.max(0, (project.display.height - component.element.h) / 2),
-      items = instantiateComponent(component, x, y, uid, `${component.name} · source`).map(
-        (item) => ({ ...item, designOnly: true }),
-      );
-    state.mutate((p) => ({
-      ...p,
-      screens: p.screens.map((page) =>
-        page.id === screenId ? { ...page, elements: [...page.elements, ...items] } : page,
-      ),
-    }));
-    state.select(items[0].id);
-    state.setPan({ x: -(x + component.element.w / 2 - project.display.width / 2) * zoom, y: 0 });
-  };
-  const importComponent = (file: File) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const component = ComponentSchema.parse(JSON.parse(String(reader.result)));
-        state.mutate((p) => addImportedComponent(p, component, uid));
-      } catch {
-        void dialog.notice({
-          title: 'Invalid component file',
-          message: 'This file is not a valid VisuaLGVL component.',
-        });
-      }
-    };
-    reader.readAsText(file);
-  };
-  const exportComponent = (component: {
-    id: string;
-    name: string;
-    element: Element;
-    elements?: Element[];
-    properties?: Record<string, unknown>;
-  }) =>
-    downloadText(
-      `${component.name.toLowerCase().replaceAll(' ', '-')}.vglcomponent.json`,
-      JSON.stringify(component, null, 2),
-      'application/json',
-    );
-
   const detachWheel = () => {
     if (!element || element.type !== 'carousel' || !screen) return;
     const items = element.carouselItems?.length
@@ -1104,124 +995,7 @@ function Editor() {
           </div>
           <EditorLayers />
           <EditorElementLibrary tool={tool} setTool={setTool} addGaugeScale={addGaugeScale} />
-          <div className="section-title">
-            Components{' '}
-            <button
-              className="icon-btn"
-              title="Import component"
-              onClick={() => componentFileRef.current?.click()}
-            >
-              <FolderOpen size={12} />
-            </button>
-            <input
-              ref={componentFileRef}
-              hidden
-              type="file"
-              accept=".json,.vglcomponent.json"
-              onChange={(e) => e.target.files?.[0] && importComponent(e.target.files[0])}
-            />
-          </div>
-          <div style={{ padding: '2px 9px 8px' }}>
-            <button
-              className="widget-btn"
-              style={{ width: '100%', justifyContent: 'center' }}
-              disabled={!selected}
-              onClick={element?.componentId ? updateComponentFromSelection : saveSelectedComponent}
-            >
-              {element?.componentId
-                ? 'Update component from instance'
-                : 'Save selection as component'}
-            </button>
-            {element?.componentId && (
-              <button
-                className="widget-btn"
-                style={{ width: '100%', justifyContent: 'center', marginTop: 5 }}
-                onClick={() =>
-                  state.mutate((p) => detachComponentInstance(p, screenId, element.id))
-                }
-              >
-                Detach instance
-              </button>
-            )}
-            {project.components.length === 0 && (
-              <p className="component-empty">Select layers and save them here to reuse them.</p>
-            )}
-            {project.components.length > 0 && (
-              <p className="component-empty">
-                Click a component to add an instance. Use ◇ to edit its source outside the display,
-                then select its root and update the component.
-              </p>
-            )}
-            {project.components.map((c) => (
-              <div className="layer-row" key={c.id}>
-                <button
-                  className="name"
-                  style={{ background: 'none', border: 0, textAlign: 'left', color: 'inherit' }}
-                  onClick={() => addComponentInstance(c)}
-                  title="Add an instance to the canvas"
-                >
-                  {c.name}
-                </button>
-                <button
-                  className="icon-btn component-source-button"
-                  title="Place or locate source on canvas"
-                  aria-label={`Edit ${c.name} source`}
-                  onClick={() => placeComponentSource(c)}
-                >
-                  ◇
-                </button>
-                <button
-                  className="icon-btn"
-                  title="Rename component"
-                  aria-label={`Rename ${c.name}`}
-                  onClick={async () => {
-                    const name = await dialog.prompt({
-                      title: 'Rename component',
-                      initialValue: c.name,
-                      confirmLabel: 'Rename',
-                    });
-                    if (name)
-                      state.mutate((p) => ({
-                        ...p,
-                        components: p.components.map((item) =>
-                          item.id === c.id
-                            ? { ...item, name, element: { ...item.element, name } }
-                            : item,
-                        ),
-                      }));
-                  }}
-                >
-                  <span aria-hidden="true">✎</span>
-                </button>
-                <button
-                  className="icon-btn"
-                  title="Export component JSON"
-                  onClick={() => exportComponent(c)}
-                >
-                  <Download size={12} />
-                </button>
-                <button
-                  className="icon-btn"
-                  title="Remove component"
-                  onClick={async () => {
-                    if (
-                      !(await dialog.confirm({
-                        title: `Remove ${c.name}?`,
-                        message:
-                          'Instances will be detached. Source layers will be removed from the canvas.',
-                        confirmLabel: 'Remove component',
-                        danger: true,
-                      }))
-                    )
-                      return;
-                    state.mutate((p) => removeComponent(p, c.id));
-                  }}
-                >
-                  <Trash2 size={12} />
-                </button>
-              </div>
-            ))}
-          </div>
+          <EditorComponentLibrary />
           <div className="section-title">Project</div>
           <VariablesPanel project={project} />
         </aside>
