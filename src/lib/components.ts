@@ -4,7 +4,9 @@ import type {Element,Project} from './model';
 export function resolveComponentElement(project:Project,element:Element):Element{
  const definition=element.componentId?project.components.find(item=>item.id===element.componentId):undefined;
  if(!definition)return element;
- return {...definition.element,...(element.overrides as Partial<Element>|undefined),id:element.id,name:element.name,parentId:element.parentId,componentId:element.componentId,overrides:element.overrides,x:element.x,y:element.y,w:element.w,h:element.h,rotation:element.rotation,locked:element.locked,visible:element.visible};
+ const ids=new Map<string,string>([[definition.element.id,element.id]]);
+ for(const screen of project.screens)for(const child of screen.elements)if(child.componentInstanceId===element.id&&child.componentSourceId)ids.set(child.componentSourceId,child.id);
+ return {...remapLayerReferences({...definition.element,...(element.overrides as Partial<Element>|undefined)},ids),id:element.id,name:element.name,parentId:element.parentId,componentId:element.componentId,overrides:element.overrides,x:element.x,y:element.y,w:element.w,h:element.h,rotation:element.rotation,locked:element.locked,visible:element.visible};
 }
 
 /** Bake the resolved appearance into the instance without changing its placement or children. */
@@ -13,25 +15,45 @@ export function detachComponent(project:Project,element:Element):Element{
  return {...resolved,componentId:undefined,overrides:undefined};
 }
 
-/** Apply a definition update to linked children that still match their previous defaults. */
-export function propagateComponentChildren(project:Project,componentId:string,sourceInstanceId:string,updatedChildren:Element[]):Project{
- const component=project.components.find(item=>item.id===componentId);
- if(!component)return project;
- const oldById=new Map((component.elements||[]).map(item=>[item.id,item]));
- const nextById=new Map(updatedChildren.map(item=>[item.id,item]));
- const protectedKeys=new Set(['id','name','parentId','componentId','componentSourceId','componentInstanceId','overrides','x','y']);
+/** Rewrite references to layers copied as part of a component tree. */
+export function remapLayerReferences(element:Element,ids:Map<string,string>):Element{
+ return {...element,interactions:element.interactions?.map(flow=>({...flow,actions:flow.actions.map(action=>action.type==='setVisibility'&&ids.has(action.elementId)?{...action,elementId:ids.get(action.elementId)!}:action)}))};
+}
+
+/** Reconcile linked layer trees while retaining per-instance property edits. */
+export function propagateComponentChildren(project:Project,componentId:string,sourceInstanceId:string,updatedChildren:Element[],makeId:()=>string=()=>crypto.randomUUID()):Project{
+ const component=project.components.find(item=>item.id===componentId);if(!component)return project;
+ const before=new Map((component.elements||[]).map(item=>[item.id,item])),after=new Map(updatedChildren.map(item=>[item.id,item]));
+ const protectedKeys=new Set(['id','parentId','componentId','componentSourceId','componentInstanceId','designOnly','overrides','x','y']);
  const equal=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
- return {...project,components:project.components.map(item=>item.id===componentId?{...item,elements:updatedChildren}:item),screens:project.screens.map(screen=>({...screen,elements:screen.elements.map(item=>{
-  if(!item.componentSourceId||!item.componentInstanceId||item.componentInstanceId===sourceInstanceId)return item;
-  const root=screen.elements.find(candidate=>candidate.id===item.componentInstanceId);
-  const before=oldById.get(item.componentSourceId),after=nextById.get(item.componentSourceId);
-  if(root?.componentId!==componentId||!before||!after)return item;
-  const patch:Record<string,unknown>={};
-  for(const key of new Set([...Object.keys(before),...Object.keys(after)]))if(!protectedKeys.has(key)&&equal((item as unknown as Record<string,unknown>)[key],(before as unknown as Record<string,unknown>)[key]))patch[key]=(after as unknown as Record<string,unknown>)[key];
-  if(item.x===root.x+before.x)patch.x=root.x+after.x;
-  if(item.y===root.y+before.y)patch.y=root.y+after.y;
-  return {...item,...patch};
- })}))};
+ return {...project,components:project.components.map(item=>item.id===componentId?{...item,elements:updatedChildren}:item),screens:project.screens.map(screen=>{
+  let elements=[...screen.elements];
+  for(const root of screen.elements.filter(item=>item.componentId===componentId&&item.id!==sourceInstanceId)){
+   const linked=elements.filter(item=>item.componentInstanceId===root.id&&item.componentSourceId),ids=new Map<string,string>([[component.element.id,root.id]]);
+   for(const item of linked)ids.set(item.componentSourceId!,item.id);
+   for(const source of updatedChildren)if(!ids.has(source.id))ids.set(source.id,makeId());
+   const referenced=new Set(elements.flatMap(item=>(item.interactions||[]).flatMap(flow=>flow.actions.flatMap(action=>action.type==='setVisibility'?[action.elementId]:[]))));
+   const removed=new Set<string>(),detached=new Set<string>();
+   for(const item of linked){if(after.has(item.componentSourceId!))continue;const old=before.get(item.componentSourceId!);const oldResolved=old?remapLayerReferences(old,ids):undefined;
+    const modified=!oldResolved||item.x!==root.x+oldResolved.x||item.y!==root.y+oldResolved.y||Object.keys(oldResolved).some(key=>!protectedKeys.has(key)&&!equal((item as unknown as Record<string,unknown>)[key],(oldResolved as unknown as Record<string,unknown>)[key]));
+    if(modified||referenced.has(item.id)||elements.some(child=>child.parentId===item.id&&!child.componentSourceId))detached.add(item.id);else removed.add(item.id);
+   }
+   elements=elements.filter(item=>!removed.has(item.id)).map(item=>{
+    if(detached.has(item.id))return {...item,componentSourceId:undefined,componentInstanceId:undefined,parentId:item.parentId&&removed.has(item.parentId)?root.id:item.parentId};
+    if(item.parentId&&removed.has(item.parentId))item={...item,parentId:root.id};
+    if(item.componentInstanceId!==root.id||!item.componentSourceId)return item;
+    const old=before.get(item.componentSourceId),next=after.get(item.componentSourceId);if(!old||!next)return item;
+    const oldResolved=remapLayerReferences(old,ids),nextResolved=remapLayerReferences(next,ids),patch:Record<string,unknown>={};
+    for(const key of new Set([...Object.keys(oldResolved),...Object.keys(nextResolved)]))if(!protectedKeys.has(key)&&equal((item as unknown as Record<string,unknown>)[key],(oldResolved as unknown as Record<string,unknown>)[key]))patch[key]=(nextResolved as unknown as Record<string,unknown>)[key];
+    if(item.x===root.x+old.x)patch.x=root.x+next.x;if(item.y===root.y+old.y)patch.y=root.y+next.y;
+    const oldParent=old.parentId===component.element.id?root.id:ids.get(old.parentId||'');const nextParent=next.parentId===component.element.id?root.id:ids.get(next.parentId||'');if(item.parentId===oldParent&&nextParent)patch.parentId=nextParent;
+    return {...item,...patch};
+   });
+   const additions=updatedChildren.filter(item=>!linked.some(existing=>existing.componentSourceId===item.id)).map(source=>({...remapLayerReferences(source,ids),id:ids.get(source.id)!,x:root.x+source.x,y:root.y+source.y,parentId:source.parentId===component.element.id?root.id:ids.get(source.parentId||'')||root.id,componentId:undefined,componentSourceId:source.id,componentInstanceId:root.id,designOnly:root.designOnly,overrides:undefined}));
+   if(additions.length){const index=elements.reduce((last,item,i)=>item.id===root.id||item.componentInstanceId===root.id?i:last,-1);elements.splice(index+1,0,...additions)}
+  }
+  return {...screen,elements};
+ })};
 }
 
 /** Build an editable definition from selected layers, retaining the selected groups' hierarchy. */
@@ -41,16 +63,18 @@ export function createComponentFromSelection(elements:Element[],selectedIds:stri
  const members=elements.filter(item=>selected.has(item.id));if(!members.length)throw new Error('Select at least one layer.');
  const x=Math.min(...members.map(item=>item.x)),y=Math.min(...members.map(item=>item.y)),right=Math.max(...members.map(item=>item.x+item.w)),bottom=Math.max(...members.map(item=>item.y+item.h));
  const id=makeId();
- if(members.length===1){const item=members[0];return{id,name,element:{...item,id:makeId(),name,x:0,y:0,parentId:undefined,componentId:undefined,componentSourceId:undefined,componentInstanceId:undefined,designOnly:undefined,overrides:undefined},properties:{}}}
+ if(members.length===1){const item=members[0],rootId=makeId();return{id,name,element:{...remapLayerReferences(item,new Map([[item.id,rootId]])),id:rootId,name,x:0,y:0,parentId:undefined,componentId:undefined,componentSourceId:undefined,componentInstanceId:undefined,designOnly:undefined,overrides:undefined},properties:{}}}
  const root:Element={id:makeId(),name,type:'group',x:0,y:0,w:right-x,h:bottom-y,rotation:0,locked:false,scaleX:1,scaleY:1,strokeWidth:0,fill:'#00000000',stroke:'#00000000',opacity:1,text:'',fontSize:16,radius:0,visible:true};
  const ids=new Map(members.map(item=>[item.id,makeId()]));
- const children=members.map(item=>({...item,id:ids.get(item.id)!,x:item.x-x,y:item.y-y,parentId:item.parentId&&ids.has(item.parentId)?ids.get(item.parentId):root.id,componentId:undefined,componentSourceId:undefined,componentInstanceId:undefined,designOnly:undefined,overrides:undefined}));
+ const children=members.map(item=>({...remapLayerReferences(item,ids),id:ids.get(item.id)!,x:item.x-x,y:item.y-y,parentId:item.parentId&&ids.has(item.parentId)?ids.get(item.parentId):root.id,componentId:undefined,componentSourceId:undefined,componentInstanceId:undefined,designOnly:undefined,overrides:undefined}));
  return{id,name,element:root,elements:children,properties:{}};
 }
 
 export function instantiateComponent(component:Project['components'][number],x:number,y:number,makeId:()=>string,name:string):Element[]{
- const root:Element={...component.element,id:makeId(),name,x,y,parentId:undefined,componentId:component.id,designOnly:undefined,overrides:{}};
+ const rootId=makeId();
  const ids=new Map((component.elements||[]).map(item=>[item.id,makeId()]));
- const children=(component.elements||[]).map(item=>({...item,id:ids.get(item.id)!,x:x+item.x,y:y+item.y,parentId:item.parentId===component.element.id?root.id:ids.get(item.parentId||'')||root.id,componentId:undefined,componentSourceId:item.id,componentInstanceId:root.id,designOnly:undefined,overrides:undefined}));
+ ids.set(component.element.id,rootId);
+ const root:Element={...remapLayerReferences(component.element,ids),id:rootId,name,x,y,parentId:undefined,componentId:component.id,designOnly:undefined,overrides:{}};
+ const children=(component.elements||[]).map(item=>({...remapLayerReferences(item,ids),id:ids.get(item.id)!,x:x+item.x,y:y+item.y,parentId:item.parentId===component.element.id?root.id:ids.get(item.parentId||'')||root.id,componentId:undefined,componentSourceId:item.id,componentInstanceId:root.id,designOnly:undefined,overrides:undefined}));
  return [root,...children];
 }
