@@ -106,7 +106,29 @@ export function nodesFromPolyline(points: Point[]): PathNode[] {
   });
 }
 
-/** Drag a tangent from its original geometry; Option/Alt breaks the pair and Shift snaps to 15 degrees. */
+export type HandleMode = 'corner' | 'aligned' | 'mirrored';
+/** Set the relationship between a node's handles without moving its anchor. */
+export function setNodeHandleMode(node: PathNode, mode: HandleMode): PathNode {
+  const result = { ...node, handleMode: mode, smooth: mode !== 'corner' };
+  if (mode === 'corner') return result;
+  let dx = node.outX - node.x,
+    dy = node.outY - node.y,
+    length = Math.hypot(dx, dy);
+  if (!length) {
+    dx = node.x - node.inX;
+    dy = node.y - node.inY;
+    length = Math.hypot(dx, dy);
+  }
+  if (!length) return result;
+  const incoming = mode === 'mirrored' ? length : Math.hypot(node.inX - node.x, node.inY - node.y);
+  result.outX = node.x + dx;
+  result.outY = node.y + dy;
+  result.inX = node.x - (dx / length) * incoming;
+  result.inY = node.y - (dy / length) * incoming;
+  return result;
+}
+
+/** Drag a tangent; Alt breaks the pair and Shift snaps its angle. */
 export function movePathHandle(
   node: PathNode,
   handle: 'in' | 'out',
@@ -121,20 +143,31 @@ export function movePathHandle(
     dx = Math.cos(angle) * length;
     dy = Math.sin(angle) * length;
   }
-  const result = { ...node, smooth: options.breakPair ? false : node.smooth };
+  const mode = options.breakPair
+    ? 'corner'
+    : (node.handleMode ?? (node.smooth ? 'mirrored' : 'corner'));
+  const result = { ...node, handleMode: mode, smooth: mode !== 'corner' };
+  const length = Math.hypot(dx, dy),
+    otherLength =
+      mode === 'aligned'
+        ? handle === 'in'
+          ? Math.hypot(node.outX - node.x, node.outY - node.y)
+          : Math.hypot(node.inX - node.x, node.inY - node.y)
+        : length;
+  const opposite = length ? otherLength / length : 0;
   if (handle === 'in') {
     result.inX = node.x + dx;
     result.inY = node.y + dy;
-    if (result.smooth) {
-      result.outX = node.x - dx;
-      result.outY = node.y - dy;
+    if (mode !== 'corner' && length) {
+      result.outX = node.x - dx * opposite;
+      result.outY = node.y - dy * opposite;
     }
   } else {
     result.outX = node.x + dx;
     result.outY = node.y + dy;
-    if (result.smooth) {
-      result.inX = node.x - dx;
-      result.inY = node.y - dy;
+    if (mode !== 'corner' && length) {
+      result.inX = node.x - dx * opposite;
+      result.inY = node.y - dy * opposite;
     }
   }
   return result;
@@ -355,6 +388,7 @@ export function insertPathNode(
     outX: r1.x,
     outY: r1.y,
     smooth: true,
+    handleMode: 'aligned',
   });
   return { nodes: next, index };
 }

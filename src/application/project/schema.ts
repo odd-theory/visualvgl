@@ -8,6 +8,7 @@ export const PathNodeSchema = z.object({
   outX: z.number(),
   outY: z.number(),
   smooth: z.boolean().default(true),
+  handleMode: z.enum(['corner', 'aligned', 'mirrored']).optional(),
 });
 export type PathNode = z.infer<typeof PathNodeSchema>;
 export const InteractionTriggerSchema = z.enum([

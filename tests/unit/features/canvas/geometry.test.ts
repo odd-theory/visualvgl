@@ -9,6 +9,7 @@ import {
   moveSelectionMembers,
   nodesFromPolyline,
   pathFromNodes,
+  setNodeHandleMode,
   transformElement,
 } from '../../../../src/application/features/canvas/geometry';
 import { starterProject } from '../../../../src/application/project/schema';
@@ -24,12 +25,27 @@ describe('vector geometry', () => {
       outX: 20,
       outY: 25,
       smooth: false,
+      handleMode: 'corner',
     });
     const snapped = movePathHandle(node, 'out', { x: 20, y: 21 }, { snap: true });
     expect(snapped.outY).toBeCloseTo(20);
     expect(snapped.inY).toBeCloseTo(20);
     expect(snapped.outX - 10).toBeCloseTo(10 - snapped.inX);
     expect(node.outX).toBe(15);
+  });
+  it('keeps aligned handle lengths independent and mirrors symmetric handles', () => {
+    const node = { x: 0, y: 0, inX: -4, inY: 0, outX: 10, outY: 0, smooth: true };
+    const aligned = setNodeHandleMode(node, 'aligned');
+    const moved = movePathHandle(aligned, 'out', { x: 0, y: 20 });
+    expect(moved.inX).toBeCloseTo(0);
+    expect(moved.inY).toBeCloseTo(-4);
+    expect(moved.outY).toBe(20);
+    const mirrored = movePathHandle(setNodeHandleMode(node, 'mirrored'), 'out', { x: 0, y: 20 });
+    expect(mirrored.inY).toBeCloseTo(-20);
+    expect(setNodeHandleMode(node, 'corner')).toMatchObject({
+      smooth: false,
+      handleMode: 'corner',
+    });
   });
   it('splits a Bézier segment without changing its curve', () => {
     const nodes = [

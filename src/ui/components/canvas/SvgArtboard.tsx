@@ -18,6 +18,7 @@ import {
   lineGeometryPatch,
   lineMetrics,
   movePathHandle,
+  setNodeHandleMode,
   moveSelectionMembers,
   pathFromNodes,
   snapTranslation,
@@ -182,7 +183,7 @@ export function SvgArtboard({
   useEffect(() => {
     if (!selectedPoint || tool !== 'nodes' || preview) return;
     const key = (event: KeyboardEvent) => {
-      if (event.key !== 'Delete' && event.key !== 'Backspace') return;
+      if (!['Delete', 'Backspace', '1', '2', '3'].includes(event.key)) return;
       if (
         event.target instanceof HTMLElement &&
         event.target.matches('input,textarea,select,[contenteditable="true"]')
@@ -190,6 +191,20 @@ export function SvgArtboard({
         return;
       const element = screen?.elements.find((item) => item.id === selectedPoint.id);
       if (!element || effectivelyLocked(element)) return;
+      if (['1', '2', '3'].includes(event.key)) {
+        if (selectedPoint.kind !== 'path' || !element.pathNodes?.[selectedPoint.index]) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        const mode = event.key === '1' ? 'corner' : event.key === '2' ? 'aligned' : 'mirrored';
+        const nodes = element.pathNodes.map((node, index) =>
+          index === selectedPoint.index ? setNodeHandleMode(node, mode) : node,
+        );
+        editor.updateElement(element.id, {
+          pathNodes: nodes,
+          pathData: pathFromNodes(nodes, element.closed),
+        });
+        return;
+      }
       event.preventDefault();
       event.stopImmediatePropagation();
       if (
@@ -663,6 +678,7 @@ export function SvgArtboard({
         dy = p.y - penDrag.current.start.y;
       if (Math.hypot(dx, dy) > 1 / zoom) {
         node.smooth = true;
+        node.handleMode = 'mirrored';
         node.outX = p.x;
         node.outY = p.y;
         node.inX = node.x - dx;
@@ -1875,7 +1891,15 @@ export function SvgArtboard({
                           onDoubleClick={(event) => {
                             event.stopPropagation();
                             const nodes = visual.pathNodes!.map((node, i) =>
-                              i === index ? { ...node, smooth: !node.smooth } : node,
+                              i === index
+                                ? setNodeHandleMode(
+                                    node,
+                                    (node.handleMode ?? (node.smooth ? 'mirrored' : 'corner')) ===
+                                      'corner'
+                                      ? 'mirrored'
+                                      : 'corner',
+                                  )
+                                : node,
                             );
                             editor.updateElement(visual.id, {
                               pathNodes: nodes,
