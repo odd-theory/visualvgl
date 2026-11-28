@@ -18,7 +18,8 @@ const defaults: Settings = {
 };
 export function GaugeScaleDialog({ onClose, onCreate }: Props) {
   const [settings, setSettings] = useState(defaults),
-    [error, setError] = useState('');
+    [error, setError] = useState(''),
+    [showWarning, setShowWarning] = useState(false);
   const numeric = (
     name: keyof Pick<
       Settings,
@@ -100,6 +101,72 @@ export function GaugeScaleDialog({ onClose, onCreate }: Props) {
             />
           </div>
         </div>
+        <label className="variable-check">
+          <input
+            type="checkbox"
+            checked={showWarning}
+            onChange={(event) => {
+              const checked = event.target.checked;
+              setShowWarning(checked);
+              setSettings((current) => ({
+                ...current,
+                warningZone: checked
+                  ? {
+                      start: current.min + (current.max - current.min) * 0.8,
+                      end: current.max,
+                      color: '#ef6b56',
+                    }
+                  : undefined,
+              }));
+            }}
+          />{' '}
+          Warning zone
+        </label>
+        {showWarning && settings.warningZone && (
+          <>
+            <div className="field-row">
+              <label className="field-wrap">
+                <span className="field-label">Warning from</span>
+                <input
+                  className="field"
+                  type="number"
+                  value={settings.warningZone.start}
+                  onChange={(event) =>
+                    setSettings((current) => ({
+                      ...current,
+                      warningZone: { ...current.warningZone!, start: Number(event.target.value) },
+                    }))
+                  }
+                />
+              </label>
+              <label className="field-wrap">
+                <span className="field-label">Warning to</span>
+                <input
+                  className="field"
+                  type="number"
+                  value={settings.warningZone.end}
+                  onChange={(event) =>
+                    setSettings((current) => ({
+                      ...current,
+                      warningZone: { ...current.warningZone!, end: Number(event.target.value) },
+                    }))
+                  }
+                />
+              </label>
+            </div>
+            <span className="field-label">Warning color</span>
+            <ColorField
+              compact
+              value={settings.warningZone.color}
+              onChange={(color) =>
+                setSettings((current) => ({
+                  ...current,
+                  warningZone: { ...current.warningZone!, color },
+                }))
+              }
+            />
+          </>
+        )}
         {error && (
           <p className="diagnostics" role="alert">
             {error}

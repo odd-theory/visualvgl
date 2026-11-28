@@ -13,6 +13,7 @@ export type GaugeScaleOptions = {
   labelColor: string;
   minorTicks?: number;
   unit?: string;
+  warningZone?: { start: number; end: number; color: string };
 };
 
 /** Create an editable scale from ordinary line and text layers, not a special widget. */
@@ -34,6 +35,7 @@ export function createGaugeScale(
     labelColor,
     minorTicks = 0,
     unit = '',
+    warningZone,
   } = options;
   if (
     ![x, y, size, min, max, divisions, startAngle, endAngle].every(Number.isFinite) ||
@@ -49,7 +51,18 @@ export function createGaugeScale(
     endAngle <= startAngle ||
     endAngle - startAngle > 360
   )
-    throw new Error('Invalid gauge scale geometry or range.');
+    throw new Error(
+      'Use a positive size, an increasing range and angles, 1–100 major divisions, and 0–9 minor ticks.',
+    );
+  if (
+    warningZone &&
+    (!Number.isFinite(warningZone.start) ||
+      !Number.isFinite(warningZone.end) ||
+      warningZone.start < min ||
+      warningZone.end > max ||
+      warningZone.start >= warningZone.end)
+  )
+    throw new Error('Warning zone must be an increasing range within the scale.');
   const rootId = makeId(),
     center = size / 2,
     outer = size * 0.47,
@@ -81,6 +94,30 @@ export function createGaugeScale(
     h: size,
   };
   const layers: Element[] = [root];
+  if (warningZone) {
+    const toAngle = (value: number) =>
+      (((startAngle + ((endAngle - startAngle) * (value - min)) / (max - min)) % 360) + 360) % 360;
+    layers.push({
+      ...common,
+      id: makeId(),
+      name: 'Warning zone',
+      type: 'arc',
+      parentId: rootId,
+      x,
+      y,
+      w: size,
+      h: size,
+      fill: warningZone.color,
+      stroke: warningZone.color,
+      arcStartAngle: toAngle(warningZone.start),
+      arcEndAngle: toAngle(warningZone.end),
+      arcRangeMin: 0,
+      arcRangeMax: 100,
+      arcLineWidth: Math.max(2, size * 0.025),
+      arcCap: 'butt',
+    });
+  }
+
   const addTick = (fraction: number, major: boolean, index: number) => {
     const angle = ((startAngle + (endAngle - startAngle) * fraction) * Math.PI) / 180,
       cos = Math.cos(angle),

@@ -22,7 +22,7 @@ Next.js can be deployed to Vercel. Projects remain in the browser unless exporte
 - Mark a frame as a device screen in its inspector, set a starting frame, and connect layers to destination frames in the Prototype graph or Behavior inspector. Preview supported frame navigation and keep simulation variable/visibility state separate from saved design state. Legacy page navigation is migrated when its destination is unambiguous.
 - Define, rename, type, bound, and delete variables; bind them to supported previews and adjust values in simulation mode. A numeric binding can rotate a line around its start point to make a needle, with optional range mapping.
 - Keep multiple local projects in IndexedDB; open, rename, duplicate, and delete them from the project library. Existing single-project data is migrated without deleting the original record. Import/export versioned JSON or clear the local database from the toolbar.
-- Create a radial gauge scale with a configured range, angles, major and minor ticks, colors, and unit. It is a static group of editable layers that can be saved as a component.
+- Create a radial gauge scale with a configured range, angles, major and minor ticks, colors, unit, and an optional warning zone. It is a static group of editable layers that can be saved as a component.
 - Save selected layers as reusable component definitions, create multi-layer instances, update definitions from instances, and import/export component JSON.
 - Export readable LVGL 9.2.2 C, integration hooks, and build notes. Export diagnostics report unsupported behavior and visual properties.
 

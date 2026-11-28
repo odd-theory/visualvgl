@@ -61,6 +61,37 @@ describe('editable gauge scale preset', () => {
       text: 'km/h',
     });
   });
+  it('creates an editable warning zone with the requested threshold geometry', () => {
+    let n = 0;
+    const options = {
+      x: 0,
+      y: 0,
+      size: 240,
+      min: 0,
+      max: 100,
+      divisions: 10,
+      startAngle: 135,
+      endAngle: 405,
+      tickColor: '#ffffff',
+      labelColor: '#ffffff',
+      warningZone: { start: 80, end: 100, color: '#ff0000' },
+    };
+    const zone = createGaugeScale(options, () => `id-${++n}`).find(
+      (item) => item.name === 'Warning zone',
+    );
+    expect(zone).toMatchObject({
+      type: 'arc',
+      arcStartAngle: 351,
+      arcEndAngle: 45,
+      stroke: '#ff0000',
+    });
+    expect(() =>
+      createGaugeScale(
+        { ...options, warningZone: { ...options.warningZone, start: 110 } },
+        () => 'id',
+      ),
+    ).toThrow('Warning zone');
+  });
   it('rejects invalid or excessive scale geometry', () => {
     expect(() =>
       createGaugeScale(

@@ -418,6 +418,7 @@ try {
         divisions: 4,
         minorTicks: 1,
         unit: 'rpm',
+        warningZone: { start: 80.1, end: 100, color: '#ff0000' },
         startAngle: 135,
         endAngle: 405,
         tickColor: '#ffffff',
