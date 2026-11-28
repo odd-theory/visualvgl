@@ -1398,7 +1398,15 @@ export function SvgArtboard({
     >
       <div
         className={`artboard ${workspace ? 'workspace-artboard' : displayShape} ${preview ? 'preview' : ''}`}
-        style={{ width, height, transform: `scale(${zoom})`, transformOrigin: 'top left' }}
+        style={{
+          width,
+          height,
+          transform: `scale(${zoom})`,
+          transformOrigin: 'top left',
+          ...(preview && displayShape === 'rounded'
+            ? { borderRadius: Math.min(width, height) * 0.085 }
+            : {}),
+        }}
       >
         <svg
           ref={svgRef}
@@ -1507,471 +1515,484 @@ export function SvgArtboard({
               />
             </g>
           )}
-          {(screen?.elements || []).filter(effectivelyVisible).map((element) => {
-            const visual = resolve(element);
-            const isSelected = selectedIds.includes(element.id) && !preview;
-            const isPrimary = selected === element.id && !preview;
-            const focusable =
-              preview &&
-              (visual.type === 'button' ||
-                visual.interactions?.some(
-                  (flow) => flow.trigger === 'focus' || flow.trigger === 'tap',
-                ));
-            const hs = 8 / zoom;
-            return (
-              <g
-                key={element.id}
-                tabIndex={focusable ? 0 : undefined}
-                onFocus={(event) => {
-                  if (focusable && event.target === event.currentTarget)
-                    fireInteraction(visual, 'focus');
-                }}
-                onKeyDown={(event) => {
-                  if (focusable && (event.key === 'Enter' || event.key === ' ')) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    activate(visual);
-                  }
-                }}
-                transform={`translate(${element.x} ${element.y}) rotate(${element.rotation} ${element.w / 2} ${element.h / 2})`}
-                opacity={
-                  effectiveOpacity(visual) *
-                  (workspace
-                    ? 1
-                    : element.x + element.w < 0 ||
-                        element.y + element.h < 0 ||
-                        element.x > width ||
-                        element.y > height
-                      ? 0.48
-                      : 1)
-                }
-                onPointerDown={(e) => {
-                  if (e.button === 2) return;
-                  if (!preview && (tool === 'pan' || spaceHeld.current)) {
-                    startPan(e);
-                    return;
-                  }
-                  if (!preview && tool !== 'select' && tool !== 'pan') {
-                    startDraw(e);
-                    return;
-                  }
-                  if (!preview && e.shiftKey) {
-                    editor.toggleSelection(element.id);
-                    return;
-                  }
-                  if (preview) {
-                    suppressClick.current = false;
-                    if (focusable) e.currentTarget.focus();
-                    if (visual.interactions?.some((flow) => flow.trigger === 'swipe')) {
-                      swipe.current = { element: visual, x: e.clientX, y: e.clientY, moved: false };
-                      e.currentTarget.setPointerCapture(e.pointerId);
+          <g data-display-content clipPath={preview ? `url(#${clipId})` : undefined}>
+            {(screen?.elements || []).filter(effectivelyVisible).map((element) => {
+              const visual = resolve(element);
+              const isSelected = selectedIds.includes(element.id) && !preview;
+              const isPrimary = selected === element.id && !preview;
+              const focusable =
+                preview &&
+                (visual.type === 'button' ||
+                  visual.interactions?.some(
+                    (flow) => flow.trigger === 'focus' || flow.trigger === 'tap',
+                  ));
+              const hs = 8 / zoom;
+              return (
+                <g
+                  key={element.id}
+                  tabIndex={focusable ? 0 : undefined}
+                  onFocus={(event) => {
+                    if (focusable && event.target === event.currentTarget)
+                      fireInteraction(visual, 'focus');
+                  }}
+                  onKeyDown={(event) => {
+                    if (focusable && (event.key === 'Enter' || event.key === ' ')) {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      activate(visual);
                     }
-                    activePress.current = visual;
-                    fireInteraction(visual, 'press');
-                    longPressTimer.current = window.setTimeout(() => {
-                      if (activePress.current?.id === visual.id)
-                        fireInteraction(visual, 'longPress');
-                    }, 550);
-                    if (element.type === 'slider' && element.variable) {
-                      slider.current = element.id;
-                      svgRef.current?.setPointerCapture(e.pointerId);
-                      onPointerMove(e as unknown as React.PointerEvent<SVGSVGElement>);
-                    }
-                    if (element.type === 'carousel') {
-                      carouselDrag.current = {
-                        id: element.id,
-                        y: e.clientY,
-                        index: Math.round(
-                          Number(variableValue(element) ?? carouselIndex[element.id] ?? 0),
-                        ),
-                      };
-                      svgRef.current?.setPointerCapture(e.pointerId);
-                    }
-                    return;
+                  }}
+                  transform={`translate(${element.x} ${element.y}) rotate(${element.rotation} ${element.w / 2} ${element.h / 2})`}
+                  opacity={
+                    effectiveOpacity(visual) *
+                    (workspace
+                      ? 1
+                      : element.x + element.w < 0 ||
+                          element.y + element.h < 0 ||
+                          element.x > width ||
+                          element.y > height
+                        ? 0.48
+                        : 1)
                   }
-                  startTransform(e, element, 'move');
-                }}
-                onContextMenu={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  onContextMenu?.(event, element.id);
-                }}
-                onDoubleClick={(event) => {
-                  if (preview || effectivelyLocked(element)) return;
-                  if (
-                    tool === 'nodes' &&
-                    selected === element.id &&
-                    element.type === 'path' &&
-                    visual.pathNodes
-                  ) {
-                    const point = nodeLocal(event, visual);
-                    if (point) {
-                      const result = insertPathNode(
-                        visual.pathNodes,
-                        point,
-                        visual.closed,
-                        12 /
-                          zoom /
-                          Math.max(
-                            0.0001,
-                            Math.min(Math.abs(visual.scaleX), Math.abs(visual.scaleY)),
-                          ),
-                      );
-                      if (result) {
-                        editor.updateElement(element.id, {
-                          pathNodes: result.nodes,
-                          pathData: pathFromNodes(result.nodes, visual.closed),
-                        });
-                        setSelectedPoint({ id: element.id, index: result.index, kind: 'path' });
-                      }
-                    }
-                    event.preventDefault();
-                    event.stopPropagation();
-                    return;
-                  }
-                  if (
-                    tool === 'nodes' &&
-                    selected === element.id &&
-                    element.type === 'polygon' &&
-                    visual.polygonPoints
-                  ) {
-                    const point = polygonLocal(event, visual);
-                    if (point) {
-                      const result = insertPolygonPoint(visual.polygonPoints, point, 12 / zoom);
-                      if (result) {
-                        editor.updateElement(element.id, { polygonPoints: result.points });
-                        setSelectedPoint({ id: element.id, index: result.index, kind: 'polygon' });
-                      }
-                    }
-                    event.preventDefault();
-                    event.stopPropagation();
-                    return;
-                  }
-                  if (
-                    element.type === 'path' ||
-                    element.type === 'polygon' ||
-                    element.type === 'line' ||
-                    element.type === 'arc'
-                  ) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    editor.select(element.id);
-                    onToolChange?.('nodes');
-                  }
-                }}
-                onClick={() => {
-                  if (preview) {
-                    if (suppressClick.current) {
-                      suppressClick.current = false;
+                  onPointerDown={(e) => {
+                    if (e.button === 2) return;
+                    if (!preview && (tool === 'pan' || spaceHeld.current)) {
+                      startPan(e);
                       return;
                     }
-                    activate(visual);
+                    if (!preview && tool !== 'select' && tool !== 'pan') {
+                      startDraw(e);
+                      return;
+                    }
+                    if (!preview && e.shiftKey) {
+                      editor.toggleSelection(element.id);
+                      return;
+                    }
+                    if (preview) {
+                      suppressClick.current = false;
+                      if (focusable) e.currentTarget.focus();
+                      if (visual.interactions?.some((flow) => flow.trigger === 'swipe')) {
+                        swipe.current = {
+                          element: visual,
+                          x: e.clientX,
+                          y: e.clientY,
+                          moved: false,
+                        };
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                      }
+                      activePress.current = visual;
+                      fireInteraction(visual, 'press');
+                      longPressTimer.current = window.setTimeout(() => {
+                        if (activePress.current?.id === visual.id)
+                          fireInteraction(visual, 'longPress');
+                      }, 550);
+                      if (element.type === 'slider' && element.variable) {
+                        slider.current = element.id;
+                        svgRef.current?.setPointerCapture(e.pointerId);
+                        onPointerMove(e as unknown as React.PointerEvent<SVGSVGElement>);
+                      }
+                      if (element.type === 'carousel') {
+                        carouselDrag.current = {
+                          id: element.id,
+                          y: e.clientY,
+                          index: Math.round(
+                            Number(variableValue(element) ?? carouselIndex[element.id] ?? 0),
+                          ),
+                        };
+                        svgRef.current?.setPointerCapture(e.pointerId);
+                      }
+                      return;
+                    }
+                    startTransform(e, element, 'move');
+                  }}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    onContextMenu?.(event, element.id);
+                  }}
+                  onDoubleClick={(event) => {
+                    if (preview || effectivelyLocked(element)) return;
+                    if (
+                      tool === 'nodes' &&
+                      selected === element.id &&
+                      element.type === 'path' &&
+                      visual.pathNodes
+                    ) {
+                      const point = nodeLocal(event, visual);
+                      if (point) {
+                        const result = insertPathNode(
+                          visual.pathNodes,
+                          point,
+                          visual.closed,
+                          12 /
+                            zoom /
+                            Math.max(
+                              0.0001,
+                              Math.min(Math.abs(visual.scaleX), Math.abs(visual.scaleY)),
+                            ),
+                        );
+                        if (result) {
+                          editor.updateElement(element.id, {
+                            pathNodes: result.nodes,
+                            pathData: pathFromNodes(result.nodes, visual.closed),
+                          });
+                          setSelectedPoint({ id: element.id, index: result.index, kind: 'path' });
+                        }
+                      }
+                      event.preventDefault();
+                      event.stopPropagation();
+                      return;
+                    }
+                    if (
+                      tool === 'nodes' &&
+                      selected === element.id &&
+                      element.type === 'polygon' &&
+                      visual.polygonPoints
+                    ) {
+                      const point = polygonLocal(event, visual);
+                      if (point) {
+                        const result = insertPolygonPoint(visual.polygonPoints, point, 12 / zoom);
+                        if (result) {
+                          editor.updateElement(element.id, { polygonPoints: result.points });
+                          setSelectedPoint({
+                            id: element.id,
+                            index: result.index,
+                            kind: 'polygon',
+                          });
+                        }
+                      }
+                      event.preventDefault();
+                      event.stopPropagation();
+                      return;
+                    }
+                    if (
+                      element.type === 'path' ||
+                      element.type === 'polygon' ||
+                      element.type === 'line' ||
+                      element.type === 'arc'
+                    ) {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      editor.select(element.id);
+                      onToolChange?.('nodes');
+                    }
+                  }}
+                  onClick={() => {
+                    if (preview) {
+                      if (suppressClick.current) {
+                        suppressClick.current = false;
+                        return;
+                      }
+                      activate(visual);
+                    }
+                  }}
+                  onPointerEnter={() =>
+                    preview && element.type === 'button' && setPressed(element.id)
                   }
-                }}
-                onPointerEnter={() =>
-                  preview && element.type === 'button' && setPressed(element.id)
-                }
-                onPointerLeave={() => preview && setPressed(null)}
-                style={{
-                  cursor: preview
-                    ? element.type === 'button' || element.type === 'switch'
-                      ? 'pointer'
-                      : 'default'
-                    : 'move',
-                }}
-              >
-                <g
-                  transform={
-                    visual.type === 'path' ? `scale(${visual.scaleX} ${visual.scaleY})` : undefined
-                  }
+                  onPointerLeave={() => preview && setPressed(null)}
+                  style={{
+                    cursor: preview
+                      ? element.type === 'button' || element.type === 'switch'
+                        ? 'pointer'
+                        : 'default'
+                      : 'move',
+                  }}
                 >
-                  {drawWidget(visual)}
-                </g>
-                {!preview && element.frameShape && (
-                  <text
-                    x={0}
-                    y={-10 / zoom}
-                    fontSize={11 / zoom}
-                    fill={isSelected ? '#c5ef94' : '#aab6b3'}
-                    style={{ cursor: 'move', userSelect: 'none' }}
+                  <g
+                    transform={
+                      visual.type === 'path'
+                        ? `scale(${visual.scaleX} ${visual.scaleY})`
+                        : undefined
+                    }
                   >
-                    {element.name}
-                  </text>
-                )}
-                {isSelected && (
-                  <g className="vector-selection">
-                    <rect
-                      x="0"
-                      y="0"
-                      width={element.w}
-                      height={element.h}
-                      fill="none"
-                      stroke={element.designOnly ? '#b78bff' : '#b5ec64'}
-                      strokeWidth="1.25"
-                      vectorEffect="non-scaling-stroke"
-                      pointerEvents="none"
-                    />
-                    {isPrimary && tool !== 'nodes' && (
-                      <>
-                        <line
-                          x1={element.w / 2}
-                          y1="0"
-                          x2={element.w / 2}
-                          y2={-18 / zoom}
-                          stroke="#b5ec64"
-                          strokeWidth="1"
-                          vectorEffect="non-scaling-stroke"
-                        />
-                        <circle
-                          className="vector-handle rotate"
-                          cx={element.w / 2}
-                          cy={-23 / zoom}
-                          r={5 / zoom}
-                          onPointerDown={(e) => startTransform(e, element, 'rotate')}
-                        />
-                        {edgeHandles.map(([name, x, y, cursor]) => (
-                          <rect
-                            key={name}
-                            className="vector-handle"
-                            x={element.w * x - hs / 2}
-                            y={element.h * y - hs / 2}
-                            width={hs}
-                            height={hs}
-                            rx={1 / zoom}
-                            fill="#f4f8ed"
-                            stroke="#83b944"
-                            strokeWidth="1"
-                            vectorEffect="non-scaling-stroke"
-                            style={{ cursor }}
-                            onPointerDown={(e) => startTransform(e, element, 'resize', name)}
-                          />
-                        ))}
-                      </>
-                    )}
+                    {drawWidget(visual)}
                   </g>
-                )}
-                {isPrimary && visual.type === 'arc' && tool === 'nodes' && (
-                  <g>
-                    {(() => {
-                      const radius = Math.max(
-                          1,
-                          Math.min(visual.w, visual.h) / 2 - (visual.arcLineWidth ?? 12) / 2,
-                        ),
-                        point = (angle: number) => ({
-                          x: visual.w / 2 + radius * Math.cos((angle * Math.PI) / 180),
-                          y: visual.h / 2 + radius * Math.sin((angle * Math.PI) / 180),
-                        }),
-                        start = point(visual.arcStartAngle ?? 135),
-                        end = point(visual.arcEndAngle ?? 45);
-                      return (
-                        <>
-                          <circle
-                            cx={visual.w / 2}
-                            cy={visual.h / 2}
-                            r={radius}
-                            fill="none"
-                            stroke="#87c8ff"
-                            strokeDasharray={`${4 / zoom} ${4 / zoom}`}
-                            pointerEvents="none"
-                          />
-                          <circle
-                            cx={start.x}
-                            cy={start.y}
-                            r={7 / zoom}
-                            fill="#f4f8ed"
-                            stroke="#658d35"
-                            style={{ cursor: 'crosshair' }}
-                            onPointerDown={(event) => {
-                              event.preventDefault();
-                              event.stopPropagation();
-                              editor.beginTransaction();
-                              arcDrag.current = { id: visual.id, handle: 'start', base: visual };
-                              svgRef.current?.setPointerCapture(event.pointerId);
-                            }}
-                          />
-                          <circle
-                            cx={end.x}
-                            cy={end.y}
-                            r={7 / zoom}
-                            fill="#b5ec64"
-                            stroke="#384b25"
-                            style={{ cursor: 'crosshair' }}
-                            onPointerDown={(event) => {
-                              event.preventDefault();
-                              event.stopPropagation();
-                              editor.beginTransaction();
-                              arcDrag.current = { id: visual.id, handle: 'end', base: visual };
-                              svgRef.current?.setPointerCapture(event.pointerId);
-                            }}
-                          />
-                        </>
-                      );
-                    })()}
-                  </g>
-                )}
-                {isPrimary && visual.type === 'line' && tool === 'nodes' && (
-                  <g>
-                    {(() => {
-                      const m = lineMetrics(visual),
-                        cx = (m.startX + m.endX) / 2,
-                        cy = (m.startY + m.endY) / 2,
-                        curve = visual.lineCurve || 0,
-                        nx = -(m.endY - m.startY) / (m.length || 1),
-                        ny = (m.endX - m.startX) / (m.length || 1);
-                      return (
+                  {!preview && element.frameShape && (
+                    <text
+                      x={0}
+                      y={-10 / zoom}
+                      fontSize={11 / zoom}
+                      fill={isSelected ? '#c5ef94' : '#aab6b3'}
+                      style={{ cursor: 'move', userSelect: 'none' }}
+                    >
+                      {element.name}
+                    </text>
+                  )}
+                  {isSelected && (
+                    <g className="vector-selection">
+                      <rect
+                        x="0"
+                        y="0"
+                        width={element.w}
+                        height={element.h}
+                        fill="none"
+                        stroke={element.designOnly ? '#b78bff' : '#b5ec64'}
+                        strokeWidth="1.25"
+                        vectorEffect="non-scaling-stroke"
+                        pointerEvents="none"
+                      />
+                      {isPrimary && tool !== 'nodes' && (
                         <>
                           <line
-                            x1={m.startX}
-                            y1={m.startY}
-                            x2={m.endX}
-                            y2={m.endY}
-                            stroke="#87c8ff"
-                            strokeDasharray={`${3 / zoom} ${3 / zoom}`}
+                            x1={element.w / 2}
+                            y1="0"
+                            x2={element.w / 2}
+                            y2={-18 / zoom}
+                            stroke="#b5ec64"
+                            strokeWidth="1"
+                            vectorEffect="non-scaling-stroke"
                           />
                           <circle
-                            cx={m.startX}
-                            cy={m.startY}
+                            className="vector-handle rotate"
+                            cx={element.w / 2}
+                            cy={-23 / zoom}
                             r={5 / zoom}
-                            fill="#f8faf6"
-                            stroke="#658d35"
-                            onPointerDown={(event) => startLineDrag(event, visual, 'start')}
+                            onPointerDown={(e) => startTransform(e, element, 'rotate')}
                           />
-                          <circle
-                            cx={m.endX}
-                            cy={m.endY}
-                            r={5 / zoom}
-                            fill="#f8faf6"
-                            stroke="#658d35"
-                            onPointerDown={(event) => startLineDrag(event, visual, 'end')}
-                          />
-                          <circle
-                            cx={cx + nx * curve}
-                            cy={cy + ny * curve}
-                            r={5 / zoom}
-                            fill="#87c8ff"
-                            stroke="#244f68"
-                            onPointerDown={(event) => startLineDrag(event, visual, 'curve')}
-                          />
+                          {edgeHandles.map(([name, x, y, cursor]) => (
+                            <rect
+                              key={name}
+                              className="vector-handle"
+                              x={element.w * x - hs / 2}
+                              y={element.h * y - hs / 2}
+                              width={hs}
+                              height={hs}
+                              rx={1 / zoom}
+                              fill="#f4f8ed"
+                              stroke="#83b944"
+                              strokeWidth="1"
+                              vectorEffect="non-scaling-stroke"
+                              style={{ cursor }}
+                              onPointerDown={(e) => startTransform(e, element, 'resize', name)}
+                            />
+                          ))}
                         </>
-                      );
-                    })()}
-                  </g>
-                )}
-                {isPrimary &&
-                  visual.type === 'polygon' &&
-                  tool === 'nodes' &&
-                  visual.polygonPoints && (
+                      )}
+                    </g>
+                  )}
+                  {isPrimary && visual.type === 'arc' && tool === 'nodes' && (
                     <g>
-                      {visual.polygonPoints.map((point, index) => (
-                        <circle
-                          key={index}
-                          cx={point.x}
-                          cy={point.y}
-                          r={5 / zoom}
-                          fill={
-                            selectedPoint?.id === visual.id &&
-                            selectedPoint.kind === 'polygon' &&
-                            selectedPoint.index === index
-                              ? '#b5ec64'
-                              : '#f8faf6'
-                          }
-                          stroke="#658d35"
-                          strokeWidth={1 / zoom}
-                          style={{ cursor: 'move' }}
-                          onPointerDown={(event) => {
-                            setSelectedPoint({ id: visual.id, index, kind: 'polygon' });
-                            startPolygonDrag(event, visual, index);
-                          }}
-                        />
+                      {(() => {
+                        const radius = Math.max(
+                            1,
+                            Math.min(visual.w, visual.h) / 2 - (visual.arcLineWidth ?? 12) / 2,
+                          ),
+                          point = (angle: number) => ({
+                            x: visual.w / 2 + radius * Math.cos((angle * Math.PI) / 180),
+                            y: visual.h / 2 + radius * Math.sin((angle * Math.PI) / 180),
+                          }),
+                          start = point(visual.arcStartAngle ?? 135),
+                          end = point(visual.arcEndAngle ?? 45);
+                        return (
+                          <>
+                            <circle
+                              cx={visual.w / 2}
+                              cy={visual.h / 2}
+                              r={radius}
+                              fill="none"
+                              stroke="#87c8ff"
+                              strokeDasharray={`${4 / zoom} ${4 / zoom}`}
+                              pointerEvents="none"
+                            />
+                            <circle
+                              cx={start.x}
+                              cy={start.y}
+                              r={7 / zoom}
+                              fill="#f4f8ed"
+                              stroke="#658d35"
+                              style={{ cursor: 'crosshair' }}
+                              onPointerDown={(event) => {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                editor.beginTransaction();
+                                arcDrag.current = { id: visual.id, handle: 'start', base: visual };
+                                svgRef.current?.setPointerCapture(event.pointerId);
+                              }}
+                            />
+                            <circle
+                              cx={end.x}
+                              cy={end.y}
+                              r={7 / zoom}
+                              fill="#b5ec64"
+                              stroke="#384b25"
+                              style={{ cursor: 'crosshair' }}
+                              onPointerDown={(event) => {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                editor.beginTransaction();
+                                arcDrag.current = { id: visual.id, handle: 'end', base: visual };
+                                svgRef.current?.setPointerCapture(event.pointerId);
+                              }}
+                            />
+                          </>
+                        );
+                      })()}
+                    </g>
+                  )}
+                  {isPrimary && visual.type === 'line' && tool === 'nodes' && (
+                    <g>
+                      {(() => {
+                        const m = lineMetrics(visual),
+                          cx = (m.startX + m.endX) / 2,
+                          cy = (m.startY + m.endY) / 2,
+                          curve = visual.lineCurve || 0,
+                          nx = -(m.endY - m.startY) / (m.length || 1),
+                          ny = (m.endX - m.startX) / (m.length || 1);
+                        return (
+                          <>
+                            <line
+                              x1={m.startX}
+                              y1={m.startY}
+                              x2={m.endX}
+                              y2={m.endY}
+                              stroke="#87c8ff"
+                              strokeDasharray={`${3 / zoom} ${3 / zoom}`}
+                            />
+                            <circle
+                              cx={m.startX}
+                              cy={m.startY}
+                              r={5 / zoom}
+                              fill="#f8faf6"
+                              stroke="#658d35"
+                              onPointerDown={(event) => startLineDrag(event, visual, 'start')}
+                            />
+                            <circle
+                              cx={m.endX}
+                              cy={m.endY}
+                              r={5 / zoom}
+                              fill="#f8faf6"
+                              stroke="#658d35"
+                              onPointerDown={(event) => startLineDrag(event, visual, 'end')}
+                            />
+                            <circle
+                              cx={cx + nx * curve}
+                              cy={cy + ny * curve}
+                              r={5 / zoom}
+                              fill="#87c8ff"
+                              stroke="#244f68"
+                              onPointerDown={(event) => startLineDrag(event, visual, 'curve')}
+                            />
+                          </>
+                        );
+                      })()}
+                    </g>
+                  )}
+                  {isPrimary &&
+                    visual.type === 'polygon' &&
+                    tool === 'nodes' &&
+                    visual.polygonPoints && (
+                      <g>
+                        {visual.polygonPoints.map((point, index) => (
+                          <circle
+                            key={index}
+                            cx={point.x}
+                            cy={point.y}
+                            r={5 / zoom}
+                            fill={
+                              selectedPoint?.id === visual.id &&
+                              selectedPoint.kind === 'polygon' &&
+                              selectedPoint.index === index
+                                ? '#b5ec64'
+                                : '#f8faf6'
+                            }
+                            stroke="#658d35"
+                            strokeWidth={1 / zoom}
+                            style={{ cursor: 'move' }}
+                            onPointerDown={(event) => {
+                              setSelectedPoint({ id: visual.id, index, kind: 'polygon' });
+                              startPolygonDrag(event, visual, index);
+                            }}
+                          />
+                        ))}
+                      </g>
+                    )}
+                  {isPrimary && visual.type === 'path' && tool === 'nodes' && visual.pathNodes && (
+                    <g transform={`scale(${visual.scaleX} ${visual.scaleY})`}>
+                      {visual.pathNodes.map((node, index) => (
+                        <g key={index}>
+                          <line
+                            x1={node.inX}
+                            y1={node.inY}
+                            x2={node.outX}
+                            y2={node.outY}
+                            stroke="#87c8ff"
+                            strokeWidth={1 / zoom}
+                          />
+                          <line
+                            x1={node.x}
+                            y1={node.y}
+                            x2={node.inX}
+                            y2={node.inY}
+                            stroke="#87c8ff"
+                            strokeWidth={1 / zoom}
+                          />
+                          <line
+                            x1={node.x}
+                            y1={node.y}
+                            x2={node.outX}
+                            y2={node.outY}
+                            stroke="#87c8ff"
+                            strokeWidth={1 / zoom}
+                          />
+                          <circle
+                            cx={node.inX}
+                            cy={node.inY}
+                            r={4 / zoom}
+                            fill="#fff"
+                            stroke="#4c94d4"
+                            onPointerDown={(event) => startNodeDrag(event, visual, index, 'in')}
+                          />
+                          <circle
+                            cx={node.outX}
+                            cy={node.outY}
+                            r={4 / zoom}
+                            fill="#fff"
+                            stroke="#4c94d4"
+                            onPointerDown={(event) => startNodeDrag(event, visual, index, 'out')}
+                          />
+                          <circle
+                            cx={node.x}
+                            cy={node.y}
+                            r={5 / zoom}
+                            fill={
+                              selectedPoint?.id === visual.id &&
+                              selectedPoint.kind === 'path' &&
+                              selectedPoint.index === index
+                                ? '#b5ec64'
+                                : '#f8faf6'
+                            }
+                            stroke="#203023"
+                            onPointerDown={(event) => {
+                              setSelectedPoint({ id: visual.id, index, kind: 'path' });
+                              startNodeDrag(event, visual, index, 'anchor');
+                            }}
+                            onDoubleClick={(event) => {
+                              event.stopPropagation();
+                              const nodes = visual.pathNodes!.map((node, i) =>
+                                i === index
+                                  ? setNodeHandleMode(
+                                      node,
+                                      (node.handleMode ?? (node.smooth ? 'mirrored' : 'corner')) ===
+                                        'corner'
+                                        ? 'mirrored'
+                                        : 'corner',
+                                    )
+                                  : node,
+                              );
+                              editor.updateElement(visual.id, {
+                                pathNodes: nodes,
+                                pathData: pathFromNodes(nodes, visual.closed),
+                              });
+                            }}
+                          />
+                        </g>
                       ))}
                     </g>
                   )}
-                {isPrimary && visual.type === 'path' && tool === 'nodes' && visual.pathNodes && (
-                  <g transform={`scale(${visual.scaleX} ${visual.scaleY})`}>
-                    {visual.pathNodes.map((node, index) => (
-                      <g key={index}>
-                        <line
-                          x1={node.inX}
-                          y1={node.inY}
-                          x2={node.outX}
-                          y2={node.outY}
-                          stroke="#87c8ff"
-                          strokeWidth={1 / zoom}
-                        />
-                        <line
-                          x1={node.x}
-                          y1={node.y}
-                          x2={node.inX}
-                          y2={node.inY}
-                          stroke="#87c8ff"
-                          strokeWidth={1 / zoom}
-                        />
-                        <line
-                          x1={node.x}
-                          y1={node.y}
-                          x2={node.outX}
-                          y2={node.outY}
-                          stroke="#87c8ff"
-                          strokeWidth={1 / zoom}
-                        />
-                        <circle
-                          cx={node.inX}
-                          cy={node.inY}
-                          r={4 / zoom}
-                          fill="#fff"
-                          stroke="#4c94d4"
-                          onPointerDown={(event) => startNodeDrag(event, visual, index, 'in')}
-                        />
-                        <circle
-                          cx={node.outX}
-                          cy={node.outY}
-                          r={4 / zoom}
-                          fill="#fff"
-                          stroke="#4c94d4"
-                          onPointerDown={(event) => startNodeDrag(event, visual, index, 'out')}
-                        />
-                        <circle
-                          cx={node.x}
-                          cy={node.y}
-                          r={5 / zoom}
-                          fill={
-                            selectedPoint?.id === visual.id &&
-                            selectedPoint.kind === 'path' &&
-                            selectedPoint.index === index
-                              ? '#b5ec64'
-                              : '#f8faf6'
-                          }
-                          stroke="#203023"
-                          onPointerDown={(event) => {
-                            setSelectedPoint({ id: visual.id, index, kind: 'path' });
-                            startNodeDrag(event, visual, index, 'anchor');
-                          }}
-                          onDoubleClick={(event) => {
-                            event.stopPropagation();
-                            const nodes = visual.pathNodes!.map((node, i) =>
-                              i === index
-                                ? setNodeHandleMode(
-                                    node,
-                                    (node.handleMode ?? (node.smooth ? 'mirrored' : 'corner')) ===
-                                      'corner'
-                                      ? 'mirrored'
-                                      : 'corner',
-                                  )
-                                : node,
-                            );
-                            editor.updateElement(visual.id, {
-                              pathNodes: nodes,
-                              pathData: pathFromNodes(nodes, visual.closed),
-                            });
-                          }}
-                        />
-                      </g>
-                    ))}
-                  </g>
-                )}
-              </g>
-            );
-          })}
+                </g>
+              );
+            })}
+          </g>
           {drawPreview && (
             <g pointerEvents="none">
               {drawPreview.tool === 'rect' ? (

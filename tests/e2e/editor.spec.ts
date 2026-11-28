@@ -1,5 +1,14 @@
 import { expect, test } from '@playwright/test';
 
+test('clips preview content without clipping editable layer controls', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.save-status')).toHaveText('Saved');
+  const content = page.locator('[data-display-content]');
+  await expect(content).not.toHaveAttribute('clip-path');
+  await page.getByRole('button', { name: 'Preview', exact: true }).click();
+  await expect(content).toHaveAttribute('clip-path', /^url\(#/);
+});
+
 test('adds and undoes an editable gauge scale', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('.save-status')).toHaveText('Saved');
