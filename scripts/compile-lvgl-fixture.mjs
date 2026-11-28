@@ -395,6 +395,8 @@ try {
         min: 0,
         max: 100,
         divisions: 4,
+        minorTicks: 1,
+        unit: 'rpm',
         startAngle: 135,
         endAngle: 405,
         tickColor: '#ffffff',
@@ -530,6 +532,7 @@ int main(void) {
     lv_obj_t * button = find_class(initial, &lv_button_class);
     assert(arc && slider && button);
     assert(find_label(initial, "100"));
+    assert(find_label(initial, "rpm"));
     assert(lv_obj_get_style_radius(button, LV_PART_MAIN) == 8);
     lv_obj_t * title = find_label(initial, "Welcome");
     lv_obj_t * message = find_label(initial, "Ready");
