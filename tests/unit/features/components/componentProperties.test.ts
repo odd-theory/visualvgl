@@ -7,6 +7,7 @@ import {
 import {
   exposeComponentProperty,
   readComponentProperty,
+  resetComponentProperty,
   setComponentProperty,
 } from '../../../../src/application/features/components/componentProperties';
 import { generateLvgl } from '../../../../src/application/compiler/lvgl/exporter';
@@ -44,6 +45,11 @@ describe('exposed component properties', () => {
     expect(
       parseProject(JSON.parse(JSON.stringify(project))).components[0].properties.Caption.target,
     ).toEqual({ elementId: 'label', field: 'text' });
+    project = resetComponentProperty(project, 'screen-1', peer[0].id, 'Caption');
+    expect(readComponentProperty(project, 'screen-1', peer[0].id, 'Caption')).toBe('New default');
+    project.screens[0].elements.find((item) => item.id === source[1].id)!.text = 'Latest';
+    project = updateComponentFromInstance(project, 'screen-1', source[0].id, makeId);
+    expect(readComponentProperty(project, 'screen-1', peer[0].id, 'Caption')).toBe('Latest');
   });
   it('stores root fill overrides independently of inherited tokens and survives JSON', () => {
     let project = structuredClone(starterProject);
@@ -70,6 +76,10 @@ describe('exposed component properties', () => {
     project = parseProject(JSON.parse(JSON.stringify(project)));
     expect(readComponentProperty(project, 'screen-1', root.id, 'Color')).toBe('#abcdef');
     expect(generateLvgl(project).files['visualvgl_ui.c']).toContain('0xABCDEF');
+    project = resetComponentProperty(project, 'screen-1', root.id, 'Color');
+    project = parseProject(JSON.parse(JSON.stringify(project)));
+    expect(readComponentProperty(project, 'screen-1', root.id, 'Color')).toBe('#112233');
+    expect(generateLvgl(project).files['visualvgl_ui.c']).toContain('0x112233');
   });
   it('rejects missing or incompatible targets and protects exposed targets during updates', () => {
     let project = structuredClone(starterProject);

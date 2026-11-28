@@ -1,10 +1,12 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { RotateCcw } from 'lucide-react';
 import type { Element, Project } from '@/application/project/schema';
 import {
   componentPropertyTargets,
   exposeComponentProperty,
   readComponentProperty,
+  resetComponentProperty,
   setComponentProperty,
   type ExposedField,
 } from '@/application/features/components/componentProperties';
@@ -72,23 +74,43 @@ export function ComponentProperties({
           <div key={propertyName} style={{ marginBottom: 8 }}>
             <div className="inspector-heading">
               <span>{propertyName}</span>
-              <button
-                className="icon-btn"
-                aria-label={`Remove property ${propertyName}`}
-                onClick={() =>
-                  state.mutate((current) => ({
-                    ...current,
-                    components: current.components.map((item) => {
-                      if (item.id !== component.id) return item;
-                      const properties = { ...item.properties };
-                      delete properties[propertyName];
-                      return { ...item, properties };
-                    }),
-                  }))
-                }
-              >
-                ×
-              </button>
+              <div>
+                <button
+                  className="icon-btn"
+                  aria-label={`Reset property ${propertyName}`}
+                  onClick={() => {
+                    try {
+                      state.mutate((current) =>
+                        resetComponentProperty(current, screenId, root.id, propertyName),
+                      );
+                    } catch (error) {
+                      void dialog.notice({
+                        title: 'Cannot reset property',
+                        message: error instanceof Error ? error.message : String(error),
+                      });
+                    }
+                  }}
+                >
+                  <RotateCcw size={12} />
+                </button>
+                <button
+                  className="icon-btn"
+                  aria-label={`Remove property ${propertyName}`}
+                  onClick={() =>
+                    state.mutate((current) => ({
+                      ...current,
+                      components: current.components.map((item) => {
+                        if (item.id !== component.id) return item;
+                        const properties = { ...item.properties };
+                        delete properties[propertyName];
+                        return { ...item, properties };
+                      }),
+                    }))
+                  }
+                >
+                  ×
+                </button>
+              </div>
             </div>
             {value === undefined ? (
               <span className="field-label">Target layer is missing.</span>

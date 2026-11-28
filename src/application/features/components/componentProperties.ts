@@ -155,3 +155,55 @@ export function setComponentProperty(
     ),
   };
 }
+
+/** Restore one exposed field to the current definition, so future updates can propagate. */
+export function resetComponentProperty(
+  project: Project,
+  screenId: string,
+  rootId: string,
+  name: string,
+): Project {
+  const screen = project.screens.find((item) => item.id === screenId);
+  const root = screen?.elements.find((item) => item.id === rootId);
+  const component = project.components.find((item) => item.id === root?.componentId);
+  const target = component?.properties[name]?.target;
+  if (!screen || !root || !component || !target)
+    throw new Error('The component property or its target is missing.');
+  const definition = componentPropertyTargets(component).find(
+    (item) => item.id === target.elementId,
+  );
+  const isRoot = target.elementId === component.element.id;
+  const instance = isRoot
+    ? root
+    : screen.elements.find(
+        (item) =>
+          item.componentInstanceId === root.id && item.componentSourceId === target.elementId,
+      );
+  if (!definition || !instance)
+    throw new Error('The component property target layer is missing from this instance.');
+  let patch: Partial<Element>;
+  if (isRoot && target.field !== 'visible') {
+    const overrides = { ...root.overrides };
+    delete overrides[target.field];
+    if (target.field === 'fill') delete overrides.fillVariable;
+    patch = { overrides };
+  } else {
+    patch = {
+      [target.field]: definition[target.field],
+      ...(target.field === 'fill' ? { fillVariable: definition.fillVariable } : {}),
+    };
+  }
+  return {
+    ...project,
+    screens: project.screens.map((page) =>
+      page.id !== screenId
+        ? page
+        : {
+            ...page,
+            elements: page.elements.map((item) =>
+              item.id === instance.id ? { ...item, ...patch } : item,
+            ),
+          },
+    ),
+  };
+}
