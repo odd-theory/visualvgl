@@ -1,4 +1,4 @@
-import type { Element, PathNode } from './model';
+import type { Element, PathNode } from '../../project/schema';
 
 export type Point = { x: number; y: number };
 export type CanvasTransform = {

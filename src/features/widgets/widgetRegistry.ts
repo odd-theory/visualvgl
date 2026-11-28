@@ -1,4 +1,4 @@
-import type { Element } from '../../domain/document/model';
+import type { Element } from '../../project/schema';
 
 /** Canonical widget catalogue. Keep library defaults and LVGL mapping here. */
 export const widgetRegistry = {

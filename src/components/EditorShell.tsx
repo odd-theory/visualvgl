@@ -22,14 +22,14 @@ import {
   reparentToFrames,
   subtreeIds,
   ungroupLayer,
-} from '@/domain/document/documentTree';
+} from '@/project/layerTree';
 import { ExportDialog } from './dialogs/ExportDialog';
 import { ProjectLibrary } from './dialogs/ProjectLibrary';
 import {
   prototypeTargets,
   findPrototypeTarget,
   lowerPrototypeProject,
-} from '@/domain/document/prototypeTargets';
+} from '@/features/prototype/targets';
 import { AppDialogProvider, useAppDialog } from './dialogs/AppDialog';
 import {
   createComponentFromSelection,
@@ -39,7 +39,7 @@ import {
   remapLayerReferences,
   removeComponent,
   resolveComponentElement,
-} from '@/domain/document/components';
+} from '@/features/components/componentLibrary';
 import { SvgArtboard } from './canvas/SvgArtboard';
 import {
   clearProjectStorage,
@@ -62,9 +62,9 @@ import {
   isDeviceScreen,
   parseProject,
   starterProject,
-} from '@/domain/document/model';
+} from '@/project/schema';
 import { widgetRegistry, widgetTypes } from '@/features/widgets/widgetRegistry';
-import { lineGeometryPatch, lineMetrics, pathFromNodes } from '@/domain/document/geometry';
+import { lineGeometryPatch, lineMetrics, pathFromNodes } from '@/features/canvas/geometry';
 import {
   ArrowDownToLine,
   ArrowUpFromLine,

@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { parseProject, starterProject } from '../../src/domain/document/model';
-import { executeInteractions } from '../../src/features/simulation/interactionRuntime';
-import { generateLvgl } from '../../src/compiler/lvgl/exporter';
+import { parseProject, starterProject } from '../../../../src/project/schema';
+import { executeInteractions } from '../../../../src/features/simulation/interactionRuntime';
+import { generateLvgl } from '../../../../src/compiler/lvgl/exporter';
 import {
   findPrototypeTarget,
   frameMembers,
   lowerPrototypeProject,
   prototypeTargets,
-} from '../../src/domain/document/prototypeTargets';
+} from '../../../../src/features/prototype/targets';
 
 describe('prototype frame target model', () => {
   it('navigates and generates distinct screens for two frames on one page', () => {

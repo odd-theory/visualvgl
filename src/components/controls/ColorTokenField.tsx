@@ -1,6 +1,6 @@
 'use client';
 import { Link2, Plus, Unlink } from 'lucide-react';
-import type { Variable } from '@/domain/document/model';
+import type { Variable } from '@/project/schema';
 import { ColorField } from './ColorField';
 
 export function ColorTokenField({

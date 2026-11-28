@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { mapNumeric, formatNumeric } from '../../src/features/simulation/numericBinding';
-import { generateLvgl } from '../../src/compiler/lvgl/exporter';
-import { starterProject } from '../../src/domain/document/model';
+import { mapNumeric, formatNumeric } from '../../../../src/features/simulation/numericBinding';
+import { generateLvgl } from '../../../../src/compiler/lvgl/exporter';
+import { starterProject } from '../../../../src/project/schema';
 describe('numeric bindings', () => {
   it('maps, clamps and reverses numeric ranges and formats units', () => {
     const map = { inputMin: 0, inputMax: 100, outputMin: 8000, outputMax: 0, clamp: true };

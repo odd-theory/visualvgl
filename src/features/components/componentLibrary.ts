@@ -1,5 +1,5 @@
-import type { Element, Project } from './model';
-import { subtreeIds } from './documentTree';
+import type { Element, Project } from '../../project/schema';
+import { subtreeIds } from '../../project/layerTree';
 
 /** Resolve instance appearance while preserving its document identity and placement. */
 export function resolveComponentElement(project: Project, element: Element): Element {

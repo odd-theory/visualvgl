@@ -5,11 +5,11 @@ import {
   ProjectSchema,
   Variable,
   isDeviceScreen,
-} from '../../domain/document/model';
+} from '../../project/schema';
 import { validateExport } from './exportValidation';
 import { triangulatePolygon } from './triangulate';
-import { lowerPrototypeProject, prototypeTargets } from '../../domain/document/prototypeTargets';
-import { resolveComponentElement } from '../../domain/document/components';
+import { lowerPrototypeProject, prototypeTargets } from '../../features/prototype/targets';
+import { resolveComponentElement } from '../../features/components/componentLibrary';
 
 const id = (value: string) => value.replace(/[^a-zA-Z0-9_]/g, '_').replace(/^[0-9]/, '_$&');
 const cString = (value: string) =>

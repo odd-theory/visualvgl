@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { generateLvgl } from '../../src/compiler/lvgl/exporter';
-import { starterProject } from '../../src/domain/document/model';
+import { generateLvgl } from '../../../../src/compiler/lvgl/exporter';
+import { starterProject } from '../../../../src/project/schema';
 
 describe('LVGL source export', () => {
   it('excludes design workspaces and blocks navigation to them', () => {

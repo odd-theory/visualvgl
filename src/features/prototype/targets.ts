@@ -1,6 +1,11 @@
-import { isDeviceScreen, type Element, type Project, type InteractionAction } from './model';
-import { subtreeIds } from './documentTree';
-import { resolveComponentElement } from './components';
+import {
+  isDeviceScreen,
+  type Element,
+  type Project,
+  type InteractionAction,
+} from '../../project/schema';
+import { subtreeIds } from '../../project/layerTree';
+import { resolveComponentElement } from '../components/componentLibrary';
 
 export type PrototypeTarget = { pageId: string; frameId?: string; name: string; frame?: Element };
 /** Enumerate explicit device frames and legacy page screens independently of editor pages. */

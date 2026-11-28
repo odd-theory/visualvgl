@@ -6,8 +6,8 @@ import {
   InteractionTrigger,
   Project,
   isDeviceScreen,
-} from '@/domain/document/model';
-import { prototypeTargets } from '@/domain/document/prototypeTargets';
+} from '@/project/schema';
+import { prototypeTargets } from '@/features/prototype/targets';
 import { Plus, Trash2, Zap } from 'lucide-react';
 
 type Props = {

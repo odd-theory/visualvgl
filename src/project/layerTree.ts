@@ -1,4 +1,4 @@
-import type { Element } from './model';
+import type { Element } from './schema';
 
 /** Return selected roots in document order, excluding children of selected groups. */
 export function selectionRoots(elements: Element[], ids: readonly string[]): Element[] {

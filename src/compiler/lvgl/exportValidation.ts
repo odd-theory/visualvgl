@@ -1,5 +1,5 @@
-import { isDeviceScreen, type Project } from '../../domain/document/model';
-import { resolveComponentElement } from '../../domain/document/components';
+import { isDeviceScreen, type Project } from '../../project/schema';
+import { resolveComponentElement } from '../../features/components/componentLibrary';
 
 export type ExportDiagnostic = {
   severity: 'error' | 'warning';

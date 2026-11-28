@@ -4,10 +4,10 @@ import {
   InteractionTrigger,
   Project,
   Variable,
-} from '../../domain/document/model';
-import { findPrototypeTarget } from '../../domain/document/prototypeTargets';
+} from '../../project/schema';
+import { findPrototypeTarget } from '../prototype/targets';
 import { normalizeRuntimeValue } from './runtimeValues';
-import { resolveComponentElement } from '../../domain/document/components';
+import { resolveComponentElement } from '../components/componentLibrary';
 
 export type RuntimeEffect =
   | { type: 'callback'; name: string }

@@ -1,14 +1,14 @@
 'use client';
 import type { DrawTool } from '@/types/editor';
 import { useEffect, useId, useRef, useState } from 'react';
-import { Element, isDeviceScreen } from '@/domain/document/model';
-import { resolveComponentElement } from '@/domain/document/components';
-import { findPrototypeTarget } from '@/domain/document/prototypeTargets';
-import { reparentToFrames, subtreeIds } from '@/domain/document/documentTree';
+import { Element, isDeviceScreen } from '@/project/schema';
+import { resolveComponentElement } from '@/features/components/componentLibrary';
+import { findPrototypeTarget } from '@/features/prototype/targets';
+import { reparentToFrames, subtreeIds } from '@/project/layerTree';
 import { mapNumeric, formatNumeric } from '@/features/simulation/numericBinding';
 import { useEditor } from '@/state/store';
 import { executeInteractions, projectRuntimeState } from '@/features/simulation/interactionRuntime';
-import { InteractionTrigger } from '@/domain/document/model';
+import { InteractionTrigger } from '@/project/schema';
 import {
   AlignmentGuide,
   CanvasTransform,
@@ -22,8 +22,8 @@ import {
   pathFromNodes,
   snapTranslation,
   transformElement,
-} from '@/domain/document/geometry';
-import { PathNode } from '@/domain/document/model';
+} from '@/features/canvas/geometry';
+import { PathNode } from '@/project/schema';
 
 type Drag = CanvasTransform & { id: string; members: Element[]; moved: boolean };
 const edgeHandles = [

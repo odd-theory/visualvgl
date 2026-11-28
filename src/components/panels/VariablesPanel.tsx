@@ -4,7 +4,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { useEditor } from '@/state/store';
 import { useAppDialog } from '../dialogs/AppDialog';
 import { ColorField } from '../controls/ColorField';
-import { Element, Project, Variable } from '@/domain/document/model';
+import { Element, Project, Variable } from '@/project/schema';
 
 function renameElementReferences(element: Element, from: string, to: string): Element {
   return {

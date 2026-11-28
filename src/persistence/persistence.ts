@@ -1,5 +1,5 @@
 import { deleteDB, openDB } from 'idb';
-import { Project, parseProject } from '../domain/document/model';
+import { Project, parseProject } from '../project/schema';
 
 export type LocalProject = { id: string; name: string; updatedAt: number };
 type StoredProject = LocalProject & { project: unknown };

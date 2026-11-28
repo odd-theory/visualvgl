@@ -1,4 +1,4 @@
-import type { Variable } from '../../domain/document/model';
+import type { Variable } from '../../project/schema';
 export type RuntimeValueResult =
   { ok: true; value: Variable['value'] } | { ok: false; message: string };
 /** Clamp numeric values to declared bounds; reject values that cannot be represented. */

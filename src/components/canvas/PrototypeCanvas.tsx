@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowRight, GripVertical, Link2, Plus } from 'lucide-react';
-import { Element, Project } from '@/domain/document/model';
+import { Element, Project } from '@/project/schema';
 
 const CARD_W = 292,
   CARD_H = 460,

@@ -1,4 +1,4 @@
-import type { Element } from '../../domain/document/model';
+import type { Element } from '../../project/schema';
 
 export type GaugeScaleOptions = {
   x: number;

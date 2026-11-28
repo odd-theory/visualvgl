@@ -1,14 +1,8 @@
 'use client';
 import { create } from 'zustand';
-import {
-  Element,
-  Project,
-  starterProject,
-  Variable,
-  isDeviceScreen,
-} from '../domain/document/model';
+import { Element, Project, starterProject, Variable, isDeviceScreen } from '../project/schema';
 import { widgetDefaultSize } from '../features/widgets/widgetRegistry';
-import { reorderLayer, reparentToFrames } from '../domain/document/documentTree';
+import { reorderLayer, reparentToFrames } from '../project/layerTree';
 import { normalizeRuntimeValue } from '../features/simulation/runtimeValues';
 
 type EditorState = {

@@ -4,7 +4,7 @@ import {
   parseProject,
   ProjectSchema,
   starterProject,
-} from '../../src/domain/document/model';
+} from '../../../src/project/schema';
 
 describe('portable project schema', () => {
   it('migrates version 1 projects without losing their geometry', () => {

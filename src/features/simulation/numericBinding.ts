@@ -1,4 +1,4 @@
-import type { Element } from '../../domain/document/model';
+import type { Element } from '../../project/schema';
 export function mapNumeric(value: number, map: Element['bindingMap']): number {
   if (!map || map.inputMax === map.inputMin) return value;
   let t = (value - map.inputMin) / (map.inputMax - map.inputMin);
