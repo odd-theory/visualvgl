@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowRight, GripVertical, Link2, Plus } from 'lucide-react';
+import { ArrowRight, GripVertical, Link2, Plus } from 'lucide-react';
 import { Element, Project } from '@/application/project/schema';
 
 const CARD_W = 292,
@@ -111,7 +111,7 @@ export function PrototypeCanvas({
     event: React.PointerEvent<HTMLButtonElement>,
     screenId: string,
     elementId: string,
-    index: number,
+    _index: number,
   ) => {
     event.preventDefault();
     event.stopPropagation();

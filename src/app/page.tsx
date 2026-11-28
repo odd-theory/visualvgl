@@ -1,4 +1,4 @@
-import EditorShell from '@/ui/components/EditorShell';
+import EditorShell from '@/ui/components/editor/EditorShell';
 
 export default function Home() {
   return <EditorShell />;

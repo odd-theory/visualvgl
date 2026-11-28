@@ -1,7 +1,8 @@
 'use client';
+import { clamp } from '@/application/common/numbers';
 import type { DrawTool } from '@/application/types/editor';
-import { useEffect, useId, useRef, useState } from 'react';
-import { Element, isDeviceScreen } from '@/application/project/schema';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { Element } from '@/application/project/schema';
 import { resolveComponentElement } from '@/application/features/components/componentLibrary';
 import { findPrototypeTarget } from '@/application/features/prototype/targets';
 import { reparentToFrames, subtreeIds } from '@/application/project/layerTree';
@@ -15,7 +16,6 @@ import { InteractionTrigger } from '@/application/project/schema';
 import {
   AlignmentGuide,
   CanvasTransform,
-  clientToDesign,
   insertPathNode,
   insertPolygonPoint,
   lineGeometryPatch,
@@ -39,7 +39,6 @@ const edgeHandles = [
   ['sw', 0, 1, 'nesw-resize'],
   ['w', 0, 0.5, 'ew-resize'],
 ] as const;
-const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 const arcPath = (cx: number, cy: number, r: number, start: number, end: number) => {
   const rad = (a: number) => (a * Math.PI) / 180,
     delta = (end - start + 360) % 360 || 359.99,
@@ -102,14 +101,17 @@ export function SvgArtboard({
     }
     return alpha;
   };
-  const effectivelyLocked = (element: Element) => {
-    let node: Element | undefined = element;
-    while (node) {
-      if (node.locked) return true;
-      node = node.parentId ? screen?.elements.find((e) => e.id === node?.parentId) : undefined;
-    }
-    return false;
-  };
+  const effectivelyLocked = useCallback(
+    (element: Element) => {
+      let node: Element | undefined = element;
+      while (node) {
+        if (node.locked) return true;
+        node = node.parentId ? screen?.elements.find((e) => e.id === node?.parentId) : undefined;
+      }
+      return false;
+    },
+    [screen],
+  );
   const svgRef = useRef<SVGSVGElement>(null);
   const drag = useRef<Drag | null>(null);
   const nodeDrag = useRef<{
@@ -217,7 +219,7 @@ export function SvgArtboard({
     };
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
-  }, [selectedPoint, tool, preview, screen, editor]);
+  }, [selectedPoint, tool, preview, screen, editor, effectivelyLocked]);
   const toDesign = (e: { clientX: number; clientY: number }) => {
     const svg = svgRef.current,
       ctm = svg?.getScreenCTM();
@@ -225,108 +227,118 @@ export function SvgArtboard({
     const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
     return { x: point.x, y: point.y };
   };
-  const addAt = (
-    type: Element['type'],
-    x: number,
-    y: number,
-    w: number,
-    h: number,
-    pathData?: string,
-    pathNodes?: PathNode[],
-    polygonPoints?: { x: number; y: number }[],
-  ) => {
-    const n = (screen?.elements.length || 0) + 1;
-    const element: Element = {
-      id: crypto.randomUUID(),
-      name: `${type === 'rect' ? 'Rectangle' : type === 'circle' ? 'Ellipse' : type === 'line' ? 'Line' : type === 'path' ? 'Path' : type === 'polygon' ? 'Polygon' : 'Text'} ${n}`,
-      type,
-      x: Math.round(x),
-      y: Math.round(y),
-      w: Math.max(1, Math.round(w)),
-      h: Math.max(1, Math.round(h)),
-      rotation: 0,
-      locked: false,
-      scaleX: 1,
-      scaleY: 1,
-      strokeWidth: type === 'line' ? 3 : 1,
-      lineStartX: type === 'line' ? 0 : undefined,
-      lineStartY: type === 'line' ? 0 : undefined,
-      lineEndX: type === 'line' ? Math.max(1, w) : undefined,
-      lineEndY: type === 'line' ? Math.max(1, h) : undefined,
-      lineCurve: 0,
-      lineCap: 'round',
-      strokeStyle: 'solid',
-      polygonPoints,
-      pathNodes,
-      pathData: pathNodes ? pathFromNodes(pathNodes) : pathData,
-      fill:
-        type === 'text' ? '#eaf0ee' : type === 'path' || type === 'line' ? '#00000000' : '#95ca4c',
-      stroke: type === 'line' || type === 'path' || type === 'polygon' ? '#eaf0ee' : '#00000000',
-      opacity: 1,
-      text: type === 'text' ? 'Text' : '',
-      fontSize: 18,
-      radius: 4,
-      visible: true,
-    };
-    editor.mutate((p) => ({
-      ...p,
-      screens: p.screens.map((s) =>
-        s.id === screenId
-          ? { ...s, elements: reparentToFrames([...s.elements, element], [element.id]) }
-          : s,
-      ),
-    }));
-    editor.select(element.id);
-    return element.id;
-  };
-  const finishPen = (close = false) => {
-    let nodes = penDraftRef.current;
-    if (
-      nodes &&
-      nodes.length > 2 &&
-      Math.hypot(nodes.at(-1)!.x - nodes.at(-2)!.x, nodes.at(-1)!.y - nodes.at(-2)!.y) < 1 / zoom
-    )
-      nodes = nodes.slice(0, -1);
-    if (!nodes || nodes.length < 2) {
+  const addAt = useCallback(
+    (
+      type: Element['type'],
+      x: number,
+      y: number,
+      w: number,
+      h: number,
+      pathData?: string,
+      pathNodes?: PathNode[],
+      polygonPoints?: { x: number; y: number }[],
+    ) => {
+      const n = (screen?.elements.length || 0) + 1;
+      const element: Element = {
+        id: crypto.randomUUID(),
+        name: `${type === 'rect' ? 'Rectangle' : type === 'circle' ? 'Ellipse' : type === 'line' ? 'Line' : type === 'path' ? 'Path' : type === 'polygon' ? 'Polygon' : 'Text'} ${n}`,
+        type,
+        x: Math.round(x),
+        y: Math.round(y),
+        w: Math.max(1, Math.round(w)),
+        h: Math.max(1, Math.round(h)),
+        rotation: 0,
+        locked: false,
+        scaleX: 1,
+        scaleY: 1,
+        strokeWidth: type === 'line' ? 3 : 1,
+        lineStartX: type === 'line' ? 0 : undefined,
+        lineStartY: type === 'line' ? 0 : undefined,
+        lineEndX: type === 'line' ? Math.max(1, w) : undefined,
+        lineEndY: type === 'line' ? Math.max(1, h) : undefined,
+        lineCurve: 0,
+        lineCap: 'round',
+        strokeStyle: 'solid',
+        polygonPoints,
+        pathNodes,
+        pathData: pathNodes ? pathFromNodes(pathNodes) : pathData,
+        fill:
+          type === 'text'
+            ? '#eaf0ee'
+            : type === 'path' || type === 'line'
+              ? '#00000000'
+              : '#95ca4c',
+        stroke: type === 'line' || type === 'path' || type === 'polygon' ? '#eaf0ee' : '#00000000',
+        opacity: 1,
+        text: type === 'text' ? 'Text' : '',
+        fontSize: 18,
+        radius: 4,
+        visible: true,
+      };
+      editor.mutate((p) => ({
+        ...p,
+        screens: p.screens.map((s) =>
+          s.id === screenId
+            ? { ...s, elements: reparentToFrames([...s.elements, element], [element.id]) }
+            : s,
+        ),
+      }));
+      editor.select(element.id);
+      return element.id;
+    },
+    [screen, screenId, editor],
+  );
+  const finishPen = useCallback(
+    (close = false) => {
+      let nodes = penDraftRef.current;
+      if (
+        nodes &&
+        nodes.length > 2 &&
+        Math.hypot(nodes.at(-1)!.x - nodes.at(-2)!.x, nodes.at(-1)!.y - nodes.at(-2)!.y) < 1 / zoom
+      )
+        nodes = nodes.slice(0, -1);
+      if (!nodes || nodes.length < 2) {
+        penDraftRef.current = null;
+        setPenDraft(null);
+        setPenCursor(null);
+        return;
+      }
+      const points = nodes.flatMap((node) => [
+          { x: node.x, y: node.y },
+          { x: node.inX, y: node.inY },
+          { x: node.outX, y: node.outY },
+        ]),
+        minX = Math.min(...points.map((point) => point.x)),
+        minY = Math.min(...points.map((point) => point.y)),
+        maxX = Math.max(...points.map((point) => point.x)),
+        maxY = Math.max(...points.map((point) => point.y)),
+        local = nodes.map((node) => ({
+          ...node,
+          x: node.x - minX,
+          y: node.y - minY,
+          inX: node.inX - minX,
+          inY: node.inY - minY,
+          outX: node.outX - minX,
+          outY: node.outY - minY,
+        })),
+        id = addAt(
+          'path',
+          minX,
+          minY,
+          Math.max(1, maxX - minX),
+          Math.max(1, maxY - minY),
+          undefined,
+          local,
+        );
+      if (close && id)
+        editor.updateElement(id, { closed: true, pathData: pathFromNodes(local, true) });
       penDraftRef.current = null;
       setPenDraft(null);
       setPenCursor(null);
-      return;
-    }
-    const points = nodes.flatMap((node) => [
-        { x: node.x, y: node.y },
-        { x: node.inX, y: node.inY },
-        { x: node.outX, y: node.outY },
-      ]),
-      minX = Math.min(...points.map((point) => point.x)),
-      minY = Math.min(...points.map((point) => point.y)),
-      maxX = Math.max(...points.map((point) => point.x)),
-      maxY = Math.max(...points.map((point) => point.y)),
-      local = nodes.map((node) => ({
-        ...node,
-        x: node.x - minX,
-        y: node.y - minY,
-        inX: node.inX - minX,
-        inY: node.inY - minY,
-        outX: node.outX - minX,
-        outY: node.outY - minY,
-      })),
-      id = addAt(
-        'path',
-        minX,
-        minY,
-        Math.max(1, maxX - minX),
-        Math.max(1, maxY - minY),
-        undefined,
-        local,
-      );
-    if (close && id)
-      editor.updateElement(id, { closed: true, pathData: pathFromNodes(local, true) });
-    penDraftRef.current = null;
-    setPenDraft(null);
-    setPenCursor(null);
-    penDrag.current = null;
-  };
+      penDrag.current = null;
+    },
+    [zoom, addAt, editor],
+  );
   const addPenPoint = (e: React.PointerEvent<SVGElement>, point: { x: number; y: number }) => {
     const current = penDraftRef.current || [],
       first = current[0],
@@ -362,7 +374,7 @@ export function SvgArtboard({
     penDrag.current = { index: next.length - 1, start: point };
     svgRef.current?.setPointerCapture(e.pointerId);
   };
-  const finishPolygon = () => {
+  const finishPolygon = useCallback(() => {
     let points = polygonDraftRef.current;
     if (
       points &&
@@ -390,7 +402,7 @@ export function SvgArtboard({
     polygonDraftRef.current = null;
     setPolygonDraft(null);
     setPenCursor(null);
-  };
+  }, [zoom, addAt]);
   const addPolygonPoint = (e: React.PointerEvent<SVGElement>, point: { x: number; y: number }) => {
     const current = polygonDraftRef.current || [],
       first = current[0];
@@ -477,7 +489,19 @@ export function SvgArtboard({
     };
     window.addEventListener('keydown', finish);
     return () => window.removeEventListener('keydown', finish);
-  }, [zoom, screenId, screen, tool, onToolChange, editor, selectedIds, preview, hasContextMenu]);
+  }, [
+    zoom,
+    screenId,
+    screen,
+    tool,
+    onToolChange,
+    editor,
+    selectedIds,
+    preview,
+    hasContextMenu,
+    finishPen,
+    finishPolygon,
+  ]);
   const startDraw = (e: React.PointerEvent<SVGElement>) => {
     e.preventDefault();
     e.stopPropagation();
@@ -965,28 +989,6 @@ export function SvgArtboard({
     setGuides([]);
     if (svgRef.current?.hasPointerCapture(e.pointerId))
       svgRef.current.releasePointerCapture(e.pointerId);
-  };
-  const onWheel = (e: React.WheelEvent<SVGSVGElement>) => {
-    if (e.metaKey || e.ctrlKey) {
-      e.preventDefault();
-      const next = clamp(zoom * (e.deltaY < 0 ? 1.1 : 0.9), 0.2, 4);
-      const parent = e.currentTarget.closest('.canvas-area')?.getBoundingClientRect();
-      if (parent) {
-        const qx = e.clientX - (parent.left + parent.width / 2),
-          qy = e.clientY - (parent.top + parent.height / 2);
-        editor.setPan({
-          x: qx - ((qx - pan.x) * next) / zoom,
-          y: qy - ((qy - pan.y) * next) / zoom,
-        });
-      }
-      editor.setZoom(next);
-    } else {
-      e.preventDefault();
-      editor.setPan({
-        x: pan.x - (e.shiftKey ? e.deltaY : e.deltaX),
-        y: pan.y - (e.shiftKey ? e.deltaX : e.deltaY),
-      });
-    }
   };
   const variableValue = (e: Element) =>
     e.variable

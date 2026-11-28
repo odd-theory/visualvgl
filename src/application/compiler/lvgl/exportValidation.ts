@@ -85,7 +85,6 @@ export function validateExport(project: Project): ExportDiagnostic[] {
     report('missing-start-screen', 'The starting screen no longer exists.');
   if (!screens.size) report('missing-screen', 'Create at least one device screen.');
   for (const screen of project.screens.filter(isDeviceScreen)) {
-    const elements = new Set(screen.elements.map((element) => element.id));
     for (const original of screen.elements.filter((item) => !item.designOnly)) {
       const element = resolveComponentElement(project, original);
       const fail = (code: string, message: string) =>

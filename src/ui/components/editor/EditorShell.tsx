@@ -1,36 +1,35 @@
 'use client';
+import { downloadText } from '@/ui/utils/download';
+import { ColorField } from '../controls/ColorField';
+import { EditorStatusBar } from './EditorStatusBar';
+import { EditorInspector } from './EditorInspector';
+import { EditorLayers } from './EditorLayers';
 import { useCanvasPreferences } from '@/application/hooks/useCanvasPreferences';
+import { useLayerClipboard } from '@/application/hooks/useLayerClipboard';
+import { useLocalProjects } from '@/application/hooks/useLocalProjects';
 import type { DrawTool } from '@/application/types/editor';
 import { createGaugeScale } from '@/application/features/gauges/gaugePreset';
 import { createPortal } from 'react-dom';
-import { NumberScrub } from './controls/NumberScrub';
-import { ColorField } from './controls/ColorField';
-import { ColorTokenField } from './controls/ColorTokenField';
-import { NumericBindingEditor } from './controls/NumericBindingEditor';
-import { FillEditor } from './controls/FillEditor';
-import { InteractionEditor } from './panels/InteractionEditor';
-import { PrototypePanel } from './panels/PrototypePanel';
-import { ToolButton } from './controls/ToolButton';
-import { VariablesPanel } from './panels/VariablesPanel';
-import { PrototypeCanvas } from './canvas/PrototypeCanvas';
-import { ScreensPanel } from './panels/ScreensPanel';
-import { OverflowText } from './controls/OverflowText';
-import { PanelResizeHandle } from './controls/PanelResizeHandle';
+import { ToolButton } from '../controls/ToolButton';
+import { VariablesPanel } from '../panels/VariablesPanel';
+import { PrototypeCanvas } from '../canvas/PrototypeCanvas';
+import { ScreensPanel } from '../panels/ScreensPanel';
+import { PanelResizeHandle } from '../controls/PanelResizeHandle';
 import {
-  deleteLayers,
   groupLayers,
   reparentToFrames,
   subtreeIds,
   ungroupLayer,
 } from '@/application/project/layerTree';
-import { ExportDialog } from './dialogs/ExportDialog';
-import { ProjectLibrary } from './dialogs/ProjectLibrary';
+import { ExportDialog } from '../dialogs/ExportDialog';
+import { ProjectLibrary } from '../dialogs/ProjectLibrary';
+import { CreateProjectDialog } from '../dialogs/CreateProjectDialog';
 import {
   prototypeTargets,
   findPrototypeTarget,
   lowerPrototypeProject,
 } from '@/application/features/prototype/targets';
-import { AppDialogProvider, useAppDialog } from './dialogs/AppDialog';
+import { AppDialogProvider, useAppDialog } from '../dialogs/AppDialog';
 import {
   createComponentFromSelection,
   detachComponentInstance,
@@ -40,52 +39,22 @@ import {
   removeComponent,
   resolveComponentElement,
 } from '@/application/features/components/componentLibrary';
-import { SvgArtboard } from './canvas/SvgArtboard';
-import {
-  clearProjectStorage,
-  initializeLocalProject,
-  createLocalProject,
-  readLocalProject,
-  openLocalProject,
-  deleteLocalProject,
-  listLocalProjects,
-  readSavedProject,
-  saveProject,
-} from '@/application/persistence/persistence';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { SvgArtboard } from '../canvas/SvgArtboard';
+import { readSavedProject } from '@/application/persistence/persistence';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useEditor } from '@/application/state/store';
-import {
-  ComponentSchema,
-  Element,
-  Project,
-  ProjectSchema,
-  isDeviceScreen,
-  parseProject,
-  starterProject,
-} from '@/application/project/schema';
+import { ComponentSchema, Element, Project, parseProject } from '@/application/project/schema';
 import { widgetRegistry, widgetTypes } from '@/application/features/widgets/widgetRegistry';
-import {
-  lineGeometryPatch,
-  lineMetrics,
-  pathFromNodes,
-} from '@/application/features/canvas/geometry';
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
   ChevronDown,
   ChevronRight,
   Circle,
-  Copy,
-  Eye,
-  EyeOff,
   FilePlus2,
   FolderOpen,
   Hand,
-  Layers,
   Library,
-  LockKeyhole,
-  UnlockKeyhole,
-  Minus,
   MousePointer2,
   Move,
   PanelLeft,
@@ -95,17 +64,13 @@ import {
   RotateCcw,
   Save,
   Settings2,
-  Shapes,
   Square,
   Text,
   Undo2,
-  ZoomIn,
-  ZoomOut,
   Play,
   Pause,
   Download,
   Trash2,
-  AudioLines,
   SlidersHorizontal,
   Slash,
   Hexagon,
@@ -113,19 +78,6 @@ import {
   ToggleLeft,
 } from 'lucide-react';
 const uid = () => crypto.randomUUID();
-const flattenLayers = (elements: Element[], collapsed: Set<string>) => {
-  const rows: { el: Element; depth: number }[] = [];
-  const visit = (parentId: string | undefined, depth: number) =>
-    elements
-      .filter((el) => el.parentId === parentId)
-      .reverse()
-      .forEach((el) => {
-        rows.push({ el, depth });
-        if (el.type === 'group' && !collapsed.has(el.id)) visit(el.id, depth + 1);
-      });
-  visit(undefined, 0);
-  return rows;
-};
 export default function Home() {
   return (
     <AppDialogProvider>
@@ -136,17 +88,13 @@ export default function Home() {
 function Editor() {
   const dialog = useAppDialog();
   const state = useEditor(),
-    { project, screenId, selected, selectedIds, preview, zoom, dirty } = state;
+    { project, screenId, selected, selectedIds, preview, zoom } = state;
   const screen = project.screens.find((s) => s.id === screenId) || project.screens[0];
   const rawElement = screen?.elements.find((e) => e.id === selected);
   const element = rawElement ? resolveComponentElement(project, rawElement) : undefined;
   const [showNew, setShowNew] = useState(false),
     [showExport, setShowExport] = useState(false),
     [showReset, setShowReset] = useState(false),
-    [saveStatus, setSaveStatus] = useState('Saved'),
-    [newName, setNewName] = useState('New Interface'),
-    [shape, setShape] = useState<'circular' | 'rectangular' | 'rounded'>('circular'),
-    [dim, setDim] = useState({ width: 480, height: 480 }),
     [simPanel, setSimPanel] = useState(true),
     [profileOpen, setProfileOpen] = useState(false),
     [inspectorTab, setInspectorTab] = useState<'design' | 'prototype'>('design'),
@@ -157,13 +105,24 @@ function Editor() {
     [leftWidth, setLeftWidth] = useState(228),
     [rightWidth, setRightWidth] = useState(264);
   const [libraryOpen, setLibraryOpen] = useState({ primitives: true, widgets: true });
-  const [collapsedLayers, setCollapsedLayers] = useState<Set<string>>(new Set());
-  const [showLibrary, setShowLibrary] = useState(false),
-    [activeLocalId, setActiveLocalId] = useState<string | null>(null);
-  const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [storageReady, setStorageReady] = useState(false),
-    [recoveryRequired, setRecoveryRequired] = useState(false),
-    [canvasSettings, setCanvasSettings] = useState(false);
+  const [showLibrary, setShowLibrary] = useState(false);
+  const [canvasSettings, setCanvasSettings] = useState(false);
+  const {
+    saveStatus,
+    activeLocalId,
+    initialLoading,
+    recoveryRequired,
+    setRecoveryRequired,
+    openProject,
+    duplicateProject,
+    deleteProject,
+    renameProject,
+    createProject,
+    resetLocalData,
+  } = useLocalProjects(
+    () => setShowReset(false),
+    (error) => void dialog.notice({ title: 'Could not clear local data', message: String(error) }),
+  );
   const { canvasColor, setCanvasColor, showDots, setShowDots } = useCanvasPreferences();
   const profileRef = useRef<HTMLDivElement>(null),
     canvasSettingsRef = useRef<HTMLDivElement>(null);
@@ -171,67 +130,8 @@ function Editor() {
   const componentFileRef = useRef<HTMLInputElement>(null);
   const spacePanRef = useRef(false);
   const canvasPanRef = useRef<{ x: number; y: number; pan: { x: number; y: number } } | null>(null);
-  const skipAutoSaveRef = useRef(false);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
-  const clipboardRef = useRef<{ elements: Element[]; roots: string[] } | null>(null);
-  const copySelection = () => {
-    const requested = new Set(selectedIds);
-    if (!screen || !requested.size) return false;
-    let expanded = true;
-    while (expanded) {
-      expanded = false;
-      for (const item of screen.elements)
-        if (item.parentId && requested.has(item.parentId) && !requested.has(item.id)) {
-          requested.add(item.id);
-          expanded = true;
-        }
-    }
-    const elements = screen.elements
-        .filter((item) => requested.has(item.id))
-        .map((item) => structuredClone(item)),
-      roots = selectedIds.filter((id) => {
-        let parent = screen.elements.find((item) => item.id === id)?.parentId;
-        while (parent) {
-          if (selectedIds.includes(parent)) return false;
-          parent = screen.elements.find((item) => item.id === parent)?.parentId;
-        }
-        return true;
-      });
-    clipboardRef.current = { elements, roots };
-    return true;
-  };
-  const pasteClipboard = (offset = 16) => {
-    const clipboard = clipboardRef.current;
-    if (!clipboard || !screen) return;
-    const ids = new Map(clipboard.elements.map((item) => [item.id, uid()])),
-      elements = clipboard.elements.map((item) => ({
-        ...item,
-        id: ids.get(item.id)!,
-        name: `${item.name} copy`,
-        x: item.x + offset,
-        y: item.y + offset,
-        parentId: item.parentId ? ids.get(item.parentId) : undefined,
-      }));
-    state.mutate((p) => ({
-      ...p,
-      screens: p.screens.map((page) =>
-        page.id === screenId ? { ...page, elements: [...page.elements, ...elements] } : page,
-      ),
-    }));
-    state.selectMany(clipboard.roots.map((id) => ids.get(id)!).filter(Boolean));
-  };
-  const deleteSelection = () => {
-    if (!screen || !selectedIds.length) return;
-    state.mutate((p) => ({
-      ...p,
-      screens: p.screens.map((page) =>
-        page.id === screenId
-          ? { ...page, elements: deleteLayers(page.elements, selectedIds) }
-          : page,
-      ),
-    }));
-    state.select(null);
-  };
+  const { clipboardRef, copySelection, pasteClipboard, deleteSelection } = useLayerClipboard();
   const onCanvasContextMenu = (event: React.MouseEvent, id: string | null) => {
     event.preventDefault();
     if (id && !selectedIds.includes(id)) state.select(id);
@@ -258,161 +158,6 @@ function Editor() {
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
       window.removeEventListener('blur', blur);
-    };
-  }, []);
-  useEffect(() => {
-    if (!storageReady || !activeLocalId) return;
-    if (skipAutoSaveRef.current) {
-      skipAutoSaveRef.current = false;
-      return;
-    }
-    const id = activeLocalId;
-    autosaveTimer.current = setTimeout(() => {
-      autosaveTimer.current = null;
-      if (skipAutoSaveRef.current) return;
-      saveProject(project, id)
-        .then(() => setSaveStatus('Saved'))
-        .catch(() => setSaveStatus('Save failed'));
-    }, 400);
-    return () => {
-      if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
-      autosaveTimer.current = null;
-    };
-  }, [project, storageReady, activeLocalId]);
-  useEffect(() => {
-    if (dirty) setSaveStatus('Saving…');
-  }, [dirty]);
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (contextMenu && e.key !== 'Escape') return;
-      if (
-        e.key === 'Tab' &&
-        !e.metaKey &&
-        !e.ctrlKey &&
-        !e.altKey &&
-        !(
-          e.target instanceof HTMLElement &&
-          e.target.matches('input,textarea,select,button,[contenteditable="true"]')
-        ) &&
-        !document.querySelector('[role=dialog],[role=alertdialog],.modal-backdrop')
-      ) {
-        e.preventDefault();
-        setUiHidden((value) => !value);
-        return;
-      }
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'g') {
-        e.preventDefault();
-        if (e.shiftKey) ungroupSelection();
-        else groupSelection();
-        return;
-      }
-      if (
-        !(e.target as HTMLElement).matches('input,textarea,select,[contenteditable="true"]') &&
-        !e.metaKey &&
-        !e.ctrlKey &&
-        !e.altKey
-      ) {
-        const tools: Record<string, typeof tool> = {
-          v: 'select',
-          r: 'rect',
-          o: 'ellipse',
-          l: 'line',
-          p: 'path',
-          g: 'polygon',
-          n: 'nodes',
-          t: 'text',
-        };
-        const next = tools[e.key.toLowerCase()];
-        if (next) {
-          setTool(next);
-          return;
-        }
-      }
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
-        e.preventDefault();
-        if (e.shiftKey) state.redo();
-        else state.undo();
-        return;
-      }
-      if (
-        (e.metaKey || e.ctrlKey) &&
-        !(e.target as HTMLElement).matches('input,textarea,select,[contenteditable="true"]')
-      ) {
-        const key = e.key.toLowerCase();
-        if (key === 'c' && copySelection()) {
-          e.preventDefault();
-          return;
-        }
-        if (key === 'x' && copySelection()) {
-          e.preventDefault();
-          deleteSelection();
-          return;
-        }
-        if (key === 'v' && clipboardRef.current) {
-          e.preventDefault();
-          pasteClipboard();
-          return;
-        }
-        if (key === 'a' && screen) {
-          e.preventDefault();
-          state.selectMany(screen.elements.filter((item) => item.visible).map((item) => item.id));
-          return;
-        }
-        if (key === 'd' && selectedIds.length) {
-          e.preventDefault();
-          copySelection();
-          pasteClipboard(12);
-          return;
-        }
-      }
-      if (
-        (e.key === 'Delete' || e.key === 'Backspace') &&
-        selectedIds.length &&
-        !(e.target as HTMLElement).matches('input,textarea,select,[contenteditable="true"]')
-      ) {
-        e.preventDefault();
-        deleteSelection();
-      }
-      if (e.key === 'Escape' && contextMenu) {
-        e.preventDefault();
-        setContextMenu(null);
-        e.stopImmediatePropagation();
-      } else if (e.key === 'Escape' && preview) {
-        e.preventDefault();
-        state.setPreview(false);
-      }
-    };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [
-    element,
-    preview,
-    screenId,
-    state,
-    selectedIds,
-    screen,
-    contextMenu,
-    copySelection,
-    pasteClipboard,
-    deleteSelection,
-  ]);
-  useEffect(() => {
-    let cancelled = false;
-    initializeLocalProject(parseProject(structuredClone(starterProject)))
-      .then(({ project, id }) => {
-        if (cancelled) return;
-        state.setProject(project);
-        setActiveLocalId(id);
-        setStorageReady(true);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setSaveStatus('Recovery required');
-          setRecoveryRequired(true);
-        }
-      });
-    return () => {
-      cancelled = true;
     };
   }, []);
   useEffect(() => {
@@ -449,120 +194,12 @@ function Editor() {
     document.addEventListener('pointerdown', close);
     return () => document.removeEventListener('pointerdown', close);
   }, [contextMenu]);
-  const download = (filename: string, text: string, mime = 'text/plain') => {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([text], { type: mime }));
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  };
-  const pauseAndSave = async () => {
-    if (autosaveTimer.current) {
-      clearTimeout(autosaveTimer.current);
-      autosaveTimer.current = null;
-    }
-    setStorageReady(false);
-    if (activeLocalId) await saveProject(useEditor.getState().project, activeLocalId);
-  };
-  const openProject = async (id: string) => {
-    try {
-      await pauseAndSave();
-      const project = await openLocalProject(id);
-      state.setProject(project);
-      setActiveLocalId(id);
-      setSaveStatus('Saved');
-    } finally {
-      setStorageReady(true);
-    }
-  };
-  const duplicateProject = async (id: string) => {
-    try {
-      await pauseAndSave();
-      const original = await readLocalProject(id),
-        project = { ...original, name: `${original.name} copy` };
-      const nextId = await createLocalProject(project);
-      state.setProject(project);
-      setActiveLocalId(nextId);
-      setSaveStatus('Saved');
-    } finally {
-      setStorageReady(true);
-    }
-  };
-  const deleteProject = async (id: string) => {
-    if (id !== activeLocalId) {
-      await deleteLocalProject(id);
-      return;
-    }
-    try {
-      await pauseAndSave();
-      const others = (await listLocalProjects()).filter((item) => item.id !== id);
-      let project: Project, nextId: string;
-      if (others.length) {
-        nextId = others[0].id;
-        project = await openLocalProject(nextId);
-      } else {
-        project = parseProject(structuredClone(starterProject));
-        nextId = await createLocalProject(project);
-      }
-      state.setProject(project);
-      setActiveLocalId(nextId);
-      setSaveStatus('Saved');
-      await deleteLocalProject(id);
-    } finally {
-      setStorageReady(true);
-    }
-  };
-  const renameProject = async (id: string, name: string) => {
-    try {
-      await pauseAndSave();
-      if (id === activeLocalId) {
-        state.mutate((p) => ({ ...p, name }));
-        await saveProject(useEditor.getState().project, id);
-      } else {
-        const project = await readLocalProject(id);
-        await saveProject({ ...project, name }, id);
-      }
-      setSaveStatus('Saved');
-    } finally {
-      setStorageReady(true);
-    }
-  };
-  const createProject = async (project: Project) => {
-    try {
-      await pauseAndSave();
-      const id = await createLocalProject(project);
-      state.setProject(project);
-      setActiveLocalId(id);
-      setSaveStatus('Saved');
-    } finally {
-      setStorageReady(true);
-    }
-  };
   const saveJson = () =>
-    download(
+    downloadText(
       `${project.name.toLowerCase().replaceAll(' ', '-')}.visualvgl.json`,
       JSON.stringify(project, null, 2),
       'application/json',
     );
-  const resetLocalData = async () => {
-    try {
-      skipAutoSaveRef.current = true;
-      if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
-      setStorageReady(false);
-      await clearProjectStorage();
-      const fresh = parseProject(structuredClone(starterProject)),
-        id = await createLocalProject(fresh);
-      setActiveLocalId(id);
-      setRecoveryRequired(false);
-      state.setProject(fresh);
-      setStorageReady(true);
-      setSaveStatus('Local data cleared');
-      setShowReset(false);
-    } catch (error) {
-      skipAutoSaveRef.current = false;
-      void dialog.notice({ title: 'Could not clear local data', message: String(error) });
-    }
-  };
   const importFile = (f: File) => {
     const r = new FileReader();
     r.onload = async () => {
@@ -728,7 +365,7 @@ function Editor() {
     elements?: Element[];
     properties?: Record<string, unknown>;
   }) =>
-    download(
+    downloadText(
       `${component.name.toLowerCase().replaceAll(' ', '-')}.vglcomponent.json`,
       JSON.stringify(component, null, 2),
       'application/json',
@@ -988,7 +625,7 @@ function Editor() {
     state.updateElement(element.id, { ...geometry, overrides });
   };
 
-  const groupSelection = () => {
+  const groupSelection = useCallback(() => {
     if (!screen) return;
     try {
       const result = groupLayers(screen.elements, selectedIds, uid());
@@ -1005,8 +642,8 @@ function Editor() {
         message: error instanceof Error ? error.message : String(error),
       });
     }
-  };
-  const ungroupSelection = () => {
+  }, [screen, selectedIds, screenId, state, dialog]);
+  const ungroupSelection = useCallback(() => {
     if (!screen || !element) return;
     try {
       const result = ungroupLayer(screen.elements, element.id);
@@ -1023,7 +660,7 @@ function Editor() {
         message: error instanceof Error ? error.message : String(error),
       });
     }
-  };
+  }, [screen, element, screenId, state, dialog]);
   const alignSelection = (axis: 'x' | 'y', edge: 'start' | 'center' | 'end') => {
     const items = (screen?.elements || []).filter((item) => selectedIds.includes(item.id));
     if (items.length < 2) return;
@@ -1052,6 +689,123 @@ function Editor() {
     }));
   };
 
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (contextMenu && e.key !== 'Escape') return;
+      if (
+        e.key === 'Tab' &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !(
+          e.target instanceof HTMLElement &&
+          e.target.matches('input,textarea,select,button,[contenteditable="true"]')
+        ) &&
+        !document.querySelector('[role=dialog],[role=alertdialog],.modal-backdrop')
+      ) {
+        e.preventDefault();
+        setUiHidden((value) => !value);
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'g') {
+        e.preventDefault();
+        if (e.shiftKey) ungroupSelection();
+        else groupSelection();
+        return;
+      }
+      if (
+        !(e.target as HTMLElement).matches('input,textarea,select,[contenteditable="true"]') &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey
+      ) {
+        const tools: Record<string, typeof tool> = {
+          v: 'select',
+          r: 'rect',
+          o: 'ellipse',
+          l: 'line',
+          p: 'path',
+          g: 'polygon',
+          n: 'nodes',
+          t: 'text',
+        };
+        const next = tools[e.key.toLowerCase()];
+        if (next) {
+          setTool(next);
+          return;
+        }
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) state.redo();
+        else state.undo();
+        return;
+      }
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        !(e.target as HTMLElement).matches('input,textarea,select,[contenteditable="true"]')
+      ) {
+        const key = e.key.toLowerCase();
+        if (key === 'c' && copySelection()) {
+          e.preventDefault();
+          return;
+        }
+        if (key === 'x' && copySelection()) {
+          e.preventDefault();
+          deleteSelection();
+          return;
+        }
+        if (key === 'v' && clipboardRef.current) {
+          e.preventDefault();
+          pasteClipboard();
+          return;
+        }
+        if (key === 'a' && screen) {
+          e.preventDefault();
+          state.selectMany(screen.elements.filter((item) => item.visible).map((item) => item.id));
+          return;
+        }
+        if (key === 'd' && selectedIds.length) {
+          e.preventDefault();
+          copySelection();
+          pasteClipboard(12);
+          return;
+        }
+      }
+      if (
+        (e.key === 'Delete' || e.key === 'Backspace') &&
+        selectedIds.length &&
+        !(e.target as HTMLElement).matches('input,textarea,select,[contenteditable="true"]')
+      ) {
+        e.preventDefault();
+        deleteSelection();
+      }
+      if (e.key === 'Escape' && contextMenu) {
+        e.preventDefault();
+        setContextMenu(null);
+        e.stopImmediatePropagation();
+      } else if (e.key === 'Escape' && preview) {
+        e.preventDefault();
+        state.setPreview(false);
+      }
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [
+    element,
+    preview,
+    screenId,
+    state,
+    selectedIds,
+    screen,
+    contextMenu,
+    clipboardRef,
+    copySelection,
+    pasteClipboard,
+    deleteSelection,
+    groupSelection,
+    ungroupSelection,
+  ]);
   const contextItem = (
     label: string,
     shortcut: string,
@@ -1160,7 +914,7 @@ function Editor() {
   };
 
   return (
-    <main className={`app${uiHidden ? ' ui-hidden' : ''}`}>
+    <main inert={initialLoading} className={`app${uiHidden ? ' ui-hidden' : ''}`}>
       <header className="topbar">
         <div className="brand">
           <span className="brand-mark">◧</span>VisuaLGVL
@@ -1327,7 +1081,10 @@ function Editor() {
                   onChange={(e) =>
                     state.mutate((p) => ({
                       ...p,
-                      display: { ...p.display, shape: e.target.value as any },
+                      display: {
+                        ...p.display,
+                        shape: e.target.value as Project['display']['shape'],
+                      },
                     }))
                   }
                 >
@@ -1414,81 +1171,7 @@ function Editor() {
               <Plus size={14} />
             </button>
           </div>
-          <div className="layers">
-            {flattenLayers(screen?.elements || [], collapsedLayers).map(({ el, depth }) => (
-              <div
-                className={`layer-row ${selectedIds.includes(el.id) ? 'selected' : ''}`}
-                key={el.id}
-                style={{ paddingLeft: 8 + depth * 14 }}
-                onClick={(e) => (e.shiftKey ? state.toggleSelection(el.id) : state.select(el.id))}
-              >
-                {el.type === 'group' && (
-                  <button
-                    className="layer-expand"
-                    aria-label={`${collapsedLayers.has(el.id) ? 'Expand' : 'Collapse'} ${el.name}`}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      setCollapsedLayers((current) => {
-                        const next = new Set(current);
-                        if (next.has(el.id)) next.delete(el.id);
-                        else next.add(el.id);
-                        return next;
-                      });
-                    }}
-                  >
-                    {collapsedLayers.has(el.id) ? (
-                      <ChevronRight size={12} />
-                    ) : (
-                      <ChevronDown size={12} />
-                    )}
-                  </button>
-                )}
-                <span style={{ color: el.type === 'text' ? '#91a5aa' : '#9da7a7' }}>
-                  {el.type === 'group' ? (
-                    <Layers size={13} />
-                  ) : el.type === 'text' ? (
-                    <Text size={13} />
-                  ) : el.type === 'button' ? (
-                    <MousePointer2 size={13} />
-                  ) : el.type === 'arc' ? (
-                    <Circle size={13} />
-                  ) : (
-                    <Square size={13} />
-                  )}
-                </span>
-                <OverflowText
-                  className={`name ${el.designOnly && !el.frameShape ? 'component-source-name' : ''}`}
-                  text={`${el.frameShape ? '▣ ' : el.designOnly ? '◇ ' : ''}${el.name}`}
-                />
-                <button
-                  className="icon-btn"
-                  title={el.locked ? 'Unlock layer' : 'Lock layer'}
-                  style={{ height: 20, minWidth: 22 }}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    state.updateElement(el.id, { locked: !el.locked });
-                  }}
-                >
-                  {el.locked ? (
-                    <LockKeyhole size={12} />
-                  ) : (
-                    <UnlockKeyhole size={12} style={{ opacity: 0.35 }} />
-                  )}
-                </button>
-                <button
-                  className="icon-btn"
-                  title={el.visible ? 'Hide layer' : 'Show layer'}
-                  style={{ height: 20, minWidth: 22 }}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    state.updateElement(el.id, { visible: !el.visible });
-                  }}
-                >
-                  {el.visible ? <Eye size={12} /> : <EyeOff size={12} />}
-                </button>
-              </div>
-            ))}
-          </div>
+          <EditorLayers />
           <button
             className="library-heading"
             aria-expanded={libraryOpen.primitives}
@@ -1934,778 +1617,19 @@ function Editor() {
             </>
           )}
         </section>
-        <aside
-          className="inspector"
-          style={{ display: uiHidden || !rightOpen ? 'none' : undefined }}
-        >
-          <div className="inspector-tabs">
-            <button
-              className={inspectorTab === 'design' ? 'on' : ''}
-              onClick={() => setInspectorTab('design')}
-            >
-              Design
-            </button>
-            <button
-              className={inspectorTab === 'prototype' ? 'on' : ''}
-              onClick={() => setInspectorTab('prototype')}
-            >
-              Prototype
-            </button>
-          </div>
-          <div className="inspector-content">
-            {inspectorTab === 'prototype' ? (
-              <PrototypePanel
-                project={project}
-                screenId={screenId}
-                element={element}
-                onChange={(interactions) => element && change({ interactions })}
-                onActionChange={(action) => change({ action: action || undefined })}
-              />
-            ) : element ? (
-              <>
-                <div className="inspector-section">
-                  <div className="inspector-heading">
-                    {selectedIds.length > 1
-                      ? `${selectedIds.length} layers selected`
-                      : element.name}
-                    <Copy size={13} />
-                  </div>
-                  {selectedIds.length > 1 && (
-                    <div className="align-tools">
-                      <span>Align</span>
-                      {(
-                        [
-                          ['x', 'start', 'Left'],
-                          ['x', 'center', 'Center X'],
-                          ['x', 'end', 'Right'],
-                          ['y', 'start', 'Top'],
-                          ['y', 'center', 'Center Y'],
-                          ['y', 'end', 'Bottom'],
-                        ] as const
-                      ).map(([axis, edge, label]) => (
-                        <button
-                          className="icon-btn"
-                          key={label}
-                          title={label}
-                          onClick={() => alignSelection(axis, edge)}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  {element.type === 'line' ? (
-                    <>
-                      <div className="field-row">
-                        {(
-                          [
-                            ['X', 'x'],
-                            ['Y', 'y'],
-                          ] as const
-                        ).map(([l, k]) => (
-                          <NumberScrub
-                            key={k}
-                            label={l}
-                            value={element[k]}
-                            onChange={(v) => change({ [k]: v })}
-                            onScrubStart={state.beginTransaction}
-                            onScrubEnd={state.commitTransaction}
-                            onScrubCancel={state.cancelTransaction}
-                          />
-                        ))}
-                      </div>
-                      <div className="field-row">
-                        <NumberScrub
-                          label="Angle"
-                          value={Number(lineMetrics(element).angle.toFixed(1))}
-                          onChange={(v) => change(lineGeometryPatch(element, { angle: v }))}
-                          onScrubStart={state.beginTransaction}
-                          onScrubEnd={state.commitTransaction}
-                          onScrubCancel={state.cancelTransaction}
-                          step={1}
-                        />
-                        <NumberScrub
-                          label="Length"
-                          value={Number(lineMetrics(element).length.toFixed(1))}
-                          onChange={(v) => change(lineGeometryPatch(element, { length: v }))}
-                          onScrubStart={state.beginTransaction}
-                          onScrubEnd={state.commitTransaction}
-                          onScrubCancel={state.cancelTransaction}
-                        />
-                      </div>
-                      <NumberScrub
-                        label="Curve"
-                        value={Number((element.lineCurve || 0).toFixed(1))}
-                        onChange={(v) => change(lineGeometryPatch(element, { curve: v }))}
-                        onScrubStart={state.beginTransaction}
-                        onScrubEnd={state.commitTransaction}
-                        onScrubCancel={state.cancelTransaction}
-                        step={1}
-                      />
-                    </>
-                  ) : (
-                    <div className="field-row">
-                      {(
-                        [
-                          ['X', 'x'],
-                          ['Y', 'y'],
-                          ['W', 'w'],
-                          ['H', 'h'],
-                        ] as const
-                      ).map(([l, k]) => (
-                        <NumberScrub
-                          key={k}
-                          label={l}
-                          value={element[k]}
-                          onChange={(v) => change({ [k]: v })}
-                          onScrubStart={state.beginTransaction}
-                          onScrubEnd={state.commitTransaction}
-                          onScrubCancel={state.cancelTransaction}
-                        />
-                      ))}
-                    </div>
-                  )}
-                  <div className="field-row">
-                    <NumberScrub
-                      label="Rotation"
-                      value={element.rotation}
-                      onChange={(v) => change({ rotation: v })}
-                      onScrubStart={state.beginTransaction}
-                      onScrubEnd={state.commitTransaction}
-                      onScrubCancel={state.cancelTransaction}
-                      step={1}
-                    />
-                    <NumberScrub
-                      label="Opacity"
-                      value={element.opacity}
-                      onChange={(v) => change({ opacity: v })}
-                      onScrubStart={state.beginTransaction}
-                      onScrubEnd={state.commitTransaction}
-                      onScrubCancel={state.cancelTransaction}
-                      step={0.1}
-                      min={0}
-                      max={1}
-                    />
-                  </div>
-                </div>
-                {element.type === 'path' && (
-                  <div className="inspector-section">
-                    <div className="inspector-heading">
-                      Vector geometry{' '}
-                      <button
-                        className="pill-btn"
-                        onClick={() => setTool(tool === 'nodes' ? 'select' : 'nodes')}
-                      >
-                        {tool === 'nodes' ? 'Done' : 'Edit nodes'}
-                      </button>
-                    </div>
-                    <div className="field-row">
-                      <span className="field-label">
-                        {element.pathNodes?.length || 0} Bézier anchors
-                      </span>
-                      <label className="field-label">
-                        <input
-                          type="checkbox"
-                          checked={!!element.closed}
-                          onChange={(e) =>
-                            change({
-                              closed: e.target.checked,
-                              pathData: element.pathNodes
-                                ? pathFromNodes(element.pathNodes, e.target.checked)
-                                : element.pathData,
-                            })
-                          }
-                        />{' '}
-                        Close path
-                      </label>
-                    </div>
-                    <label className="field-label">SVG path data</label>
-                    <textarea
-                      className="field"
-                      rows={4}
-                      style={{
-                        height: 78,
-                        padding: 7,
-                        fontFamily: 'ui-monospace,monospace',
-                        resize: 'vertical',
-                      }}
-                      value={element.pathData || ''}
-                      onChange={(e) => change({ pathData: e.target.value, pathNodes: undefined })}
-                    />
-                    <span className="field-label">
-                      Local SVG path coordinates. Use M, L, Q, C and Z commands.
-                    </span>
-                  </div>
-                )}
-                {element.frameShape && (
-                  <div className="inspector-section">
-                    <div className="inspector-heading">Frame</div>
-                    <label className="field-label">Use as</label>
-                    <select
-                      className="field"
-                      value={element.frameRole || 'design'}
-                      onChange={(event) =>
-                        change({ frameRole: event.target.value as 'design' | 'screen' })
-                      }
-                    >
-                      <option value="design">Design frame</option>
-                      <option value="screen">Device screen</option>
-                    </select>
-                    <label className="field-label" style={{ marginTop: 8 }}>
-                      Shape
-                    </label>
-                    <select
-                      className="field"
-                      value={element.frameShape}
-                      onChange={(event) =>
-                        change({
-                          frameShape: event.target.value as 'rectangular' | 'rounded' | 'circular',
-                        })
-                      }
-                    >
-                      <option value="rectangular">Rectangle</option>
-                      <option value="rounded">Rounded rectangle</option>
-                      <option value="circular">Circular</option>
-                    </select>
-                    <p className="component-empty">
-                      {element.frameRole === 'screen'
-                        ? 'This frame is available as a prototype destination.'
-                        : 'Design-only frame; excluded from device output.'}
-                    </p>
-                    {element.frameRole === 'screen' && (
-                      <button
-                        className="pill-btn"
-                        style={{ marginTop: 8 }}
-                        onClick={() =>
-                          state.mutate((p) => ({
-                            ...p,
-                            startScreenId: screenId,
-                            startFrameId: element.id,
-                          }))
-                        }
-                      >
-                        {project.startScreenId === screenId && project.startFrameId === element.id
-                          ? 'Starting frame'
-                          : 'Set as starting frame'}
-                      </button>
-                    )}
-                  </div>
-                )}
-                {element.type === 'arc' && (
-                  <div className="inspector-section">
-                    <div className="inspector-heading">Arc geometry</div>
-                    <div className="field-row">
-                      <div className="field-wrap">
-                        <label className="field-label">Start angle °</label>
-                        <NumberScrub
-                          label="Start angle"
-                          value={element.arcStartAngle ?? 135}
-                          onChange={(value) =>
-                            change({ arcStartAngle: ((value % 360) + 360) % 360 })
-                          }
-                          onScrubStart={state.beginTransaction}
-                          onScrubEnd={state.commitTransaction}
-                          onScrubCancel={state.cancelTransaction}
-                          step={5}
-                        />
-                      </div>
-                      <div className="field-wrap">
-                        <label className="field-label">End angle °</label>
-                        <NumberScrub
-                          label="End angle"
-                          value={element.arcEndAngle ?? 45}
-                          onChange={(value) => change({ arcEndAngle: ((value % 360) + 360) % 360 })}
-                          onScrubStart={state.beginTransaction}
-                          onScrubEnd={state.commitTransaction}
-                          onScrubCancel={state.cancelTransaction}
-                          step={5}
-                        />
-                      </div>
-                    </div>
-                    <div className="field-row">
-                      <NumberScrub
-                        label="Range min"
-                        value={element.arcRangeMin ?? 0}
-                        onChange={(value) => change({ arcRangeMin: value })}
-                        onScrubStart={state.beginTransaction}
-                        onScrubEnd={state.commitTransaction}
-                        onScrubCancel={state.cancelTransaction}
-                      />
-                      <NumberScrub
-                        label="Range max"
-                        value={element.arcRangeMax ?? 100}
-                        onChange={(value) =>
-                          change({ arcRangeMax: Math.max((element.arcRangeMin ?? 0) + 1, value) })
-                        }
-                        onScrubStart={state.beginTransaction}
-                        onScrubEnd={state.commitTransaction}
-                        onScrubCancel={state.cancelTransaction}
-                      />
-                    </div>
-                    <div className="field-row">
-                      <NumberScrub
-                        label="Track width"
-                        value={element.arcLineWidth ?? 12}
-                        onChange={(value) => change({ arcLineWidth: Math.max(1, value) })}
-                        onScrubStart={state.beginTransaction}
-                        onScrubEnd={state.commitTransaction}
-                        onScrubCancel={state.cancelTransaction}
-                      />
-                      <label className="field-label">
-                        <input
-                          type="checkbox"
-                          checked={!!element.arcShowValue}
-                          onChange={(event) => change({ arcShowValue: event.target.checked })}
-                        />{' '}
-                        Show bound value
-                      </label>
-                    </div>
-                    <label className="field-label">Stroke caps</label>
-                    <select
-                      className="field"
-                      value={element.arcCap ?? 'round'}
-                      onChange={(event) =>
-                        change({ arcCap: event.target.value as 'butt' | 'round' })
-                      }
-                    >
-                      <option value="round">Round</option>
-                      <option value="butt">Butt</option>
-                    </select>
-                  </div>
-                )}
-                <div className="inspector-section">
-                  <div className="inspector-heading">Appearance</div>
-                  {element.type === 'line' ? (
-                    <>
-                      <label className="field-label">Stroke color</label>
-                      <ColorField
-                        value={element.stroke === '#00000000' ? element.fill : element.stroke}
-                        onChange={(value) => change({ stroke: value, fill: '#00000000' })}
-                      />
-                    </>
-                  ) : element.type === 'arc' ? (
-                    <>
-                      <label className="field-label">Indicator color</label>
-                      <ColorTokenField
-                        value={element.fill}
-                        binding={element.fillVariable}
-                        variables={project.variables}
-                        onColor={(value) => change({ fill: value, fillGradient: undefined })}
-                        onBind={(name) => change({ fillVariable: name, fillGradient: undefined })}
-                        onCreate={createColorToken}
-                        onDetach={(value) =>
-                          change({ fill: value, fillVariable: undefined, fillGradient: undefined })
-                        }
-                      />
-                      <div className="field-label" style={{ marginTop: 6 }}>
-                        LVGL 9.2.2 arcs use solid track and indicator colors. Gradient fill is not
-                        supported.
-                      </div>
-                      {element.fillGradient && (
-                        <div className="diagnostics" style={{ marginTop: 7 }}>
-                          This imported arc has unsupported gradient data. The preview and LVGL
-                          export use its solid color.
-                          <button
-                            className="pill-btn"
-                            style={{ marginTop: 7 }}
-                            onClick={() => change({ fillGradient: undefined })}
-                          >
-                            Remove unsupported gradient
-                          </button>
-                        </div>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      {!element.fillVariable && (
-                        <FillEditor
-                          fill={element.fill}
-                          gradient={element.fillGradient}
-                          onChange={(fill, fillGradient) => change({ fill, fillGradient })}
-                        />
-                      )}
-                      <ColorTokenField
-                        value={element.fill}
-                        binding={element.fillVariable}
-                        variables={project.variables}
-                        onColor={(value) => change({ fill: value, fillGradient: undefined })}
-                        onBind={(name) => change({ fillVariable: name, fillGradient: undefined })}
-                        onCreate={createColorToken}
-                        onDetach={(value) =>
-                          change({ fill: value, fillVariable: undefined, fillGradient: undefined })
-                        }
-                        showCustomPicker={false}
-                      />
-                    </>
-                  )}
-                  {element.type === 'switch' ? (
-                    <>
-                      <div className="field-row" style={{ marginTop: 8 }}>
-                        <div className="field-wrap">
-                          <label className="field-label">On track fill</label>
-                          <ColorField
-                            compact
-                            value={element.onFill || '#b5ec64'}
-                            onChange={(value) => change({ onFill: value })}
-                          />
-                        </div>
-                        <div className="field-wrap">
-                          <label className="field-label">Off knob fill</label>
-                          <ColorField
-                            compact
-                            value={element.knobFill || '#dbe0e1'}
-                            onChange={(value) => change({ knobFill: value })}
-                          />
-                        </div>
-                      </div>
-                      <div className="field-row">
-                        <div className="field-wrap">
-                          <label className="field-label">On knob fill</label>
-                          <ColorField
-                            compact
-                            value={element.activeKnobFill || '#253314'}
-                            onChange={(value) => change({ activeKnobFill: value })}
-                          />
-                        </div>
-                        <div className="field-wrap">
-                          <label className="field-label">Style</label>
-                          <select
-                            className="field small-field"
-                            value={element.switchVariant || 'pill'}
-                            onChange={(e) =>
-                              change({
-                                switchVariant: e.target.value as 'pill' | 'square' | 'outline',
-                              })
-                            }
-                          >
-                            <option value="pill">Pill</option>
-                            <option value="square">Square</option>
-                            <option value="outline">Outline</option>
-                          </select>
-                        </div>
-                      </div>
-                    </>
-                  ) : element.type === 'button' ? (
-                    <div style={{ marginTop: 8 }}>
-                      <label className="field-label">Pressed fill</label>
-                      <ColorField
-                        value={element.pressedFill || '#95ca4c'}
-                        onChange={(value) => change({ pressedFill: value })}
-                      />
-                    </div>
-                  ) : null}
-                  {element.type === 'line' ? (
-                    <>
-                      <div className="field-row" style={{ marginTop: 8 }}>
-                        <NumberScrub
-                          label="Stroke width"
-                          value={element.strokeWidth}
-                          onChange={(v) => change({ strokeWidth: Math.max(0.25, v) })}
-                          onScrubStart={state.beginTransaction}
-                          onScrubEnd={state.commitTransaction}
-                          onScrubCancel={state.cancelTransaction}
-                          step={0.5}
-                          min={0.25}
-                        />
-                        <div className="field-wrap">
-                          <label className="field-label">Stroke style</label>
-                          <select
-                            className="field small-field"
-                            value={element.strokeStyle || 'solid'}
-                            onChange={(e) =>
-                              change({
-                                strokeStyle: e.target.value as 'solid' | 'dashed' | 'dotted',
-                              })
-                            }
-                          >
-                            <option value="solid">Solid</option>
-                            <option value="dashed">Dashed</option>
-                            <option value="dotted">Dotted</option>
-                          </select>
-                        </div>
-                      </div>
-                      <div className="field-row">
-                        <div className="field-wrap">
-                          <label className="field-label">End cap</label>
-                          <select
-                            className="field"
-                            value={element.lineCap || 'round'}
-                            onChange={(e) =>
-                              change({ lineCap: e.target.value as 'butt' | 'round' | 'square' })
-                            }
-                          >
-                            <option value="butt">Butt</option>
-                            <option value="round">Round</option>
-                            <option value="square">Square</option>
-                          </select>
-                        </div>
-                      </div>
-                    </>
-                  ) : (
-                    <div className="field-row" style={{ marginTop: 8 }}>
-                      <NumberScrub
-                        label={element.type === 'switch' ? 'Track radius' : 'Corner radius'}
-                        value={element.radius}
-                        onChange={(v) => change({ radius: v })}
-                        onScrubStart={state.beginTransaction}
-                        onScrubEnd={state.commitTransaction}
-                        onScrubCancel={state.cancelTransaction}
-                      />
-                      <div className="field-wrap">
-                        <label className="field-label">Stroke</label>
-                        <ColorField
-                          compact
-                          value={element.stroke}
-                          onChange={(value) => change({ stroke: value })}
-                        />
-                      </div>
-                    </div>
-                  )}
-                </div>
-                {element.type === 'text' || element.type === 'button' ? (
-                  <div className="inspector-section">
-                    <div className="inspector-heading">Typography</div>
-                    <label className="field-label">Text</label>
-                    <input
-                      className="field"
-                      value={element.text}
-                      onChange={(e) => change({ text: e.target.value })}
-                    />
-                    <div className="field-row" style={{ marginTop: 8 }}>
-                      <NumberScrub
-                        label="Size"
-                        value={element.fontSize}
-                        onChange={(v) => change({ fontSize: v })}
-                        onScrubStart={state.beginTransaction}
-                        onScrubEnd={state.commitTransaction}
-                        onScrubCancel={state.cancelTransaction}
-                      />
-                      <div className="field-wrap">
-                        <label className="field-label">Font</label>
-                        <select className="field">
-                          <option>Montserrat</option>
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-                ) : null}
-                {['arc', 'slider', 'switch', 'text'].includes(element.type) ? (
-                  <div className="inspector-section">
-                    <div className="inspector-heading">Data binding</div>
-                    <label className="field-label">Variable</label>
-                    <select
-                      className="field"
-                      value={element.variable || ''}
-                      onChange={(e) => {
-                        const variable = project.variables.find(
-                          (item) => item.name === e.target.value,
-                        );
-                        change({
-                          variable: e.target.value || undefined,
-                          ...(!variable || !['integer', 'float'].includes(variable.type)
-                            ? { bindingMap: undefined, numberFormat: undefined }
-                            : {}),
-                        });
-                      }}
-                    >
-                      <option value="">None</option>
-                      {project.variables
-                        .filter((v) => v.category !== 'token')
-                        .filter((v) =>
-                          element.type === 'switch'
-                            ? v.type === 'boolean'
-                            : element.type === 'arc' || element.type === 'slider'
-                              ? v.type === 'integer' || v.type === 'float'
-                              : true,
-                        )
-                        .map((v) => (
-                          <option key={v.name}>{v.name}</option>
-                        ))}
-                    </select>
-                    {element.variable &&
-                      ['text', 'arc'].includes(element.type) &&
-                      (() => {
-                        const variable = project.variables.find((v) => v.name === element.variable);
-                        return variable &&
-                          (variable.type === 'integer' || variable.type === 'float') ? (
-                          <NumericBindingEditor
-                            element={element}
-                            variable={variable}
-                            onChange={change}
-                            onStart={state.beginTransaction}
-                            onEnd={state.commitTransaction}
-                            onCancel={state.cancelTransaction}
-                          />
-                        ) : null;
-                      })()}
-                  </div>
-                ) : null}
-                {element.type === 'button' ? (
-                  <div className="inspector-section">
-                    <div className="inspector-heading">Interaction</div>
-                    <label className="field-label">Legacy page navigation</label>
-                    <select
-                      className="field"
-                      value={element.action || ''}
-                      onChange={(e) => change({ action: e.target.value })}
-                    >
-                      <option value="">No action</option>
-                      {project.screens
-                        .filter((s) => s.id !== screenId && !!findPrototypeTarget(project, s.id))
-                        .map((s) => (
-                          <option key={s.id}>{s.name}</option>
-                        ))}
-                    </select>
-                  </div>
-                ) : null}
-                {element.type === 'carousel' && (
-                  <div className="inspector-section">
-                    <div className="inspector-heading">Wheel selector</div>
-                    <button
-                      className="pill-btn"
-                      style={{ width: '100%', justifyContent: 'center', marginBottom: 8 }}
-                      onClick={async () => {
-                        if (
-                          await dialog.confirm({
-                            title: 'Convert wheel to layers?',
-                            message:
-                              'Scrolling, binding, and interactions will be removed. Undo restores the wheel.',
-                            confirmLabel: 'Convert to layers',
-                          })
-                        )
-                          detachWheel();
-                      }}
-                    >
-                      Convert to editable layers
-                    </button>
-                    <label className="field-label">Items · one per line</label>
-                    <textarea
-                      className="field"
-                      rows={5}
-                      value={(
-                        element.carouselItems || ['Drive', 'Comfort', 'Display', 'Sound', 'System']
-                      ).join('\n')}
-                      onChange={(event) =>
-                        change({ carouselItems: event.target.value.split('\n').filter(Boolean) })
-                      }
-                    />
-                    <div className="field-row" style={{ marginTop: 8 }}>
-                      <NumberScrub
-                        label="Item spacing"
-                        value={element.carouselItemSpacing ?? 38}
-                        onChange={(value) => change({ carouselItemSpacing: Math.max(12, value) })}
-                        onScrubStart={state.beginTransaction}
-                        onScrubEnd={state.commitTransaction}
-                        onScrubCancel={state.cancelTransaction}
-                      />
-                      <NumberScrub
-                        label="Scale falloff"
-                        value={element.carouselScaleFalloff ?? 0.16}
-                        onChange={(value) =>
-                          change({ carouselScaleFalloff: Math.max(0, Math.min(0.4, value)) })
-                        }
-                        onScrubStart={state.beginTransaction}
-                        onScrubEnd={state.commitTransaction}
-                        onScrubCancel={state.cancelTransaction}
-                        step={0.02}
-                        min={0}
-                        max={0.4}
-                      />
-                    </div>
-                    <NumberScrub
-                      label="Opacity falloff"
-                      value={element.carouselOpacityFalloff ?? 0.28}
-                      onChange={(value) =>
-                        change({ carouselOpacityFalloff: Math.max(0, Math.min(0.6, value)) })
-                      }
-                      onScrubStart={state.beginTransaction}
-                      onScrubEnd={state.commitTransaction}
-                      onScrubCancel={state.cancelTransaction}
-                      step={0.02}
-                      min={0}
-                      max={0.6}
-                    />
-                    <div className="field-label">
-                      In Preview, drag vertically to snap between centered items. Bind an integer
-                      variable to expose selection state.
-                    </div>
-                  </div>
-                )}
-                <InteractionEditor
-                  element={element}
-                  project={project}
-                  screenId={screenId}
-                  onChange={(interactions) => change({ interactions })}
-                />
-                <div className="inspector-section">
-                  <button
-                    className="pill-btn"
-                    style={{ width: '100%', justifyContent: 'center', color: '#db8585' }}
-                    onClick={deleteSelection}
-                  >
-                    <Trash2 size={13} /> Delete layer
-                  </button>
-                </div>
-              </>
-            ) : screen?.kind === 'workspace' ? (
-              <div style={{ paddingTop: 18 }}>
-                <div className="inspector-heading">Design workspace</div>
-                <p className="component-empty">
-                  Create and organize layers here. This page is not exported as a device screen.
-                </p>
-              </div>
-            ) : (
-              <div style={{ paddingTop: 18 }}>
-                <div className="inspector-heading">Display</div>
-                <div className="field-row">
-                  <div className="field-wrap">
-                    <label className="field-label">Width</label>
-                    <input
-                      className="field"
-                      type="number"
-                      value={project.display.width}
-                      onChange={(e) =>
-                        state.mutate((p) => ({
-                          ...p,
-                          display: { ...p.display, width: +e.target.value },
-                        }))
-                      }
-                    />
-                  </div>
-                  <div className="field-wrap">
-                    <label className="field-label">Height</label>
-                    <input
-                      className="field"
-                      type="number"
-                      value={project.display.height}
-                      onChange={(e) =>
-                        state.mutate((p) => ({
-                          ...p,
-                          display: { ...p.display, height: +e.target.value },
-                        }))
-                      }
-                    />
-                  </div>
-                </div>
-                <label className="field-label">Shape</label>
-                <select
-                  className="field"
-                  value={project.display.shape}
-                  onChange={(e) =>
-                    state.mutate((p) => ({
-                      ...p,
-                      display: { ...p.display, shape: e.target.value as any },
-                    }))
-                  }
-                >
-                  <option value="rectangular">Rectangular</option>
-                  <option value="rounded">Rounded</option>
-                  <option value="circular">Circular</option>
-                </select>
-              </div>
-            )}
-          </div>
-        </aside>
+        <EditorInspector
+          tool={tool}
+          uiHidden={uiHidden}
+          rightOpen={rightOpen}
+          inspectorTab={inspectorTab}
+          setInspectorTab={setInspectorTab}
+          setTool={setTool}
+          change={change}
+          alignSelection={alignSelection}
+          createColorToken={createColorToken}
+          detachWheel={detachWheel}
+          deleteSelection={deleteSelection}
+        />
         {!uiHidden && leftOpen && (
           <PanelResizeHandle
             side="left"
@@ -2737,33 +1661,14 @@ function Editor() {
           />
         )}
       </div>
-      <footer className="statusbar">
-        <span>
-          {screen?.kind === 'workspace'
-            ? 'Design workspace'
-            : `${project.display.width} × ${project.display.height} px · ${project.display.shape} display`}
-        </span>
-        <span>
-          {preview
-            ? 'Simulation running'
-            : tool === 'path'
-              ? 'Pen · click anchors, drag handles, tap last point or Escape to finish'
-              : tool === 'polygon'
-                ? 'Polygon · click vertices, tap last point or Escape to finish'
-                : tool === 'nodes'
-                  ? 'Node editing · Shift snaps handles, Option/Alt breaks them'
-                  : `${screen?.elements.length || 0} layers`}
-        </span>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <button className="icon-btn" onClick={() => state.setZoom(Math.max(0.25, zoom - 0.1))}>
-            <ZoomOut size={13} />
-          </button>
-          <span>{Math.round(zoom * 100)}%</span>
-          <button className="icon-btn" onClick={() => state.setZoom(Math.min(1.5, zoom + 0.1))}>
-            <ZoomIn size={13} />
-          </button>
-        </div>
-      </footer>
+      <EditorStatusBar
+        screen={screen}
+        display={project.display}
+        preview={preview}
+        tool={tool}
+        zoom={zoom}
+        onZoom={state.setZoom}
+      />
       {showLibrary && (
         <ProjectLibrary
           activeId={activeLocalId}
@@ -2775,78 +1680,7 @@ function Editor() {
         />
       )}
       {showNew && (
-        <div className="modal-backdrop">
-          <div className="modal">
-            <h2>Create a display project</h2>
-            <p>Set a project name and target screen profile.</p>
-            <label className="field-label">Project name</label>
-            <input className="field" value={newName} onChange={(e) => setNewName(e.target.value)} />
-            <div className="field-row" style={{ marginTop: 12 }}>
-              <div>
-                <label className="field-label">Width (px)</label>
-                <input
-                  className="field"
-                  type="number"
-                  value={dim.width}
-                  onChange={(e) => setDim({ ...dim, width: +e.target.value })}
-                />
-              </div>
-              <div>
-                <label className="field-label">Height (px)</label>
-                <input
-                  className="field"
-                  type="number"
-                  value={dim.height}
-                  onChange={(e) => setDim({ ...dim, height: +e.target.value })}
-                />
-              </div>
-            </div>
-            <label className="field-label">Display shape</label>
-            <select
-              className="field"
-              value={shape}
-              onChange={(e) => setShape(e.target.value as any)}
-            >
-              <option value="circular">Circular</option>
-              <option value="rectangular">Rectangular</option>
-              <option value="rounded">Rounded rectangle</option>
-            </select>
-            <div className="modal-actions">
-              <button className="pill-btn" onClick={() => setShowNew(false)}>
-                Cancel
-              </button>
-              <button
-                className="pill-btn primary"
-                onClick={() => {
-                  const p = {
-                    ...starterProject,
-                    name: newName,
-                    display: { ...starterProject.display, ...dim, shape },
-                    screens: [
-                      {
-                        id: uid(),
-                        name: 'Page 1',
-                        kind: 'screen' as const,
-                        frameMode: 'none' as const,
-                        elements: [],
-                      },
-                    ],
-                    variables: [],
-                    components: [],
-                    startScreenId: undefined,
-                  };
-                  void createProject(p)
-                    .then(() => setShowNew(false))
-                    .catch((error) =>
-                      dialog.notice({ title: 'Could not create project', message: String(error) }),
-                    );
-                }}
-              >
-                Create project
-              </button>
-            </div>
-          </div>
-        </div>
+        <CreateProjectDialog onClose={() => setShowNew(false)} createProject={createProject} />
       )}
       {showReset && (
         <div className="modal-backdrop">
@@ -2883,7 +1717,7 @@ function Editor() {
               <button
                 className="pill-btn"
                 onClick={async () =>
-                  download(
+                  downloadText(
                     'visualvgl-recovery.json',
                     JSON.stringify(await readSavedProject(), null, 2),
                     'application/json',

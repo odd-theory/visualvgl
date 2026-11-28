@@ -1,6 +1,5 @@
 import {
   Interaction,
-  InteractionAction,
   Project,
   ProjectSchema,
   Variable,
@@ -68,16 +67,6 @@ const triangleStatements = (
 ];
 const clampIndex = (value: number, max: number) =>
   Math.max(0, Math.min(max, Math.round(Number.isFinite(value) ? value : 0)));
-const findDescendants = (
-  elements: Project['screens'][number]['elements'],
-  parentId: string,
-): Project['screens'][number]['elements'] =>
-  elements.flatMap((element) =>
-    element.parentId === parentId
-      ? [element, ...(element.type === 'group' ? findDescendants(elements, element.id) : [])]
-      : [],
-  );
-
 /** Deterministically compile validated editor projects to readable LVGL 9.2.2 C and integration hooks. */
 export function generateLvgl(project: Project) {
   const sourceProject = project;
@@ -499,8 +488,6 @@ export function generateLvgl(project: Project) {
         const points = [...source, source[0]],
           minX = Math.min(...source.map((point) => point.x)),
           minY = Math.min(...source.map((point) => point.y)),
-          maxX = Math.max(...source.map((point) => point.x)),
-          maxY = Math.max(...source.map((point) => point.y)),
           pad = Math.ceil(element.strokeWidth / 2) + 1,
           coords = points
             .map(
@@ -580,8 +567,6 @@ export function generateLvgl(project: Project) {
           }),
           minX = Math.min(...points.map((point) => point.x)),
           minY = Math.min(...points.map((point) => point.y)),
-          maxX = Math.max(...points.map((point) => point.x)),
-          maxY = Math.max(...points.map((point) => point.y)),
           pad = Math.ceil(element.strokeWidth / 2) + 1,
           local = points
             .map((point) => `{${point.x - minX + pad}, ${point.y - minY + pad}}`)
@@ -766,7 +751,6 @@ export function generateLvgl(project: Project) {
             items.length - 1,
           ),
           spacing = element.carouselItemSpacing ?? 38,
-          scaleFalloff = element.carouselScaleFalloff ?? 0.16,
           opacityFalloff = element.carouselOpacityFalloff ?? 0.28;
         c.push(
           `    lv_obj_t * ${en} = lv_obj_create(screen_${sn});`,

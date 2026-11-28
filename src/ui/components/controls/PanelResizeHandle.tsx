@@ -1,4 +1,5 @@
 'use client';
+import { clamp } from '@/application/common/numbers';
 import { useRef } from 'react';
 export function PanelResizeHandle({
   side,
@@ -12,7 +13,7 @@ export function PanelResizeHandle({
   limit: number;
 }) {
   const drag = useRef<{ x: number; width: number } | null>(null);
-  const clamp = (value: number) => Math.max(180, Math.min(limit, value));
+  const clampWidth = (value: number) => clamp(value, 180, limit);
   return (
     <div
       className={`panel-resizer ${side}`}
@@ -33,7 +34,7 @@ export function PanelResizeHandle({
       onPointerMove={(event) => {
         if (!drag.current) return;
         const delta = event.clientX - drag.current.x;
-        onChange(clamp(drag.current.width + (side === 'left' ? delta : -delta)));
+        onChange(clampWidth(drag.current.width + (side === 'left' ? delta : -delta)));
       }}
       onPointerUp={(event) => {
         drag.current = null;
@@ -48,7 +49,7 @@ export function PanelResizeHandle({
         event.preventDefault();
         const direction = event.key === 'ArrowRight' ? 1 : -1;
         onChange(
-          clamp(width + direction * (side === 'left' ? 1 : -1) * (event.shiftKey ? 40 : 10)),
+          clampWidth(width + direction * (side === 'left' ? 1 : -1) * (event.shiftKey ? 40 : 10)),
         );
       }}
     />

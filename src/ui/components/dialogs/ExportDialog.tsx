@@ -1,8 +1,9 @@
 'use client';
 import { useMemo, useState } from 'react';
 import JSZip from 'jszip';
+import { downloadBlob } from '@/ui/utils/download';
 import { AlertCircle, AlertTriangle, CheckCircle2, Download, X } from 'lucide-react';
-import { isDeviceScreen, type Project } from '@/application/project/schema';
+import { type Project } from '@/application/project/schema';
 import { generateLvgl } from '@/application/compiler/lvgl/exporter';
 import {
   validateExport,
@@ -97,13 +98,8 @@ export function ExportDialog({
     try {
       const zip = new JSZip();
       for (const [name, content] of Object.entries(result.bundle.files)) zip.file(name, content);
-      const blob = await zip.generateAsync({ type: 'blob' }),
-        url = URL.createObjectURL(blob),
-        anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = `${project.name.toLowerCase().replaceAll(' ', '-')}-lvgl.zip`;
-      anchor.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const blob = await zip.generateAsync({ type: 'blob' });
+      downloadBlob(`${project.name.toLowerCase().replaceAll(' ', '-')}-lvgl.zip`, blob);
       onClose();
     } catch (error) {
       setDownloadError(error instanceof Error ? error.message : String(error));

@@ -1,3 +1,4 @@
+import { clamp } from '../../common/numbers';
 import type { Variable } from '../../project/schema';
 export type RuntimeValueResult =
   { ok: true; value: Variable['value'] } | { ok: false; message: string };
@@ -28,7 +29,7 @@ export function normalizeRuntimeValue(
       return { ok: false, message: `${variable.name} has an invalid range.` };
     return {
       ok: true,
-      value: Math.max(variable.min ?? -Infinity, Math.min(variable.max ?? Infinity, value)),
+      value: clamp(value, variable.min ?? -Infinity, variable.max ?? Infinity),
     };
   }
   if (variable.type === 'boolean')
