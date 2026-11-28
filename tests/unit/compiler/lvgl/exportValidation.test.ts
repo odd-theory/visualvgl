@@ -3,6 +3,24 @@ import { starterProject, parseProject } from '../../../../src/application/projec
 import { validateExport } from '../../../../src/application/compiler/lvgl/exportValidation';
 
 describe('export preflight', () => {
+  it('rejects hardware arguments that the integration interface cannot represent', () => {
+    const project = structuredClone(starterProject);
+    const button = project.screens[0].elements.find((item) => item.type === 'button')!;
+    button.interactions = [
+      {
+        id: 'hardware',
+        trigger: 'tap',
+        conditions: [],
+        actions: [
+          { type: 'gpio', pin: 4294967296, value: true },
+          { type: 'playSound', assetId: 'tone\0hidden' },
+        ],
+      },
+    ];
+    expect(
+      validateExport(project).filter((diagnostic) => diagnostic.code === 'invalid-hardware-action'),
+    ).toHaveLength(2);
+  });
   it('rejects arc ranges that LVGL cannot represent safely', () => {
     const project = structuredClone(starterProject);
     const arc = project.screens[0].elements.find((item) => item.type === 'arc')!;

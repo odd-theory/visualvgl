@@ -350,6 +350,9 @@ export function generateLvgl(project: Project) {
       return;
     }
     if (flow.trigger === 'hardwareEvent') {
+      warnings.push(
+        `Hardware input ${flow.eventName ?? 'button_a'} requires target firmware to call visualvgl_dispatch_hardware_event on the LVGL thread.`,
+      );
       callbackDeclarations.push(`static void ${fn}(void);`);
       callbackDefinitions.push(
         `static void ${fn}(void) {`,
@@ -1302,13 +1305,22 @@ function compileFlow(
         warnings.push(`Toggle action on ${action.variable} requires a declared boolean variable.`);
     } else if (action.type === 'callback')
       output.push(`visualvgl_invoke_callback(${cString(action.name)});`);
-    else if (action.type === 'playSound')
+    else if (action.type === 'playSound') {
+      warnings.push(
+        `Sound action ${action.assetId} requires a target audio implementation of visualvgl_play_sound; LVGL does not provide audio playback.`,
+      );
       output.push(`visualvgl_play_sound(${cString(action.assetId)});`);
-    else if (action.type === 'gpio')
+    } else if (action.type === 'gpio') {
+      warnings.push(
+        `GPIO action on pin ${action.pin} requires a target implementation of visualvgl_gpio_write and a valid board-specific pin assignment.`,
+      );
       output.push(`visualvgl_gpio_write(${action.pin}u, ${action.value ? 'true' : 'false'});`);
-    else if (action.type === 'hardwareEvent')
+    } else if (action.type === 'hardwareEvent') {
+      warnings.push(
+        `Hardware event action ${action.name} requires a target implementation of visualvgl_emit_hardware_event.`,
+      );
       output.push(`visualvgl_emit_hardware_event(${cString(action.name)});`);
-    else if (action.type === 'setVisibility') {
+    } else if (action.type === 'setVisibility') {
       const ref = visibilityTargets.get(action.elementId);
       if (ref)
         output.push(

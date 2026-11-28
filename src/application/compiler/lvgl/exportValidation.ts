@@ -225,6 +225,20 @@ export function validateExport(project: Project): ExportDiagnostic[] {
             fail('unsupported-condition', `Condition on ${condition.variable} cannot be exported.`);
         }
         for (const action of flow.actions) {
+          if (action.type === 'gpio' && action.pin > 4294967295)
+            fail(
+              'invalid-hardware-action',
+              'GPIO pin numbers must fit in an unsigned 32-bit integer.',
+            );
+          if (
+            (action.type === 'callback' && !validText(action.name)) ||
+            (action.type === 'playSound' && !validText(action.assetId)) ||
+            (action.type === 'hardwareEvent' && !validText(action.name))
+          )
+            fail(
+              'invalid-hardware-action',
+              'Hardware and callback names must contain no null character and at most 255 UTF-8 bytes.',
+            );
           if (action.type === 'navigate' && !screens.has(action.screenId))
             fail('missing-target', 'Navigation target does not exist.');
           if (action.type === 'setVisibility') {

@@ -3,6 +3,32 @@ import { generateLvgl } from '../../../../src/application/compiler/lvgl/exporter
 import { starterProject } from '../../../../src/application/project/schema';
 
 describe('LVGL source export', () => {
+  it('reports hardware integration required by exported actions', () => {
+    const project = structuredClone(starterProject);
+    const button = project.screens[0].elements.find((element) => element.type === 'button')!;
+    button.interactions = [
+      {
+        id: 'hardware',
+        trigger: 'tap',
+        conditions: [],
+        actions: [
+          { type: 'playSound', assetId: 'confirm' },
+          { type: 'gpio', pin: 4, value: true },
+          { type: 'hardwareEvent', name: 'wake' },
+        ],
+      },
+    ];
+    const output = generateLvgl(project);
+    expect(output.warnings).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('visualvgl_play_sound'),
+        expect.stringContaining('visualvgl_gpio_write'),
+        expect.stringContaining('visualvgl_emit_hardware_event'),
+      ]),
+    );
+    expect(output.files['visualvgl_ui.c']).toContain('visualvgl_play_sound("confirm")');
+    expect(output.files['visualvgl_ui.c']).toContain('visualvgl_gpio_write(4u, true)');
+  });
   it('requests the closest built-in LVGL font with an explicit fallback warning', () => {
     const project = structuredClone(starterProject);
     const label = project.screens[0].elements.find((element) => element.type === 'text')!;
