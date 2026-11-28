@@ -27,7 +27,7 @@ export function EditorStatusBar({ screen, display, preview, tool, zoom, onZoom }
             : tool === 'polygon'
               ? 'Polygon · click vertices, tap last point or Escape to finish'
               : tool === 'nodes'
-                ? 'Node editing · 1 corner, 2 aligned, 3 mirrored · Shift snaps · Option/Alt breaks'
+                ? 'Nodes · 1 corner, 2 aligned, 3 mirrored, 4 straighten next segment · Shift snaps · Alt breaks'
                 : `${screen?.elements.length || 0} layers`}
       </span>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>

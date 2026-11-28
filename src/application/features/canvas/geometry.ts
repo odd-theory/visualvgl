@@ -118,6 +118,29 @@ export function reversePathNodes(nodes: PathNode[]): PathNode[] {
   }));
 }
 
+/** Straighten the segment leaving an anchor while leaving the adjacent segments unchanged. */
+export function straightenPathSegment(
+  nodes: PathNode[],
+  index: number,
+  closed: boolean,
+): PathNode[] {
+  if (
+    index < 0 ||
+    index >= nodes.length ||
+    nodes.length < 2 ||
+    (!closed && index === nodes.length - 1)
+  )
+    return nodes;
+  const next = (index + 1) % nodes.length;
+  return nodes.map((node, i) => {
+    if (i === index)
+      return { ...node, outX: node.x, outY: node.y, smooth: false, handleMode: 'corner' };
+    if (i === next)
+      return { ...node, inX: node.x, inY: node.y, smooth: false, handleMode: 'corner' };
+    return node;
+  });
+}
+
 /** Set the relationship between a node's handles without moving its anchor. */
 export function setNodeHandleMode(node: PathNode, mode: HandleMode): PathNode {
   const result = { ...node, handleMode: mode, smooth: mode !== 'corner' };

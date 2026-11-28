@@ -18,6 +18,7 @@ import {
   lineGeometryPatch,
   lineMetrics,
   movePathHandle,
+  straightenPathSegment,
   setNodeHandleMode,
   moveSelectionMembers,
   pathFromNodes,
@@ -183,7 +184,7 @@ export function SvgArtboard({
   useEffect(() => {
     if (!selectedPoint || tool !== 'nodes' || preview) return;
     const key = (event: KeyboardEvent) => {
-      if (!['Delete', 'Backspace', '1', '2', '3'].includes(event.key)) return;
+      if (!['Delete', 'Backspace', '1', '2', '3', '4'].includes(event.key)) return;
       if (
         event.target instanceof HTMLElement &&
         event.target.matches('input,textarea,select,[contenteditable="true"]')
@@ -191,6 +192,23 @@ export function SvgArtboard({
         return;
       const element = screen?.elements.find((item) => item.id === selectedPoint.id);
       if (!element || effectivelyLocked(element)) return;
+      if (event.key === '4') {
+        if (selectedPoint.kind !== 'path' || !element.pathNodes) return;
+        const nodes = straightenPathSegment(
+          element.pathNodes,
+          selectedPoint.index,
+          !!element.closed,
+        );
+        if (nodes !== element.pathNodes) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          editor.updateElement(element.id, {
+            pathNodes: nodes,
+            pathData: pathFromNodes(nodes, element.closed),
+          });
+        }
+        return;
+      }
       if (['1', '2', '3'].includes(event.key)) {
         if (selectedPoint.kind !== 'path' || !element.pathNodes?.[selectedPoint.index]) return;
         event.preventDefault();

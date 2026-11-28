@@ -11,6 +11,7 @@ import {
   pathFromNodes,
   reversePathNodes,
   setNodeHandleMode,
+  straightenPathSegment,
   transformElement,
 } from '../../../../src/application/features/canvas/geometry';
 import { starterProject } from '../../../../src/application/project/schema';
@@ -19,6 +20,19 @@ const element = () =>
   structuredClone(starterProject.screens[0].elements.find((e) => e.type === 'button')!);
 
 describe('vector geometry', () => {
+  it('straightens a selected Bézier segment without moving the other handles', () => {
+    const nodes = [
+      { x: 0, y: 0, inX: -2, inY: 1, outX: 3, outY: 8, smooth: true },
+      { x: 10, y: 5, inX: 8, inY: 9, outX: 14, outY: 2, smooth: true },
+      { x: 20, y: 5, inX: 18, inY: 5, outX: 22, outY: 5, smooth: false },
+    ];
+    const result = straightenPathSegment(nodes, 0, false);
+    expect(result[0]).toMatchObject({ inX: -2, inY: 1, outX: 0, outY: 0, handleMode: 'corner' });
+    expect(result[1]).toMatchObject({ inX: 10, inY: 5, outX: 14, outY: 2, handleMode: 'corner' });
+    expect(result[2]).toEqual(nodes[2]);
+    expect(straightenPathSegment(nodes, 2, false)).toBe(nodes);
+    expect(straightenPathSegment(nodes, 2, true)[0]).toMatchObject({ inX: 0, inY: 0 });
+  });
   it('reverses path direction without changing Bézier control points', () => {
     const nodes = [
       { x: 0, y: 0, inX: -2, inY: 0, outX: 3, outY: 8, smooth: false },
