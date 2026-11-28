@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {parseProject,ProjectSchema,starterProject} from './model';
+import {ComponentSchema,parseProject,ProjectSchema,starterProject} from './model';
 
 describe('portable project schema',()=>{
  it('migrates version 1 projects without losing their geometry',()=>{
@@ -17,6 +17,14 @@ describe('portable project schema',()=>{
  });
  it('rejects cyclic or dangling group parents before they reach the renderer',()=>{
   const project=structuredClone(starterProject);project.screens[0].elements[0].parentId='missing';expect(ProjectSchema.safeParse(project).success).toBe(false);project.screens[0].elements[0].parentId=project.screens[0].elements[0].id;project.screens[0].elements[0].type='group';expect(ProjectSchema.safeParse(project).success).toBe(false);
+ });
+ it('rejects corrupt component hierarchies and duplicate definitions',()=>{
+  const project=structuredClone(starterProject),base=project.screens[0].elements[0],root={...base,id:'root',type:'group' as const},child={...base,id:'child',parentId:'root'};
+  const component={id:'component',name:'Example',element:root,elements:[child],properties:{}};expect(ComponentSchema.safeParse(component).success).toBe(true);
+  expect(ComponentSchema.safeParse({...component,elements:[{...child,parentId:'missing'}]}).success).toBe(false);
+  expect(ComponentSchema.safeParse({...component,elements:[{...child,id:'root'}]}).success).toBe(false);
+  expect(ComponentSchema.safeParse({...component,elements:[{...child,type:'group',parentId:'child'}]}).success).toBe(false);
+  project.components=[component,component];expect(ProjectSchema.safeParse(project).success).toBe(false);
  });
  it('accepts typed enum variables and rejects duplicate variable names',()=>{
   const project=structuredClone(starterProject);project.variables.push({name:'mode',type:'enum',value:'Drive',options:['Park','Drive']});expect(ProjectSchema.safeParse(project).success).toBe(true);project.variables.push({...project.variables[1]});expect(ProjectSchema.safeParse(project).success).toBe(false);
