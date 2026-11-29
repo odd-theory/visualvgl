@@ -4,7 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { starterProject } from '../../../src/application/project/schema';
 import { useEditor } from '../../../src/application/state/store';
 import { SvgArtboard } from '../../../src/ui/components/canvas/SvgArtboard';
-import { instantiateComponent } from '../../../src/application/features/components/componentLibrary';
+import {
+  createComponentFromSelection,
+  instantiateComponent,
+} from '../../../src/application/features/components/componentLibrary';
 
 vi.mock('@/application/state/store', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../src/application/state/store')>();
@@ -18,6 +21,42 @@ afterEach(() => {
 });
 
 describe('canvas design token fills', () => {
+  it('renders nested component definitions and per-instance overrides', () => {
+    const project = structuredClone(starterProject),
+      base = project.screens[0].elements[0];
+    const inner = {
+      id: 'inner',
+      name: 'Inner',
+      element: { ...base, id: 'inner-root', type: 'text' as const, text: 'Shared caption' },
+      properties: {},
+    };
+    project.components = [inner];
+    let index = 0;
+    const uid = () => `nested-${++index}`;
+    const [original] = instantiateComponent(inner, 0, 0, uid, 'Nested');
+    const outer = createComponentFromSelection(
+      [original],
+      [original.id],
+      'Outer',
+      uid,
+      project.components,
+    );
+    project.components.push(outer);
+    const first = instantiateComponent(outer, 0, 0, uid, 'First');
+    const second = instantiateComponent(outer, 160, 0, uid, 'Second');
+    second[1].overrides = { text: 'Custom caption' };
+    project.screens[0].elements = [...first, ...second];
+    useEditor.setState({
+      project,
+      screenId: project.screens[0].id,
+      selected: null,
+      selectedIds: [],
+      preview: false,
+    });
+    const markup = renderToStaticMarkup(createElement(SvgArtboard));
+    expect(markup).toContain('Shared caption');
+    expect(markup).toContain('Custom caption');
+  });
   it('renders the authored outline width of primitives', () => {
     const project = structuredClone(starterProject);
     const base = project.screens[0].elements[0];
