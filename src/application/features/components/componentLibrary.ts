@@ -338,8 +338,17 @@ export function updateComponentFromInstance(
       const target = [source, ...updated].find((item) => item.id === property.target!.elementId);
       if (!target)
         throw new Error(`Remove the exposed property ${name} before deleting its target layer.`);
-      if (property.target.field === 'text' && target.type !== 'text' && target.type !== 'button')
+      if (
+        ['text', 'fontSize'].includes(property.target.field) &&
+        target.type !== 'text' &&
+        target.type !== 'button'
+      )
         throw new Error(`The exposed property ${name} no longer targets a text layer.`);
+      if (
+        property.target.field === 'strokeWidth' &&
+        !['rect', 'circle', 'line', 'path', 'polygon'].includes(target.type)
+      )
+        throw new Error(`The exposed property ${name} no longer targets a supported stroke.`);
       if (property.target.field === 'fill' && target.fillGradient)
         throw new Error(
           `Remove the exposed property ${name} before adding a gradient to its target.`,

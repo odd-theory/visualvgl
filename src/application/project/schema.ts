@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { reparentToFrames } from './layerTree';
+import { validComponentNumber } from './componentProperty';
 export const PathNodeSchema = z.object({
   x: z.number(),
   y: z.number(),
@@ -201,7 +202,15 @@ export const ComponentSchema = z
           target: z
             .object({
               elementId: z.string(),
-              field: z.enum(['text', 'fill', 'stroke', 'opacity', 'visible']),
+              field: z.enum([
+                'text',
+                'fill',
+                'stroke',
+                'opacity',
+                'visible',
+                'fontSize',
+                'strokeWidth',
+              ]),
             })
             .optional(),
         }),
@@ -235,14 +244,19 @@ export const ComponentSchema = z
         stroke: 'color',
         opacity: 'number',
         visible: 'boolean',
+        fontSize: 'number',
+        strokeWidth: 'number',
       } as const;
       if (
         !target ||
         property.type !== fieldType[property.target.field] ||
         typeof property.default !== (property.type === 'color' ? 'string' : property.type) ||
-        (property.target.field === 'opacity' &&
-          (typeof property.default !== 'number' || property.default < 0 || property.default > 1)) ||
-        (property.target.field === 'text' && !['text', 'button'].includes(target.type))
+        (property.type === 'number' &&
+          !validComponentNumber(property.target.field, property.default)) ||
+        (['text', 'fontSize'].includes(property.target.field) &&
+          !['text', 'button'].includes(target.type)) ||
+        (property.target.field === 'strokeWidth' &&
+          !['rect', 'circle', 'line', 'path', 'polygon'].includes(target.type))
       )
         ctx.addIssue({
           code: 'custom',
@@ -266,7 +280,7 @@ export const ComponentSchema = z
         if (
           !property?.target ||
           typeof value !== (property.type === 'color' ? 'string' : property.type) ||
-          (property.type === 'number' && (typeof value !== 'number' || value < 0 || value > 1))
+          (property.type === 'number' && !validComponentNumber(property.target.field, value))
         )
           ctx.addIssue({
             code: 'custom',

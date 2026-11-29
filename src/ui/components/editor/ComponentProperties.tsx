@@ -144,11 +144,17 @@ export function ComponentProperties({
               </label>
             ) : property.type === 'number' && typeof value === 'number' ? (
               <NumberScrub
-                label="Opacity"
+                label={
+                  property.target?.field === 'opacity'
+                    ? 'Opacity'
+                    : property.target?.field === 'fontSize'
+                      ? 'Font size'
+                      : 'Stroke width'
+                }
                 value={value}
-                min={0}
-                max={1}
-                step={0.01}
+                min={property.target?.field === 'fontSize' ? 0.01 : 0}
+                max={property.target?.field === 'opacity' ? 1 : 8192}
+                step={property.target?.field === 'opacity' ? 0.01 : 1}
                 onChange={(next) => setValue(propertyName, next)}
                 onScrubStart={state.beginTransaction}
                 onScrubEnd={state.commitTransaction}
@@ -203,8 +209,14 @@ export function ComponentProperties({
             <option value="stroke">Stroke</option>
             <option value="opacity">Opacity</option>
             <option value="visible">Visibility</option>
+            {['rect', 'circle', 'line', 'path', 'polygon'].includes(target.type) && (
+              <option value="strokeWidth">Stroke width</option>
+            )}
             {(target.type === 'text' || target.type === 'button') && (
-              <option value="text">Text</option>
+              <>
+                <option value="text">Text</option>
+                <option value="fontSize">Font size</option>
+              </>
             )}
           </select>
           <button

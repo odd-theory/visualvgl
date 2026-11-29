@@ -11,8 +11,46 @@ import {
   setComponentProperty,
 } from '../../../../src/application/features/components/componentProperties';
 import { generateLvgl } from '../../../../src/application/compiler/lvgl/exporter';
+import {
+  applyComponentVariant,
+  saveComponentVariant,
+} from '../../../../src/application/features/components/componentVariants';
 
 describe('exposed component properties', () => {
+  it('supports font size and stroke width in overrides, variants, JSON, and LVGL output', () => {
+    let project = structuredClone(starterProject);
+    const base = project.screens[0].elements[0];
+    const component = {
+      id: 'sizes',
+      name: 'Sizes',
+      element: { ...base, id: 'root', type: 'group' as const },
+      elements: [
+        { ...base, id: 'line', type: 'line' as const, parentId: 'root', strokeWidth: 2 },
+        { ...base, id: 'label', type: 'text' as const, parentId: 'root', strokeWidth: 1 },
+      ],
+      properties: {},
+    };
+    project.components = [component];
+    let id = 0;
+    const layers = instantiateComponent(component, 0, 0, () => `part-${++id}`, 'Control');
+    const root = layers[0];
+    project.screens[0].elements = layers;
+    project.screens[0].frameMode = 'implicit';
+    project = exposeComponentProperty(project, 'sizes', 'Font', 'label', 'fontSize');
+    project = exposeComponentProperty(project, 'sizes', 'Weight', 'line', 'strokeWidth');
+    project = setComponentProperty(project, 'screen-1', root.id, 'Font', 28);
+    project = setComponentProperty(project, 'screen-1', root.id, 'Weight', 7);
+    project = saveComponentVariant(project, 'screen-1', root.id, 'Large', 'large');
+    project = setComponentProperty(project, 'screen-1', root.id, 'Weight', 2);
+    project = applyComponentVariant(project, 'screen-1', root.id, 'large');
+    project = parseProject(JSON.parse(JSON.stringify(project)));
+    expect(readComponentProperty(project, 'screen-1', root.id, 'Font')).toBe(28);
+    expect(readComponentProperty(project, 'screen-1', root.id, 'Weight')).toBe(7);
+    const source = generateLvgl(project).files['visualvgl_ui.c'];
+    expect(source).toContain('LV_FONT_MONTSERRAT_28');
+    expect(source).toMatch(/lv_obj_set_style_line_width\([^,]+, 7, LV_PART_MAIN\)/);
+    expect(() => setComponentProperty(project, 'screen-1', root.id, 'Font', 0)).toThrow('invalid');
+  });
   it('exposes a child label and preserves an instance override during definition updates', () => {
     let project = structuredClone(starterProject);
     const base = project.screens[0].elements[0];

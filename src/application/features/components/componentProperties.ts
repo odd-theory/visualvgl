@@ -1,13 +1,17 @@
 import type { ComponentDefinition, Element, Project } from '../../project/schema';
 import { resolveComponentElement } from './componentLibrary';
+import { validComponentNumber } from '../../project/componentProperty';
 
-export type ExposedField = 'text' | 'fill' | 'stroke' | 'opacity' | 'visible';
+export type ExposedField =
+  'text' | 'fill' | 'stroke' | 'opacity' | 'visible' | 'fontSize' | 'strokeWidth';
 const propertyTypes = {
   text: 'string',
   fill: 'color',
   stroke: 'color',
   opacity: 'number',
   visible: 'boolean',
+  fontSize: 'number',
+  strokeWidth: 'number',
 } as const;
 function effectiveFill(project: Project, element: Element): string {
   const token = element.fillVariable
@@ -48,13 +52,17 @@ export function exposeComponentProperty(
     throw new Error('This layer property is already exposed.');
   if (field === 'text' && target.type !== 'text' && target.type !== 'button')
     throw new Error('Text can only be exposed on a label or button.');
+  if (field === 'fontSize' && target.type !== 'text' && target.type !== 'button')
+    throw new Error('Font size can only be exposed on a label or button.');
+  if (
+    field === 'strokeWidth' &&
+    !['rect', 'circle', 'line', 'path', 'polygon'].includes(target.type)
+  )
+    throw new Error('Stroke width is not supported for this layer.');
   if (field === 'fill' && target.fillGradient)
     throw new Error('Remove the gradient before exposing a solid fill color.');
-  if (
-    field === 'opacity' &&
-    (!Number.isFinite(target.opacity) || target.opacity < 0 || target.opacity > 1)
-  )
-    throw new Error('Set opacity to a value between 0 and 1 before exposing it.');
+  if (propertyTypes[field] === 'number' && !validComponentNumber(field, target[field]))
+    throw new Error('Set a valid numeric value before exposing it.');
   return {
     ...project,
     components: project.components.map((item) =>
@@ -112,8 +120,7 @@ export function setComponentProperty(
   if (!screen || !root || !component || !target)
     throw new Error('The component property or its target is missing.');
   if (
-    (property.type === 'number' &&
-      (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1)) ||
+    (property.type === 'number' && !validComponentNumber(target.field, value)) ||
     (property.type === 'boolean' && typeof value !== 'boolean') ||
     ((property.type === 'string' || property.type === 'color') && typeof value !== 'string')
   )
