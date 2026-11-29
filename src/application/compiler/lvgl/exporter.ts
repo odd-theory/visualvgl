@@ -525,6 +525,11 @@ export function generateLvgl(project: Project) {
         : original;
       if ([element.x, element.y, element.w, element.h].some((value) => !Number.isInteger(value)))
         warnings.push(`Geometry on ${element.name} is rounded to whole pixels in LVGL.`);
+      if (
+        ['rect', 'circle', 'line', 'path', 'polygon', 'button'].includes(element.type) &&
+        !Number.isInteger(element.strokeWidth)
+      )
+        warnings.push(`Stroke width on ${element.name} is rounded to whole pixels in LVGL.`);
       const en = symbols.get(element.id);
       const elementId = elementIds.get(element.id)!;
       if (!en) continue;
@@ -654,7 +659,7 @@ export function generateLvgl(project: Project) {
           'lv_draw_line_dsc_t dsc;',
           'lv_draw_line_dsc_init(&dsc);',
           `dsc.color = lv_color_hex(${stroke});`,
-          `dsc.width = ${Math.max(1, Math.round(element.strokeWidth))};`,
+          `dsc.width = ${Math.max(0, Math.round(element.strokeWidth))};`,
           `dsc.opa = (lv_opa_t)((${element.stroke === '#00000000' ? 0 : Math.round(element.opacity * 255)}u * lv_obj_get_style_opa_recursive(obj, LV_PART_MAIN)) / 255u);`,
           'dsc.round_start = 1;',
           'dsc.round_end = 1;',
@@ -831,7 +836,7 @@ export function generateLvgl(project: Project) {
           `    lv_line_set_points(${en}, ${en}_points, ${points.length});`,
           `    lv_obj_set_pos(${en}, ${Math.round(element.x + minX - pad)}, ${Math.round(element.y + minY - pad)});`,
           `    lv_obj_set_style_line_color(${en}, lv_color_hex(${stroke}), LV_PART_MAIN);`,
-          `    lv_obj_set_style_line_width(${en}, ${Math.max(1, Math.round(element.strokeWidth))}, LV_PART_MAIN);`,
+          `    lv_obj_set_style_line_width(${en}, ${Math.max(0, Math.round(element.strokeWidth))}, LV_PART_MAIN);`,
           `    lv_obj_set_style_line_opa(${en}, ${element.stroke === '#00000000' ? 0 : Math.round(element.opacity * 255)}, LV_PART_MAIN);`,
           `    lv_obj_set_style_line_rounded(${en}, ${element.lineCap === 'round' ? 'true' : 'false'}, LV_PART_MAIN);`,
           ...(dash
@@ -926,7 +931,7 @@ export function generateLvgl(project: Project) {
           `    lv_line_set_points(${en}, ${en}_points, ${points.length});`,
           `    lv_obj_set_pos(${en}, ${Math.round(element.x + minX - pad)}, ${Math.round(element.y + minY - pad)});`,
           `    lv_obj_set_style_line_color(${en}, lv_color_hex(${lineStroke}), LV_PART_MAIN);`,
-          `    lv_obj_set_style_line_width(${en}, ${Math.max(1, Math.round(element.strokeWidth))}, LV_PART_MAIN);`,
+          `    lv_obj_set_style_line_width(${en}, ${Math.max(0, Math.round(element.strokeWidth))}, LV_PART_MAIN);`,
           `    lv_obj_set_style_line_opa(${en}, ${Math.round(element.opacity * 255)}, LV_PART_MAIN);`,
           `    lv_obj_set_style_line_rounded(${en}, ${!element.lineCap || element.lineCap === 'round' ? 'true' : 'false'}, LV_PART_MAIN);`,
           ...(dash

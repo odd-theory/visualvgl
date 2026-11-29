@@ -3,6 +3,48 @@ import { generateLvgl } from '../../../../src/application/compiler/lvgl/exporter
 import { starterProject } from '../../../../src/application/project/schema';
 
 describe('LVGL source export', () => {
+  it('preserves zero-width vector strokes and diagnoses fractional widths', () => {
+    const project = structuredClone(starterProject);
+    const base = project.screens[0].elements[0];
+    project.screens[0].elements = [
+      { ...base, id: 'line', name: 'Zero line', type: 'line', strokeWidth: 0 },
+      {
+        ...base,
+        id: 'polygon',
+        name: 'Zero polygon',
+        type: 'polygon',
+        strokeWidth: 0,
+        polygonPoints: [
+          { x: 0, y: 0 },
+          { x: 20, y: 0 },
+          { x: 10, y: 20 },
+        ],
+      },
+      {
+        ...base,
+        id: 'path',
+        name: 'Zero path',
+        type: 'path',
+        strokeWidth: 0,
+        pathNodes: [
+          { x: 0, y: 0, inX: 0, inY: 0, outX: 0, outY: 0, smooth: false },
+          { x: 20, y: 20, inX: 20, inY: 20, outX: 20, outY: 20, smooth: false },
+        ],
+      },
+      { ...base, id: 'fraction', name: 'Fraction', type: 'line', strokeWidth: 1.5 },
+    ];
+    const result = generateLvgl(project);
+    expect(result.files['visualvgl_ui.c']).toContain(
+      'lv_obj_set_style_line_width(zero_line, 0, LV_PART_MAIN)',
+    );
+    expect(result.files['visualvgl_ui.c']).toContain(
+      'lv_obj_set_style_line_width(zero_polygon, 0, LV_PART_MAIN)',
+    );
+    expect(result.files['visualvgl_ui.c']).toContain('dsc.width = 0;');
+    expect(result.warnings).toContain(
+      'Stroke width on Fraction is rounded to whole pixels in LVGL.',
+    );
+  });
   it('exports wheel selection with integer binding and value-change events', () => {
     const project = structuredClone(starterProject);
     const base = project.screens[0].elements[0];
