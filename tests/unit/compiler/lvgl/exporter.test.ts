@@ -13,6 +13,7 @@ describe('LVGL source export', () => {
         id: 'polygon',
         name: 'Zero polygon',
         type: 'polygon',
+        strokeStyle: 'dotted',
         strokeWidth: 0,
         polygonPoints: [
           { x: 0, y: 0 },
@@ -39,6 +40,12 @@ describe('LVGL source export', () => {
     );
     expect(result.files['visualvgl_ui.c']).toContain(
       'lv_obj_set_style_line_width(zero_polygon, 0, LV_PART_MAIN)',
+    );
+    expect(result.files['visualvgl_ui.c']).toContain(
+      'lv_obj_set_style_line_rounded(zero_polygon, true, LV_PART_MAIN)',
+    );
+    expect(result.warnings.some((warning) => warning.includes('Dashed polygon Zero polygon'))).toBe(
+      true,
     );
     expect(result.files['visualvgl_ui.c']).toContain('dsc.width = 0;');
     expect(result.warnings).toContain(

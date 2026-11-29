@@ -41,7 +41,15 @@ describe('canvas design token fills', () => {
           { x: 10, y: 20, inX: 10, inY: 20, outX: 10, outY: 20, smooth: false },
         ],
       },
-      { ...base, id: 'polygon', type: 'polygon', fill: '#00000000', fillVariable: 'accent' },
+      {
+        ...base,
+        id: 'polygon',
+        type: 'polygon',
+        fill: '#00000000',
+        fillVariable: 'accent',
+        strokeStyle: 'dashed',
+        strokeWidth: 3,
+      },
       { ...base, id: 'slider', type: 'slider', fillVariable: 'accent' },
       { ...base, id: 'switch', type: 'switch', fillVariable: 'accent' },
     ];
@@ -54,5 +62,6 @@ describe('canvas design token fills', () => {
     });
     const markup = renderToStaticMarkup(createElement(SvgArtboard));
     expect((markup.match(/fill="#123456"/g) || []).length).toBe(5);
+    expect(markup).toContain('stroke-dasharray="12 6"');
   });
 });

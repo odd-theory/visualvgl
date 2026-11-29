@@ -1419,6 +1419,14 @@ export function SvgArtboard({
           stroke={e.stroke === '#00000000' ? 'none' : e.stroke}
           strokeWidth={e.strokeWidth}
           strokeLinejoin="round"
+          strokeLinecap="round"
+          strokeDasharray={
+            e.strokeStyle === 'dashed'
+              ? `${e.strokeWidth * 4} ${e.strokeWidth * 2}`
+              : e.strokeStyle === 'dotted'
+                ? `${e.strokeWidth} ${e.strokeWidth * 2}`
+                : undefined
+          }
         />
       );
     return <rect width={e.w} height={e.h} rx={e.radius} {...base} />;

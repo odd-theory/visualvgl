@@ -838,7 +838,7 @@ export function generateLvgl(project: Project) {
           `    lv_obj_set_style_line_color(${en}, lv_color_hex(${stroke}), LV_PART_MAIN);`,
           `    lv_obj_set_style_line_width(${en}, ${Math.max(0, Math.round(element.strokeWidth))}, LV_PART_MAIN);`,
           `    lv_obj_set_style_line_opa(${en}, ${element.stroke === '#00000000' ? 0 : Math.round(element.opacity * 255)}, LV_PART_MAIN);`,
-          `    lv_obj_set_style_line_rounded(${en}, ${element.lineCap === 'round' ? 'true' : 'false'}, LV_PART_MAIN);`,
+          `    lv_obj_set_style_line_rounded(${en}, true, LV_PART_MAIN);`,
           ...(dash
             ? [
                 `    lv_obj_set_style_line_dash_width(${en}, ${dash}, LV_PART_MAIN);`,
@@ -846,6 +846,10 @@ export function generateLvgl(project: Project) {
               ]
             : []),
         );
+        if (dash)
+          warnings.push(
+            `Dashed polygon ${element.name} restarts its dash pattern at each LVGL line segment; joins and spacing may differ from the canvas.`,
+          );
         const polygonFill = typeof tokenValue === 'string' ? tokenValue : element.fill;
         if (polygonFill !== '#00000000' && polygonFill.toLowerCase() !== 'transparent') {
           const triangles = triangulatePolygon(
