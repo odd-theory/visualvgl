@@ -3,6 +3,46 @@ import { generateLvgl } from '../../../../src/application/compiler/lvgl/exporter
 import { starterProject } from '../../../../src/application/project/schema';
 
 describe('LVGL source export', () => {
+  it('adaptively samples curved lines according to their size and reports approximation', () => {
+    const project = structuredClone(starterProject),
+      base = project.screens[0].elements[0];
+    project.screens[0].elements = [
+      {
+        ...base,
+        id: 'large',
+        name: 'Large curve',
+        type: 'line',
+        lineStartX: 0,
+        lineStartY: 0,
+        lineEndX: 9000,
+        lineEndY: 0,
+        lineCurve: 4000,
+      },
+      {
+        ...base,
+        id: 'small',
+        name: 'Small curve',
+        type: 'line',
+        lineStartX: 0,
+        lineStartY: 0,
+        lineEndX: 10,
+        lineEndY: 0,
+        lineCurve: 1,
+      },
+    ];
+    const result = generateLvgl(project),
+      source = result.files['visualvgl_ui.c'];
+    const large = Number(source.match(/large_curve_points\[(\d+)\]/)?.[1]);
+    const small = Number(source.match(/small_curve_points\[(\d+)\]/)?.[1]);
+    expect(large).toBeGreaterThan(25);
+    expect(small).toBeGreaterThan(2);
+    expect(small).toBeLessThan(large);
+    expect(
+      result.warnings.some((warning) =>
+        warning.includes('Curved line Large curve is adaptively sampled'),
+      ),
+    ).toBe(true);
+  });
   it('emits independent color alpha for primitives and button states', () => {
     const project = structuredClone(starterProject),
       base = project.screens[0].elements[0];

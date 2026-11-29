@@ -908,16 +908,38 @@ export function generateLvgl(project: Project) {
           length = Math.hypot(dx, dy) || 1,
           curve = element.lineCurve || 0,
           cx = (sx + ex) / 2 - (dy / length) * curve,
-          cy = (sy + ey) / 2 + (dx / length) * curve,
-          samples = curve === 0 ? 2 : 25,
-          sampled = Array.from({ length: samples }, (_, index) => {
-            const t = index / (samples - 1),
-              u = 1 - t;
-            return {
-              x: Math.round(u * u * sx + 2 * u * t * cx + t * t * ex),
-              y: Math.round(u * u * sy + 2 * u * t * cy + t * t * ey),
-            };
-          }),
+          cy = (sy + ey) / 2 + (dx / length) * curve;
+        const flattened = flattenBezierPath(
+          [
+            {
+              x: sx,
+              y: sy,
+              inX: sx,
+              inY: sy,
+              outX: sx + (2 * (cx - sx)) / 3,
+              outY: sy + (2 * (cy - sy)) / 3,
+            },
+            {
+              x: ex,
+              y: ey,
+              inX: ex + (2 * (cx - ex)) / 3,
+              inY: ey + (2 * (cy - ey)) / 3,
+              outX: ex,
+              outY: ey,
+            },
+          ],
+          false,
+        );
+        if (!flattened)
+          throw new Error(`Line ${element.name} exceeds the safe LVGL sampling limits.`);
+        if (curve !== 0)
+          warnings.push(
+            `Curved line ${element.name} is adaptively sampled and rounded to LVGL pixels${flattened.tolerance > 0.35 ? ` (sampling tolerance increased to ${flattened.tolerance.toFixed(2)} px to limit complexity)` : ''}${flattened.depthLimited ? '; subdivision depth was limited' : ''}.`,
+          );
+        const sampled = flattened.points.map((point) => ({
+            x: Math.round(point.x),
+            y: Math.round(point.y),
+          })),
           squarePoints =
             element.lineCap === 'square'
               ? extendSquareLineCaps(sampled, element.strokeWidth)
