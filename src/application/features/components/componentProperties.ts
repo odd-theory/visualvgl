@@ -18,6 +18,10 @@ const propertyTypes = {
   arcStartAngle: 'number',
   arcEndAngle: 'number',
   arcLineWidth: 'number',
+  pressedFill: 'color',
+  onFill: 'color',
+  knobFill: 'color',
+  activeKnobFill: 'color',
 } as const;
 function effectiveFill(project: Project, element: Element): string {
   const token = element.fillVariable
@@ -67,6 +71,10 @@ export function exposeComponentProperty(
     throw new Error('Stroke width is not supported for this layer.');
   if (['arcStartAngle', 'arcEndAngle', 'arcLineWidth'].includes(field) && target.type !== 'arc')
     throw new Error('Arc geometry can only be exposed on an arc.');
+  if (field === 'pressedFill' && target.type !== 'button')
+    throw new Error('Pressed fill can only be exposed on a button.');
+  if (['onFill', 'knobFill', 'activeKnobFill'].includes(field) && target.type !== 'switch')
+    throw new Error('Switch colors can only be exposed on a switch.');
   if (field === 'fill' && target.fillGradient)
     throw new Error('Remove the gradient before exposing a solid fill color.');
   if (

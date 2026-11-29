@@ -10,7 +10,11 @@ export type ComponentField =
   | 'strokeWidth'
   | 'arcStartAngle'
   | 'arcEndAngle'
-  | 'arcLineWidth';
+  | 'arcLineWidth'
+  | 'pressedFill'
+  | 'onFill'
+  | 'knobFill'
+  | 'activeKnobFill';
 
 export function componentFieldValue(
   element: Element,
@@ -19,6 +23,10 @@ export function componentFieldValue(
   if (field === 'arcStartAngle') return element.arcStartAngle ?? 135;
   if (field === 'arcEndAngle') return element.arcEndAngle ?? 45;
   if (field === 'arcLineWidth') return element.arcLineWidth ?? 12;
+  if (field === 'pressedFill') return element.pressedFill || '#95ca4c';
+  if (field === 'onFill') return element.onFill || '#b5ec64';
+  if (field === 'knobFill') return element.knobFill || '#dbe0e1';
+  if (field === 'activeKnobFill') return element.activeKnobFill || '#253314';
   return element[field];
 }
 

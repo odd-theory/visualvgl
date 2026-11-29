@@ -213,6 +213,10 @@ export const ComponentSchema = z
                 'arcStartAngle',
                 'arcEndAngle',
                 'arcLineWidth',
+                'pressedFill',
+                'onFill',
+                'knobFill',
+                'activeKnobFill',
               ]),
             })
             .optional(),
@@ -252,6 +256,10 @@ export const ComponentSchema = z
         arcStartAngle: 'number',
         arcEndAngle: 'number',
         arcLineWidth: 'number',
+        pressedFill: 'color',
+        onFill: 'color',
+        knobFill: 'color',
+        activeKnobFill: 'color',
       } as const;
       if (
         !target ||
@@ -264,7 +272,10 @@ export const ComponentSchema = z
         (property.target.field === 'strokeWidth' &&
           !['rect', 'circle', 'line', 'path', 'polygon'].includes(target.type)) ||
         (['arcStartAngle', 'arcEndAngle', 'arcLineWidth'].includes(property.target.field) &&
-          target.type !== 'arc')
+          target.type !== 'arc') ||
+        (property.target.field === 'pressedFill' && target.type !== 'button') ||
+        (['onFill', 'knobFill', 'activeKnobFill'].includes(property.target.field) &&
+          target.type !== 'switch')
       )
         ctx.addIssue({
           code: 'custom',

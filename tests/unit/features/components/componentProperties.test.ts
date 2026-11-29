@@ -17,6 +17,78 @@ import {
 } from '../../../../src/application/features/components/componentVariants';
 
 describe('exposed component properties', () => {
+  it('exposes state colors on button and switch instances with LVGL output', () => {
+    let project = structuredClone(starterProject);
+    const base = project.screens[0].elements[0];
+    const button = {
+      id: 'button-component',
+      name: 'Button',
+      element: { ...base, id: 'button-root', type: 'button' as const, pressedFill: undefined },
+      properties: {},
+    };
+    const toggle = {
+      id: 'switch-component',
+      name: 'Switch',
+      element: {
+        ...base,
+        id: 'switch-root',
+        type: 'switch' as const,
+        onFill: undefined,
+        knobFill: undefined,
+        activeKnobFill: undefined,
+      },
+      properties: {},
+    };
+    project.components = [button, toggle];
+    const [buttonInstance] = instantiateComponent(
+      button,
+      0,
+      0,
+      () => 'button-instance',
+      'Button instance',
+    );
+    const [switchInstance] = instantiateComponent(
+      toggle,
+      100,
+      0,
+      () => 'switch-instance',
+      'Switch instance',
+    );
+    project.screens[0].frameMode = 'implicit';
+    project.screens[0].elements = [buttonInstance, switchInstance];
+    project = exposeComponentProperty(project, button.id, 'Pressed', 'button-root', 'pressedFill');
+    project = exposeComponentProperty(project, toggle.id, 'On', 'switch-root', 'onFill');
+    project = exposeComponentProperty(project, toggle.id, 'Knob', 'switch-root', 'knobFill');
+    project = exposeComponentProperty(
+      project,
+      toggle.id,
+      'Active knob',
+      'switch-root',
+      'activeKnobFill',
+    );
+    expect(readComponentProperty(project, 'screen-1', buttonInstance.id, 'Pressed')).toBe(
+      '#95ca4c',
+    );
+    project = setComponentProperty(project, 'screen-1', buttonInstance.id, 'Pressed', '#123456');
+    project = setComponentProperty(project, 'screen-1', switchInstance.id, 'On', '#654321');
+    project = setComponentProperty(project, 'screen-1', switchInstance.id, 'Knob', '#abcdef');
+    project = setComponentProperty(
+      project,
+      'screen-1',
+      switchInstance.id,
+      'Active knob',
+      '#fedcba',
+    );
+    project = saveComponentVariant(project, 'screen-1', switchInstance.id, 'Colors', 'colors');
+    project = parseProject(JSON.parse(JSON.stringify(project)));
+    const source = generateLvgl(project).files['visualvgl_ui.c'];
+    for (const value of ['0x123456', '0x654321', '0xABCDEF', '0xFEDCBA'])
+      expect(source).toContain(value);
+    project = resetComponentProperty(project, 'screen-1', switchInstance.id, 'On');
+    expect(readComponentProperty(project, 'screen-1', switchInstance.id, 'On')).toBe('#b5ec64');
+    project = applyComponentVariant(project, 'screen-1', switchInstance.id, 'colors');
+    expect(readComponentProperty(project, 'screen-1', switchInstance.id, 'On')).toBe('#654321');
+  });
   it('exposes arc geometry defaults and persists per-instance variants into LVGL', () => {
     let project = structuredClone(starterProject);
     const base = project.screens[0].elements[0];

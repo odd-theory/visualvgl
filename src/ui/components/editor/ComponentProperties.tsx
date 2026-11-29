@@ -242,6 +242,14 @@ export function ComponentProperties({
                 <option value="arcLineWidth">Arc width</option>
               </>
             )}
+            {target.type === 'button' && <option value="pressedFill">Pressed fill</option>}
+            {target.type === 'switch' && (
+              <>
+                <option value="onFill">On fill</option>
+                <option value="knobFill">Knob fill</option>
+                <option value="activeKnobFill">Active knob fill</option>
+              </>
+            )}
           </select>
           <button
             className="pill-btn"

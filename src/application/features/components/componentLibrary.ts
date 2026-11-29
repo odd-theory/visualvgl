@@ -355,6 +355,13 @@ export function updateComponentFromInstance(
         target.type !== 'arc'
       )
         throw new Error(`The exposed property ${name} no longer targets an arc.`);
+      if (property.target.field === 'pressedFill' && target.type !== 'button')
+        throw new Error(`The exposed property ${name} no longer targets a button.`);
+      if (
+        ['onFill', 'knobFill', 'activeKnobFill'].includes(property.target.field) &&
+        target.type !== 'switch'
+      )
+        throw new Error(`The exposed property ${name} no longer targets a switch.`);
       if (property.target.field === 'fill' && target.fillGradient)
         throw new Error(
           `Remove the exposed property ${name} before adding a gradient to its target.`,
