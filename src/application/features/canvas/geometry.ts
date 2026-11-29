@@ -385,14 +385,33 @@ export function insertPathNode(
   for (let i = 0; i < count; i++) {
     const a = nodes[i],
       b = nodes[(i + 1) % nodes.length];
-    for (let step = 1; step < 100; step++) {
-      const t = step / 100,
-        u = 1 - t,
+    const distanceAt = (t: number) => {
+      const u = 1 - t,
         x = u * u * u * a.x + 3 * u * u * t * a.outX + 3 * u * t * t * b.inX + t * t * t * b.x,
-        y = u * u * u * a.y + 3 * u * u * t * a.outY + 3 * u * t * t * b.inY + t * t * t * b.y,
-        distance = Math.hypot(point.x - x, point.y - y);
-      if (!best || distance < best.distance) best = { index: i, t, distance };
+        y = u * u * u * a.y + 3 * u * u * t * a.outY + 3 * u * t * t * b.inY + t * t * t * b.y;
+      return Math.hypot(point.x - x, point.y - y);
+    };
+    let sample = 0,
+      sampleDistance = Infinity;
+    for (let step = 0; step <= 100; step++) {
+      const distance = distanceAt(step / 100);
+      if (distance < sampleDistance) {
+        sample = step;
+        sampleDistance = distance;
+      }
     }
+    // Refine between neighboring samples, so hit testing does not depend on curve length.
+    let lo = Math.max(0.0000001, (sample - 1) / 100),
+      hi = Math.min(0.9999999, (sample + 1) / 100);
+    for (let step = 0; step < 32; step++) {
+      const left = lo + (hi - lo) / 3,
+        right = hi - (hi - lo) / 3;
+      if (distanceAt(left) <= distanceAt(right)) hi = right;
+      else lo = left;
+    }
+    const t = (lo + hi) / 2,
+      distance = distanceAt(t);
+    if (!best || distance < best.distance) best = { index: i, t, distance };
   }
   if (!best || best.distance > maxDistance) return null;
   const next = nodes.map((node) => ({ ...node })),

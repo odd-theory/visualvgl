@@ -87,6 +87,15 @@ describe('vector geometry', () => {
     expect(nodes[0].outY).toBe(100);
     expect(insertPathNode(nodes, { x: 500, y: 500 }, false, 5)).toBeNull();
   });
+  it('finds points between coarse samples on long Bézier segments', () => {
+    const nodes = [
+      { x: 0, y: 0, inX: 0, inY: 0, outX: 3000, outY: 0, smooth: false },
+      { x: 9000, y: 0, inX: 6000, inY: 0, outX: 9000, outY: 0, smooth: false },
+    ];
+    const result = insertPathNode(nodes, { x: 4545, y: 0 }, false, 1);
+    expect(result).not.toBeNull();
+    expect(result!.nodes[1].x).toBeCloseTo(4545, 1);
+  });
   it('inserts polygon vertices on the nearest edge including the closing edge', () => {
     const points = [
       { x: 0, y: 0 },
