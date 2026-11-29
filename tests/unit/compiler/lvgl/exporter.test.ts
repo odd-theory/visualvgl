@@ -234,6 +234,22 @@ describe('LVGL source export', () => {
     arc.variable = undefined;
     expect(() => generateLvgl(project)).toThrow('color threshold requires');
   });
+  it('updates gauge threshold color opacity and emits independent arc track opacity', () => {
+    const project = structuredClone(starterProject);
+    const arc = project.screens[0].elements.find((element) => element.type === 'arc')!;
+    arc.fill = '#00ff0080';
+    arc.stroke = '#ffffff40';
+    arc.valueThreshold = { at: 75, color: '#ff000020' };
+    const output = generateLvgl(project),
+      source = output.files['visualvgl_ui.c'];
+    expect(source).toContain('lv_obj_set_style_arc_opa(progress_arc, 64, LV_PART_MAIN)');
+    expect(source).toContain('lv_obj_set_style_arc_opa(progress_arc, 128, LV_PART_INDICATOR)');
+    expect(source).toContain('>= 75.0 ? 32 : 128)');
+    expect(source).toContain('lv_obj_set_style_arc_opa(binding_screen_1_el_arc');
+    expect(
+      output.warnings.some((warning) => warning.includes('Alpha channel on Progress Arc')),
+    ).toBe(false);
+  });
   it('rotates line and polygon objects around their original layer centers', () => {
     const project = structuredClone(starterProject);
     const base = project.screens[0].elements[0];

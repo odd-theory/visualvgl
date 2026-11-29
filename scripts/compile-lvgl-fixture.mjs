@@ -254,7 +254,8 @@ try {
   const compileArc = project.screens[0].elements.find((element) => element.type === 'arc');
   Object.assign(compileArc, {
     opacity: 0.5,
-    valueThreshold: { at: 75, color: '#ff0000' },
+    fill: '#b5ec6480',
+    valueThreshold: { at: 75, color: '#ff000040' },
     bindingMap: { inputMin: 0, inputMax: 100, outputMin: 0, outputMax: 8000, clamp: true },
     numberFormat: { decimals: 1, prefix: '', suffix: ' rpm' },
     arcStartAngle: 200,
@@ -998,6 +999,7 @@ int main(void) {
     assert(threshold_label);
     assert(lv_color_eq(lv_obj_get_style_text_color(threshold_label, LV_PART_MAIN), lv_color_hex(0xEAF0EE)));
     assert(lv_color_eq(lv_obj_get_style_arc_color(arc, LV_PART_INDICATOR), lv_color_hex(0xB5EC64)));
+    assert(lv_obj_get_style_arc_opa(arc, LV_PART_INDICATOR) == 128);
     assert(title && message && lv_obj_has_flag(title, LV_OBJ_FLAG_HIDDEN));
     assert(lv_obj_get_style_text_font(message, LV_PART_MAIN) == &lv_font_montserrat_16);
     lv_obj_t * group_label = find_label(initial, "Inside");
@@ -1109,11 +1111,13 @@ int main(void) {
     assert(lv_slider_get_value(slider) == 100);
     assert(lv_color_eq(lv_obj_get_style_text_color(threshold_label, LV_PART_MAIN), lv_color_hex(0xFF0000)));
     assert(lv_color_eq(lv_obj_get_style_arc_color(arc, LV_PART_INDICATOR), lv_color_hex(0xFF0000)));
+    assert(lv_obj_get_style_arc_opa(arc, LV_PART_INDICATOR) == 64);
     assert(!lv_obj_has_flag(button, LV_OBJ_FLAG_GESTURE_BUBBLE));
     assert(lv_obj_send_event(button, LV_EVENT_GESTURE, NULL) == LV_RESULT_OK);
     assert(visualvgl_get_level() == 55);
     assert(lv_color_eq(lv_obj_get_style_text_color(threshold_label, LV_PART_MAIN), lv_color_hex(0xEAF0EE)));
     assert(lv_color_eq(lv_obj_get_style_arc_color(arc, LV_PART_INDICATOR), lv_color_hex(0xB5EC64)));
+    assert(lv_obj_get_style_arc_opa(arc, LV_PART_INDICATOR) == 128);
     assert(visualvgl_get_direction_value() == 0);
     lv_area_t button_area;
     lv_obj_get_coords(button, &button_area);

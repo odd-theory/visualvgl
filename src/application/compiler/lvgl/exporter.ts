@@ -788,7 +788,7 @@ export function generateLvgl(project: Project) {
           ? project.variables.find((variable) => variable.name === element.fillVariable)?.value
           : undefined,
         fillValue = typeof tokenValue === 'string' ? tokenValue : element.fill,
-        alphaCapable = ['polygon', 'rect', 'circle', 'line', 'text', 'button'].includes(
+        alphaCapable = ['polygon', 'rect', 'circle', 'line', 'text', 'button', 'arc'].includes(
           element.type,
         ),
         fill = color(fillValue, element.name, alphaCapable),
@@ -1261,8 +1261,10 @@ export function generateLvgl(project: Project) {
           `    lv_arc_set_bg_angles(${en}, ${Math.round(start)}, ${Math.round(end)});`,
           `    lv_arc_set_range(${en}, ${Math.round(min)}, ${Math.round(max)});`,
           `    lv_arc_set_value(${en}, ${element.variable ? `(int32_t)(${mapped(`visualvgl_get_${id(element.variable)}()`)})` : `${Math.round(min)}`});`,
-          `    lv_obj_set_style_arc_color(${en}, lv_color_hex(${stroke}), LV_PART_MAIN);`,
+          `    lv_obj_set_style_arc_color(${en}, lv_color_hex(${element.stroke === '#00000000' ? '0x30393B' : stroke}), LV_PART_MAIN);`,
           `    lv_obj_set_style_arc_color(${en}, lv_color_hex(${fill}), LV_PART_INDICATOR);`,
+          `    lv_obj_set_style_arc_opa(${en}, ${Math.round((element.stroke === '#00000000' ? 1 : colorAlpha(element.stroke)) * 255)}, LV_PART_MAIN);`,
+          `    lv_obj_set_style_arc_opa(${en}, ${Math.round(colorAlpha(fillValue) * 255)}, LV_PART_INDICATOR);`,
           `    lv_obj_set_style_arc_width(${en}, ${width}, LV_PART_MAIN);`,
           `    lv_obj_set_style_arc_width(${en}, ${width}, LV_PART_INDICATOR);`,
           `    lv_obj_set_style_arc_rounded(${en}, ${element.arcCap !== 'butt' ? 'true' : 'false'}, LV_PART_MAIN);`,
@@ -1314,13 +1316,32 @@ export function generateLvgl(project: Project) {
               : 'lv_obj_set_style_text_color';
         const part = element.type === 'arc' ? 'LV_PART_INDICATOR' : 'LV_PART_MAIN';
         const base = element.type === 'line' && element.stroke !== '#00000000' ? stroke : fill;
-        const active = color(element.valueThreshold.color, element.name);
+        const active = color(element.valueThreshold.color, element.name, true);
         const choose = (expression: string) =>
           `((${expression}) >= ${numeric(element.valueThreshold!.at)} ? lv_color_hex(${active}) : lv_color_hex(${base}))`;
         c.push(`    ${setter}(${en}, ${choose(`visualvgl_get_${id(variable.name)}()`)}, ${part});`);
         bindingUpdates
           .get(variable.name)!
           .push(`if (${ref}) ${setter}(${ref}, ${choose('value')}, ${part});`);
+        const opacitySetter =
+          element.type === 'arc'
+            ? 'lv_obj_set_style_arc_opa'
+            : element.type === 'line'
+              ? 'lv_obj_set_style_line_opa'
+              : 'lv_obj_set_style_text_opa';
+        const baseValue =
+          element.type === 'line' && element.stroke !== '#00000000' ? element.stroke : fillValue;
+        const scale = element.type === 'arc' ? 1 : element.opacity;
+        const activeOpacity = Math.round(scale * colorAlpha(element.valueThreshold.color) * 255);
+        const baseOpacity = Math.round(scale * colorAlpha(baseValue) * 255);
+        const chooseOpacity = (expression: string) =>
+          `((${expression}) >= ${numeric(element.valueThreshold!.at)} ? ${activeOpacity} : ${baseOpacity})`;
+        c.push(
+          `    ${opacitySetter}(${en}, ${chooseOpacity(`visualvgl_get_${id(variable.name)}()`)}, ${part});`,
+        );
+        bindingUpdates
+          .get(variable.name)!
+          .push(`if (${ref}) ${opacitySetter}(${ref}, ${chooseOpacity('value')}, ${part});`);
       }
       if (live) c.push(`    ${ref} = ${en};`);
       if (visibilityTargets.has(element.id))
