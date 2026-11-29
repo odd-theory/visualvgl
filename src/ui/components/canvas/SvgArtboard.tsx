@@ -1533,6 +1533,7 @@ export function SvgArtboard({
               )}
             </clipPath>
             {(screen?.elements || [])
+              .map(resolve)
               .filter((element) => element.fillGradient)
               .map((element) => {
                 const g = element.fillGradient!,

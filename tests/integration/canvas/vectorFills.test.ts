@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { starterProject } from '../../../src/application/project/schema';
 import { useEditor } from '../../../src/application/state/store';
 import { SvgArtboard } from '../../../src/ui/components/canvas/SvgArtboard';
+import { instantiateComponent } from '../../../src/application/features/components/componentLibrary';
 
 vi.mock('@/application/state/store', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../src/application/state/store')>();
@@ -17,6 +18,45 @@ afterEach(() => {
 });
 
 describe('canvas design token fills', () => {
+  it('renders the current inherited component gradient after its definition changes', () => {
+    const project = structuredClone(starterProject);
+    const base = project.screens[0].elements[0];
+    const component = {
+      id: 'component',
+      name: 'Gradient component',
+      element: { ...base, id: 'source', type: 'rect' as const },
+      properties: {},
+    };
+    const [instance] = instantiateComponent(component, 0, 0, () => 'instance', 'Instance');
+    project.components = [
+      {
+        ...component,
+        element: {
+          ...component.element,
+          fillGradient: {
+            type: 'linear',
+            angle: 0,
+            stops: [
+              { offset: 0, color: '#123456' },
+              { offset: 1, color: '#abcdef' },
+            ],
+          },
+        },
+      },
+    ];
+    project.screens[0].elements = [instance];
+    useEditor.setState({
+      project,
+      screenId: project.screens[0].id,
+      selected: null,
+      selectedIds: [],
+      preview: false,
+    });
+    const markup = renderToStaticMarkup(createElement(SvgArtboard));
+    expect(markup).toContain('id="gradient-instance"');
+    expect(markup).toContain('fill="url(#gradient-instance)"');
+    expect(markup).toContain('stop-color="#123456"');
+  });
   it('renders the resolved fill on paths, polygons, sliders and switches', () => {
     const project = structuredClone(starterProject);
     const base = project.screens[0].elements[0];
