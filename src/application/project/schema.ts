@@ -210,6 +210,9 @@ export const ComponentSchema = z
                 'visible',
                 'fontSize',
                 'strokeWidth',
+                'arcStartAngle',
+                'arcEndAngle',
+                'arcLineWidth',
               ]),
             })
             .optional(),
@@ -246,6 +249,9 @@ export const ComponentSchema = z
         visible: 'boolean',
         fontSize: 'number',
         strokeWidth: 'number',
+        arcStartAngle: 'number',
+        arcEndAngle: 'number',
+        arcLineWidth: 'number',
       } as const;
       if (
         !target ||
@@ -256,7 +262,9 @@ export const ComponentSchema = z
         (['text', 'fontSize'].includes(property.target.field) &&
           !['text', 'button'].includes(target.type)) ||
         (property.target.field === 'strokeWidth' &&
-          !['rect', 'circle', 'line', 'path', 'polygon'].includes(target.type))
+          !['rect', 'circle', 'line', 'path', 'polygon'].includes(target.type)) ||
+        (['arcStartAngle', 'arcEndAngle', 'arcLineWidth'].includes(property.target.field) &&
+          target.type !== 'arc')
       )
         ctx.addIssue({
           code: 'custom',

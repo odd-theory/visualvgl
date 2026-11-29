@@ -1,5 +1,6 @@
 import type { Element, Project } from '../../project/schema';
 import { subtreeIds } from '../../project/layerTree';
+import { componentFieldValue } from '../../project/componentProperty';
 
 /** Resolve instance appearance while preserving its document identity and placement. */
 export function resolveComponentElement(project: Project, element: Element): Element {
@@ -349,6 +350,11 @@ export function updateComponentFromInstance(
         !['rect', 'circle', 'line', 'path', 'polygon'].includes(target.type)
       )
         throw new Error(`The exposed property ${name} no longer targets a supported stroke.`);
+      if (
+        ['arcStartAngle', 'arcEndAngle', 'arcLineWidth'].includes(property.target.field) &&
+        target.type !== 'arc'
+      )
+        throw new Error(`The exposed property ${name} no longer targets an arc.`);
       if (property.target.field === 'fill' && target.fillGradient)
         throw new Error(
           `Remove the exposed property ${name} before adding a gradient to its target.`,
@@ -364,7 +370,7 @@ export function updateComponentFromInstance(
       const value =
         property.target.field === 'fill' && typeof token?.value === 'string'
           ? token.value
-          : target[property.target.field];
+          : componentFieldValue(target, property.target.field);
       return [name, { ...property, default: value }];
     }),
   );

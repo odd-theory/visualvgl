@@ -1,9 +1,12 @@
 import type { ComponentDefinition, Element, Project } from '../../project/schema';
 import { resolveComponentElement } from './componentLibrary';
-import { validComponentNumber } from '../../project/componentProperty';
+import {
+  componentFieldValue,
+  validComponentNumber,
+  type ComponentField,
+} from '../../project/componentProperty';
 
-export type ExposedField =
-  'text' | 'fill' | 'stroke' | 'opacity' | 'visible' | 'fontSize' | 'strokeWidth';
+export type ExposedField = ComponentField;
 const propertyTypes = {
   text: 'string',
   fill: 'color',
@@ -12,6 +15,9 @@ const propertyTypes = {
   visible: 'boolean',
   fontSize: 'number',
   strokeWidth: 'number',
+  arcStartAngle: 'number',
+  arcEndAngle: 'number',
+  arcLineWidth: 'number',
 } as const;
 function effectiveFill(project: Project, element: Element): string {
   const token = element.fillVariable
@@ -59,9 +65,14 @@ export function exposeComponentProperty(
     !['rect', 'circle', 'line', 'path', 'polygon'].includes(target.type)
   )
     throw new Error('Stroke width is not supported for this layer.');
+  if (['arcStartAngle', 'arcEndAngle', 'arcLineWidth'].includes(field) && target.type !== 'arc')
+    throw new Error('Arc geometry can only be exposed on an arc.');
   if (field === 'fill' && target.fillGradient)
     throw new Error('Remove the gradient before exposing a solid fill color.');
-  if (propertyTypes[field] === 'number' && !validComponentNumber(field, target[field]))
+  if (
+    propertyTypes[field] === 'number' &&
+    !validComponentNumber(field, componentFieldValue(target, field))
+  )
     throw new Error('Set a valid numeric value before exposing it.');
   return {
     ...project,
@@ -74,7 +85,10 @@ export function exposeComponentProperty(
               ...item.properties,
               [trimmed]: {
                 type: propertyTypes[field],
-                default: field === 'fill' ? effectiveFill(project, target) : target[field],
+                default:
+                  field === 'fill'
+                    ? effectiveFill(project, target)
+                    : componentFieldValue(target, field),
                 target: { elementId: targetId, field },
               },
             },
@@ -102,7 +116,9 @@ export function readComponentProperty(
             item.componentInstanceId === root.id && item.componentSourceId === target.elementId,
         );
   if (!element) return undefined;
-  return target.field === 'fill' ? effectiveFill(project, element) : element[target.field];
+  return target.field === 'fill'
+    ? effectiveFill(project, element)
+    : componentFieldValue(element, target.field);
 }
 
 export function setComponentProperty(

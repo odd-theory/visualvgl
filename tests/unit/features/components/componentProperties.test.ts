@@ -17,6 +17,44 @@ import {
 } from '../../../../src/application/features/components/componentVariants';
 
 describe('exposed component properties', () => {
+  it('exposes arc geometry defaults and persists per-instance variants into LVGL', () => {
+    let project = structuredClone(starterProject);
+    const base = project.screens[0].elements[0];
+    const component = {
+      id: 'arc-component',
+      name: 'Arc',
+      element: {
+        ...base,
+        id: 'arc-root',
+        type: 'arc' as const,
+        arcStartAngle: undefined,
+        arcEndAngle: undefined,
+        arcLineWidth: undefined,
+      },
+      properties: {},
+    };
+    project.components = [component];
+    const [root] = instantiateComponent(component, 0, 0, () => 'arc-instance', 'Arc instance');
+    project.screens[0].frameMode = 'implicit';
+    project.screens[0].elements = [root];
+    project = exposeComponentProperty(project, component.id, 'Start', 'arc-root', 'arcStartAngle');
+    project = exposeComponentProperty(project, component.id, 'End', 'arc-root', 'arcEndAngle');
+    project = exposeComponentProperty(project, component.id, 'Width', 'arc-root', 'arcLineWidth');
+    expect(readComponentProperty(project, 'screen-1', root.id, 'Start')).toBe(135);
+    expect(readComponentProperty(project, 'screen-1', root.id, 'End')).toBe(45);
+    expect(readComponentProperty(project, 'screen-1', root.id, 'Width')).toBe(12);
+    project = setComponentProperty(project, 'screen-1', root.id, 'Start', 110);
+    project = setComponentProperty(project, 'screen-1', root.id, 'Width', 18);
+    project = saveComponentVariant(project, 'screen-1', root.id, 'Wide', 'wide');
+    project = resetComponentProperty(project, 'screen-1', root.id, 'Width');
+    expect(readComponentProperty(project, 'screen-1', root.id, 'Width')).toBe(12);
+    project = applyComponentVariant(project, 'screen-1', root.id, 'wide');
+    project = parseProject(JSON.parse(JSON.stringify(project)));
+    const source = generateLvgl(project).files['visualvgl_ui.c'];
+    expect(source).toContain('lv_arc_set_bg_angles(arc_instance, 110, 45)');
+    expect(source).toContain('lv_obj_set_style_arc_width(arc_instance, 18, LV_PART_MAIN)');
+    expect(() => setComponentProperty(project, 'screen-1', root.id, 'End', 361)).toThrow('invalid');
+  });
   it('supports font size and stroke width in overrides, variants, JSON, and LVGL output', () => {
     let project = structuredClone(starterProject);
     const base = project.screens[0].elements[0];

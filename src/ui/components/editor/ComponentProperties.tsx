@@ -149,11 +149,28 @@ export function ComponentProperties({
                     ? 'Opacity'
                     : property.target?.field === 'fontSize'
                       ? 'Font size'
-                      : 'Stroke width'
+                      : property.target?.field === 'arcStartAngle'
+                        ? 'Start angle'
+                        : property.target?.field === 'arcEndAngle'
+                          ? 'End angle'
+                          : property.target?.field === 'arcLineWidth'
+                            ? 'Arc width'
+                            : 'Stroke width'
                 }
                 value={value}
-                min={property.target?.field === 'fontSize' ? 0.01 : 0}
-                max={property.target?.field === 'opacity' ? 1 : 8192}
+                min={
+                  property.target?.field === 'fontSize' || property.target?.field === 'arcLineWidth'
+                    ? 0.01
+                    : 0
+                }
+                max={
+                  property.target?.field === 'opacity'
+                    ? 1
+                    : property.target?.field === 'arcStartAngle' ||
+                        property.target?.field === 'arcEndAngle'
+                      ? 360
+                      : 8192
+                }
                 step={property.target?.field === 'opacity' ? 0.01 : 1}
                 onChange={(next) => setValue(propertyName, next)}
                 onScrubStart={state.beginTransaction}
@@ -216,6 +233,13 @@ export function ComponentProperties({
               <>
                 <option value="text">Text</option>
                 <option value="fontSize">Font size</option>
+              </>
+            )}
+            {target.type === 'arc' && (
+              <>
+                <option value="arcStartAngle">Arc start angle</option>
+                <option value="arcEndAngle">Arc end angle</option>
+                <option value="arcLineWidth">Arc width</option>
               </>
             )}
           </select>
