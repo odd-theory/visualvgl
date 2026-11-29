@@ -105,3 +105,81 @@ test('keeps a renamed project in the local library after reload', async ({ page 
     page.getByRole('dialog', { name: 'Local projects' }).getByText('Integration gauge'),
   ).toBeVisible();
 });
+
+test('uses an instance slider binding during preview drags', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.save-status')).toHaveText('Saved');
+  await page.getByRole('button', { name: 'Slider', exact: true }).click();
+  await page.getByRole('button', { name: 'Save selection as component' }).click();
+  await page
+    .getByRole('dialog', { name: 'Save component' })
+    .getByRole('button', { name: 'Save component' })
+    .click();
+  await page
+    .locator('button[title="Add an instance to the canvas"]')
+    .filter({ hasText: 'Slider' })
+    .click();
+  await page
+    .locator('.inspector-section')
+    .filter({ hasText: 'Data binding' })
+    .locator('select')
+    .first()
+    .selectOption('level');
+  await page.getByRole('button', { name: 'Preview', exact: true }).click();
+  const box = await page.locator('[data-element-type="slider"]').last().boundingBox();
+  expect(box).not.toBeNull();
+  await page.mouse.move(box!.x + box!.width * 0.5, box!.y + box!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box!.x + box!.width * 0.9, box!.y + box!.height / 2, { steps: 4 });
+  await page.mouse.up();
+  const value = page.locator('.sim-variable').filter({ hasText: 'level' }).locator('input');
+  await expect.poll(async () => Number(await value.inputValue())).toBeGreaterThan(75);
+});
+
+test('updates fill controls when selecting another layer and undoing a fill change', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.locator('.save-status')).toHaveText('Saved');
+  await page.locator('.layers').getByText('Open Settings', { exact: true }).click();
+  await page.locator('.fill-editor select').selectOption('linear');
+  await page.locator('.layers').getByText('Welcome', { exact: true }).click();
+  await expect(page.locator('.fill-editor select')).toHaveValue('solid');
+  await page.locator('.layers').getByText('Open Settings', { exact: true }).click();
+  await expect(page.locator('.fill-editor select')).toHaveValue('linear');
+  await page.getByRole('button', { name: /Undo/ }).click();
+  await expect(page.locator('.fill-editor select')).toHaveValue('solid');
+});
+
+test('uses an instance wheel binding during preview drags', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.save-status')).toHaveText('Saved');
+  await page.getByRole('button', { name: 'Wheel selector' }).click();
+  await page.getByRole('button', { name: 'Save selection as component' }).click();
+  await page
+    .getByRole('dialog', { name: 'Save component' })
+    .getByRole('button', { name: 'Save component' })
+    .click();
+  await page
+    .locator('button[title="Add an instance to the canvas"]')
+    .filter({ hasText: 'Carousel' })
+    .click();
+  await page
+    .locator('.inspector-section')
+    .filter({ hasText: 'Data binding' })
+    .locator('select')
+    .first()
+    .selectOption('level');
+  await page.getByRole('button', { name: 'Preview', exact: true }).click();
+  const box = await page.locator('[data-element-type="carousel"]').last().boundingBox();
+  expect(box).not.toBeNull();
+  const x = box!.x + 8,
+    y = box!.y + box!.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + ((38 * box!.width) / 160) * 1.1, { steps: 4 });
+  await page.mouse.up();
+  await expect(
+    page.locator('.sim-variable').filter({ hasText: 'level' }).locator('input'),
+  ).toHaveValue('3');
+});

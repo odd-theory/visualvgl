@@ -1,5 +1,4 @@
 'use client';
-import { useState } from 'react';
 import { ColorField } from './ColorField';
 type Gradient = {
   type: 'linear' | 'radial';
@@ -15,13 +14,12 @@ export function FillEditor({
   gradient?: Gradient;
   onChange: (fill: string, gradient?: Gradient) => void;
 }) {
-  const [mode, setMode] = useState<'solid' | 'linear' | 'radial'>(gradient?.type || 'solid');
+  const mode = gradient?.type || 'solid';
   const stops = gradient?.stops || [
     { offset: 0, color: fill },
     { offset: 1, color: '#b5ec64' },
   ];
   const setModeValue = (next: 'solid' | 'linear' | 'radial') => {
-    setMode(next);
     onChange(
       fill,
       next === 'solid' ? undefined : { type: next, angle: gradient?.angle ?? 0, stops },

@@ -5,6 +5,8 @@ import {
   ProjectSchema,
   starterProject,
 } from '../../../src/application/project/schema';
+import { lowerPrototypeProject } from '../../../src/application/features/prototype/targets';
+import { generateLvgl } from '../../../src/application/compiler/lvgl/exporter';
 
 describe('portable project schema', () => {
   it('migrates version 1 projects without losing their geometry', () => {
@@ -27,6 +29,18 @@ describe('portable project schema', () => {
     expect(
       parseProject(project).screens[0].elements.filter((element) => element.frameShape),
     ).toHaveLength(1);
+  });
+  it('preserves an implicit screen background in the migrated frame and export target', () => {
+    const legacy = structuredClone(starterProject);
+    legacy.screens[0].background = '#123456';
+    const project = parseProject(legacy);
+    expect(project.screens[0].elements.find((element) => element.frameShape)?.fill).toBe('#123456');
+    expect(lowerPrototypeProject(project).screens[0].background).toBe('#123456');
+    expect(generateLvgl(project).files['visualvgl_ui.c']).toContain('lv_color_hex(0x123456)');
+    delete legacy.screens[0].background;
+    expect(
+      parseProject(legacy).screens[0].elements.find((element) => element.frameShape)?.fill,
+    ).toBe('#11161a');
   });
   it('restores a previously migrated implicit frame as a screen target', () => {
     const project = parseProject(structuredClone(starterProject)),

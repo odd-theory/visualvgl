@@ -641,7 +641,7 @@ export function migrateImplicitFrames(project: Project): Project {
         scaleX: 1,
         scaleY: 1,
         strokeWidth: 1,
-        fill: '#11161a',
+        fill: screen.background ?? '#11161a',
         stroke: '#50595c',
         opacity: 1,
         text: '',

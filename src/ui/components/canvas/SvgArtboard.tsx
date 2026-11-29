@@ -682,8 +682,9 @@ export function SvgArtboard({
     drag: NonNullable<typeof carouselDrag.current>,
     clientY: number,
   ) => {
-    const item = screen?.elements.find((layer) => layer.id === drag.id);
-    if (!item) return;
+    const raw = screen?.elements.find((layer) => layer.id === drag.id);
+    if (!raw) return;
+    const item = resolve(raw);
     if (Math.abs(drag.y - clientY) > 4 * zoom) drag.moved = true;
     const step = item.carouselItemSpacing ?? 38;
     const count = item.carouselItems?.length || 5;
@@ -844,7 +845,8 @@ export function SvgArtboard({
       return;
     }
     if (preview && slider.current) {
-      const element = screen?.elements.find((x) => x.id === slider.current);
+      const raw = screen?.elements.find((x) => x.id === slider.current);
+      const element = raw ? resolve(raw) : undefined;
       if (element?.variable) {
         const variable = project.variables.find((item) => item.name === element.variable),
           min = variable?.min ?? 0,
@@ -1657,20 +1659,20 @@ export function SvgArtboard({
                         if (activePress.current?.id === visual.id)
                           fireInteraction(visual, 'longPress');
                       }, 550);
-                      if (element.type === 'slider' && element.variable) {
+                      if (visual.type === 'slider' && visual.variable) {
                         slider.current = element.id;
                         svgRef.current?.setPointerCapture(e.pointerId);
                         onPointerMove(e as unknown as React.PointerEvent<SVGSVGElement>);
                       }
-                      if (element.type === 'carousel') {
+                      if (visual.type === 'carousel') {
                         const index = wheelIndexFromValue(
-                          (element.variable
-                            ? useEditor.getState().runtimeVariables[element.variable]
+                          (visual.variable
+                            ? useEditor.getState().runtimeVariables[visual.variable]
                             : undefined) ??
-                            variableValue(element) ??
+                            variableValue(visual) ??
                             carouselIndex[element.id] ??
                             0,
-                          element.carouselItems?.length || 5,
+                          visual.carouselItems?.length || 5,
                         );
                         carouselDrag.current = {
                           id: element.id,
