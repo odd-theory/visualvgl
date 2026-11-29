@@ -3,6 +3,34 @@ import { generateLvgl } from '../../../../src/application/compiler/lvgl/exporter
 import { starterProject } from '../../../../src/application/project/schema';
 
 describe('LVGL source export', () => {
+  it('exports non-circular ellipses as sampled geometry rather than rounded rectangles', () => {
+    const project = structuredClone(starterProject),
+      base = project.screens[0].elements[0];
+    project.screens[0].elements = [
+      {
+        ...base,
+        id: 'ellipse',
+        name: 'Wide ellipse',
+        type: 'circle',
+        w: 100,
+        h: 40,
+        rotation: 30,
+        fill: '#ff00ff',
+        stroke: '#00000000',
+      },
+    ];
+    const result = generateLvgl(project),
+      source = result.files['visualvgl_ui.c'];
+    expect(source).toContain('lv_line_create');
+    expect(source).toContain('lv_draw_triangle(layer, &triangle)');
+    expect(source).toContain('lv_obj_set_style_transform_rotation(wide_ellipse, 300');
+    expect(
+      result.warnings.some((warning) => warning.includes('Ellipse Wide ellipse is approximated')),
+    ).toBe(true);
+    expect(
+      result.warnings.some((warning) => warning.includes('rounded rectangle approximation')),
+    ).toBe(false);
+  });
   it('adaptively samples curved lines according to their size and reports approximation', () => {
     const project = structuredClone(starterProject),
       base = project.screens[0].elements[0];

@@ -864,6 +864,21 @@ try {
       'fixture-variant',
     ),
   );
+  project.screens[0].elements.push({
+    ...model.starterProject.screens[0].elements[0],
+    id: 'compile-ellipse',
+    name: 'Compile ellipse',
+    type: 'circle',
+    parentId: frame.id,
+    x: 350,
+    y: 200,
+    w: 80,
+    h: 30,
+    fill: '#00ffff',
+    stroke: '#00000000',
+    opacity: 1,
+    visible: true,
+  });
   for (const [name, contents] of Object.entries(exporter.generateLvgl(project).files))
     writeFileSync(join(fixture, name), contents);
   const compile = spawnSync(
@@ -946,6 +961,8 @@ int main(void) {
     assert(visualvgl_get_loaded());
     lv_refr_now(display);
     assert(pixels[200 * 480 + 60] == lv_color_to_u16(lv_color_hex(0x0088FF)));
+    assert(pixels[215 * 480 + 370] == lv_color_to_u16(lv_color_hex(0x00FFFF)));
+    assert(pixels[201 * 480 + 351] != lv_color_to_u16(lv_color_hex(0x00FFFF)));
     assert(pixels[65 * 480 + 75] == lv_color_to_u16(lv_color_hex(0xAA5522)));
     assert(pixels[330 * 480 + 415] == lv_color_to_u16(lv_color_hex(0xFF0080)));
     assert(pixels[300 * 480 + 380] != lv_color_to_u16(lv_color_hex(0xFF0080)));

@@ -798,14 +798,15 @@ export function generateLvgl(project: Project) {
         warnings.push(
           `${element.fillGradient.type} gradient on ${element.name} is not emitted by the LVGL 9.6 compiler; solid fallback color is used.`,
         );
-      const nativeRotation = ['rect', 'circle', 'button', 'switch', 'slider', 'arc'].includes(
-        element.type,
-      );
+      const ellipse = element.type === 'circle' && element.w !== element.h;
+      const nativeRotation =
+        !ellipse && ['rect', 'circle', 'button', 'switch', 'slider', 'arc'].includes(element.type);
       if (
         element.rotation !== 0 &&
         !nativeRotation &&
         element.type !== 'line' &&
-        element.type !== 'polygon'
+        element.type !== 'polygon' &&
+        !ellipse
       )
         warnings.push(`Rotation on ${element.name} is not included in the current export.`);
       if (
@@ -813,9 +814,26 @@ export function generateLvgl(project: Project) {
         element.stroke !== '#00000000'
       )
         warnings.push(`Stroke on ${element.name} is not included in the current export.`);
-      if (element.type === 'polygon') {
-        const source = element.polygonPoints || [];
-        if (source.some((point) => !Number.isInteger(point.x) || !Number.isInteger(point.y)))
+      if (element.type === 'polygon' || ellipse) {
+        const radius = Math.max(element.w, element.h) / 2;
+        const segments = Math.max(
+          12,
+          Math.min(256, Math.ceil(Math.PI / Math.acos(Math.max(-1, 1 - 0.35 / radius)))),
+        );
+        const source = ellipse
+          ? Array.from({ length: segments }, (_, index) => {
+              const angle = (index * Math.PI * 2) / segments;
+              return {
+                x: (element.w / 2) * (1 + Math.cos(angle)),
+                y: (element.h / 2) * (1 + Math.sin(angle)),
+              };
+            })
+          : element.polygonPoints || [];
+        if (ellipse)
+          warnings.push(
+            `Ellipse ${element.name} is approximated by a pixel-rounded polygon; its fill may show triangle seams.`,
+          );
+        else if (source.some((point) => !Number.isInteger(point.x) || !Number.isInteger(point.y)))
           warnings.push(`Vertices on polygon ${element.name} are rounded to whole pixels in LVGL.`);
         if (source.length < 3) {
           warnings.push(
@@ -834,9 +852,9 @@ export function generateLvgl(project: Project) {
             )
             .join(', '),
           dash =
-            element.strokeStyle === 'dashed'
+            !ellipse && element.strokeStyle === 'dashed'
               ? Math.max(2, Math.round(element.strokeWidth * 4))
-              : element.strokeStyle === 'dotted'
+              : !ellipse && element.strokeStyle === 'dotted'
                 ? 1
                 : 0,
           gap = Math.max(2, Math.round(element.strokeWidth * 2));
@@ -867,7 +885,7 @@ export function generateLvgl(project: Project) {
           );
           if (triangles) {
             warnings.push(
-              `Fill on polygon ${element.name} uses triangles; antialiasing can leave visible seams between them in LVGL.`,
+              `Fill on ${ellipse ? 'ellipse' : 'polygon'} ${element.name} uses triangles; antialiasing can leave visible seams between them in LVGL.`,
             );
             const fn = `fill_polygon_${sn}_${elementId}`,
               lines = [
@@ -1089,10 +1107,6 @@ export function generateLvgl(project: Project) {
           `    lv_obj_set_style_border_width(${en}, ${element.stroke === '#00000000' ? 0 : Math.max(0, Math.round(element.strokeWidth))}, LV_PART_MAIN);`,
           `    lv_obj_set_style_border_opa(${en}, ${Math.round(element.opacity * colorAlpha(element.stroke) * 255)}, LV_PART_MAIN);`,
         );
-        if (element.type === 'circle' && element.w !== element.h)
-          warnings.push(
-            `Ellipse ${element.name} uses a rounded rectangle approximation in LVGL; non-circular ellipses require custom drawing.`,
-          );
         if (element.stroke !== '#00000000' && element.strokeWidth > 0)
           warnings.push(
             `Border on ${element.name} is drawn inside its bounds in LVGL, whereas the editor centers the stroke.`,
