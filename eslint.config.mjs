@@ -8,6 +8,8 @@ export default tseslint.config(
   {
     ignores: [
       '.next/**',
+      '.deps/**',
+      '.husky/_/**',
       'node_modules/**',
       'coverage/**',
       'playwright-report/**',
