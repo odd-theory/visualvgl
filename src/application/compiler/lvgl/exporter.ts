@@ -788,9 +788,18 @@ export function generateLvgl(project: Project) {
           ? project.variables.find((variable) => variable.name === element.fillVariable)?.value
           : undefined,
         fillValue = typeof tokenValue === 'string' ? tokenValue : element.fill,
-        alphaCapable = ['polygon', 'rect', 'circle', 'line', 'text', 'button', 'arc'].includes(
-          element.type,
-        ),
+        alphaCapable = [
+          'polygon',
+          'rect',
+          'circle',
+          'line',
+          'text',
+          'button',
+          'arc',
+          'switch',
+          'slider',
+          'carousel',
+        ].includes(element.type),
         fill = color(fillValue, element.name, alphaCapable),
         stroke = color(element.stroke, element.name, alphaCapable);
       const gradient = simpleGradient(element);
@@ -1112,6 +1121,11 @@ export function generateLvgl(project: Project) {
             `Border on ${element.name} is drawn inside its bounds in LVGL, whereas the editor centers the stroke.`,
           );
       } else if (element.type === 'switch') {
+        const onFill = element.onFill || '#b5ec64',
+          knobFill = element.knobFill || '#dbe0e1',
+          activeKnobFill = element.activeKnobFill || '#253314',
+          offBorder = element.stroke === '#00000000' ? fillValue : element.stroke,
+          onBorder = element.stroke === '#00000000' ? onFill : element.stroke;
         c.push(
           `    lv_obj_t * ${en} = lv_switch_create(${parentSymbol});`,
           `    lv_obj_set_size(${en}, ${Math.max(1, Math.round(element.w))}, ${Math.max(1, Math.round(element.h))});`,
@@ -1120,9 +1134,18 @@ export function generateLvgl(project: Project) {
           `    lv_obj_set_style_radius(${en}, ${Math.max(0, Math.round(element.radius))}, LV_PART_MAIN);`,
           `    lv_obj_set_style_radius(${en}, ${Math.max(0, Math.round(element.radius))}, LV_PART_INDICATOR);`,
           `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${fill}), LV_PART_MAIN);`,
-          `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${color(element.onFill || '#b5ec64', element.name)}), LV_PART_INDICATOR | LV_STATE_CHECKED);`,
-          `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${color(element.knobFill || '#dbe0e1', element.name)}), LV_PART_KNOB);`,
-          `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${color(element.activeKnobFill || '#253314', element.name)}), LV_PART_KNOB | LV_STATE_CHECKED);`,
+          `    lv_obj_set_style_bg_opa(${en}, ${Math.round(colorAlpha(fillValue) * 255)}, LV_PART_MAIN);`,
+          `    lv_obj_set_style_border_width(${en}, 1, LV_PART_MAIN);`,
+          `    lv_obj_set_style_border_color(${en}, lv_color_hex(${color(offBorder, element.name, true)}), LV_PART_MAIN);`,
+          `    lv_obj_set_style_border_opa(${en}, ${Math.round(colorAlpha(offBorder) * 255)}, LV_PART_MAIN);`,
+          `    lv_obj_set_style_border_color(${en}, lv_color_hex(${color(onBorder, element.name, true)}), LV_PART_MAIN | LV_STATE_CHECKED);`,
+          `    lv_obj_set_style_border_opa(${en}, ${Math.round(colorAlpha(onBorder) * 255)}, LV_PART_MAIN | LV_STATE_CHECKED);`,
+          `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${color(onFill, element.name, true)}), LV_PART_INDICATOR | LV_STATE_CHECKED);`,
+          `    lv_obj_set_style_bg_opa(${en}, ${Math.round(colorAlpha(onFill) * 255)}, LV_PART_INDICATOR | LV_STATE_CHECKED);`,
+          `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${color(knobFill, element.name, true)}), LV_PART_KNOB);`,
+          `    lv_obj_set_style_bg_opa(${en}, ${Math.round(colorAlpha(knobFill) * 255)}, LV_PART_KNOB);`,
+          `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${color(activeKnobFill, element.name, true)}), LV_PART_KNOB | LV_STATE_CHECKED);`,
+          `    lv_obj_set_style_bg_opa(${en}, ${Math.round(colorAlpha(activeKnobFill) * 255)}, LV_PART_KNOB | LV_STATE_CHECKED);`,
         );
         if (element.variable) {
           c.push(
@@ -1131,15 +1154,22 @@ export function generateLvgl(project: Project) {
         }
         if (element.switchVariant === 'outline')
           c.push(`    lv_obj_set_style_bg_opa(${en}, LV_OPA_TRANSP, LV_PART_MAIN);`);
+        warnings.push(
+          `Switch ${element.name} uses native LVGL geometry; track and knob proportions may differ from the canvas.`,
+        );
       } else if (element.type === 'slider') {
+        const trackFill = element.stroke === '#00000000' ? '#3b4248' : element.stroke;
         c.push(
           `    lv_obj_t * ${en} = lv_slider_create(${parentSymbol});`,
           `    lv_obj_set_size(${en}, ${Math.max(1, Math.round(element.w))}, ${Math.max(1, Math.round(element.h))});`,
           `    lv_obj_set_pos(${en}, ${Math.round(element.x)}, ${Math.round(element.y)});`,
           `    lv_obj_set_style_opa(${en}, ${Math.round(element.opacity * 255)}, LV_PART_MAIN);`,
-          `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${stroke}), LV_PART_MAIN);`,
+          `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${color(trackFill, element.name, true)}), LV_PART_MAIN);`,
+          `    lv_obj_set_style_bg_opa(${en}, ${Math.round(colorAlpha(trackFill) * 255)}, LV_PART_MAIN);`,
           `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${fill}), LV_PART_INDICATOR);`,
+          `    lv_obj_set_style_bg_opa(${en}, ${Math.round(colorAlpha(fillValue) * 255)}, LV_PART_INDICATOR);`,
           `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${fill}), LV_PART_KNOB);`,
+          `    lv_obj_set_style_bg_opa(${en}, ${Math.round(colorAlpha(fillValue) * 255)}, LV_PART_KNOB);`,
         );
         if (variable) {
           const min = variable.min ?? 0,
@@ -1166,8 +1196,10 @@ export function generateLvgl(project: Project) {
           spacing = Math.max(1, Math.round(element.carouselItemSpacing ?? 38)),
           falloff = Math.round((element.carouselOpacityFalloff ?? 0.28) * 1000),
           scaleFalloff = Math.round((element.carouselScaleFalloff ?? 0.16) * 1000),
-          selectedColor = color(element.carouselSelectedColor ?? '#b5ec64', element.name),
-          textColor = color(element.carouselTextColor ?? '#e8ece7', element.name),
+          selectedColorValue = element.carouselSelectedColor ?? '#b5ec64',
+          textColorValue = element.carouselTextColor ?? '#e8ece7',
+          selectedColor = color(selectedColorValue, element.name, true),
+          textColor = color(textColorValue, element.name, true),
           wheel = `wheel_${sn}_${elementId}`;
         bindingRefs.push(
           `static lv_obj_t * ${wheel}_object;`,
@@ -1197,7 +1229,7 @@ export function generateLvgl(project: Project) {
           `        if (scale < 550) scale = 550;`,
           `        lv_obj_align(${wheel}_items[i], LV_ALIGN_CENTER, 0, distance * ${spacing});`,
           `        lv_obj_set_style_text_color(${wheel}_items[i], lv_color_hex(i == index ? ${selectedColor} : ${textColor}), LV_PART_MAIN);`,
-          `        lv_obj_set_style_text_opa(${wheel}_items[i], (lv_opa_t)(alpha * 255 / 1000), LV_PART_MAIN);`,
+          `        lv_obj_set_style_text_opa(${wheel}_items[i], (lv_opa_t)(alpha * (i == index ? ${Math.round(colorAlpha(selectedColorValue) * 255)} : ${Math.round(colorAlpha(textColorValue) * 255)}) / 1000), LV_PART_MAIN);`,
           `        lv_obj_set_style_transform_scale_x(${wheel}_items[i], (scale * 256 + 500) / 1000, LV_PART_MAIN);`,
           `        lv_obj_set_style_transform_scale_y(${wheel}_items[i], (scale * 256 + 500) / 1000, LV_PART_MAIN);`,
           `    }`,
@@ -1227,10 +1259,10 @@ export function generateLvgl(project: Project) {
           `    lv_obj_set_pos(${en}, ${Math.round(element.x)}, ${Math.round(element.y)});`,
           `    lv_obj_set_style_radius(${en}, ${Math.max(0, Math.round(element.radius))}, LV_PART_MAIN);`,
           `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${fill}), LV_PART_MAIN);`,
-          `    lv_obj_set_style_bg_opa(${en}, ${(typeof tokenValue === 'string' ? tokenValue : element.fill) === '#00000000' ? 'LV_OPA_TRANSP' : 'LV_OPA_COVER'}, LV_PART_MAIN);`,
+          `    lv_obj_set_style_bg_opa(${en}, ${Math.round(colorAlpha(fillValue) * 255)}, LV_PART_MAIN);`,
           `    lv_obj_set_style_border_color(${en}, lv_color_hex(${element.stroke === '#00000000' ? '0x343C40' : stroke}), LV_PART_MAIN);`,
           `    lv_obj_set_style_border_width(${en}, 1, LV_PART_MAIN);`,
-          `    lv_obj_set_style_border_opa(${en}, LV_OPA_COVER, LV_PART_MAIN);`,
+          `    lv_obj_set_style_border_opa(${en}, ${Math.round((element.stroke === '#00000000' ? 1 : colorAlpha(element.stroke)) * 255)}, LV_PART_MAIN);`,
           `    lv_obj_set_style_opa(${en}, ${Math.round(element.opacity * 255)}, LV_PART_MAIN);`,
           `    lv_obj_set_style_clip_corner(${en}, true, LV_PART_MAIN);`,
           `    VISUALVGL_SET_SCROLLABLE(${en}, false);`,

@@ -3,6 +3,59 @@ import { generateLvgl } from '../../../../src/application/compiler/lvgl/exporter
 import { starterProject } from '../../../../src/application/project/schema';
 
 describe('LVGL source export', () => {
+  it('exports per-state switch, slider and wheel color alpha', () => {
+    const project = structuredClone(starterProject),
+      base = project.screens[0].elements[0];
+    project.screens[0].elements = [
+      {
+        ...base,
+        id: 'switch',
+        name: 'Alpha switch',
+        type: 'switch',
+        fill: '#11223380',
+        onFill: '#22334440',
+        knobFill: '#33445520',
+        activeKnobFill: '#44556610',
+      },
+      {
+        ...base,
+        id: 'slider',
+        name: 'Alpha slider',
+        type: 'slider',
+        fill: '#11223380',
+        stroke: '#00000000',
+      },
+      {
+        ...base,
+        id: 'wheel',
+        name: 'Alpha wheel',
+        type: 'carousel',
+        carouselSelectedColor: '#11223380',
+        carouselTextColor: '#44556640',
+      },
+    ];
+    const output = generateLvgl(project),
+      source = output.files['visualvgl_ui.c'];
+    expect(source).toContain('lv_obj_set_style_bg_opa(alpha_switch, 128, LV_PART_MAIN)');
+    expect(source).toContain(
+      'lv_obj_set_style_border_opa(alpha_switch, 64, LV_PART_MAIN | LV_STATE_CHECKED)',
+    );
+    expect(source).toContain(
+      'lv_obj_set_style_bg_opa(alpha_switch, 64, LV_PART_INDICATOR | LV_STATE_CHECKED)',
+    );
+    expect(source).toContain('lv_obj_set_style_bg_opa(alpha_switch, 32, LV_PART_KNOB)');
+    expect(source).toContain(
+      'lv_obj_set_style_bg_opa(alpha_switch, 16, LV_PART_KNOB | LV_STATE_CHECKED)',
+    );
+    expect(source).toContain(
+      'lv_obj_set_style_bg_color(alpha_slider, lv_color_hex(0x3B4248), LV_PART_MAIN)',
+    );
+    expect(source).toContain('lv_obj_set_style_bg_opa(alpha_slider, 128, LV_PART_INDICATOR)');
+    expect(source).toContain('(i == index ? 128 : 64)');
+    expect(output.warnings.some((warning) => warning.includes('Alpha channel on Alpha'))).toBe(
+      false,
+    );
+  });
   it('exports non-circular ellipses as sampled geometry rather than rounded rectangles', () => {
     const project = structuredClone(starterProject),
       base = project.screens[0].elements[0];

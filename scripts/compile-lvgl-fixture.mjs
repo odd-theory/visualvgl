@@ -311,8 +311,8 @@ try {
   );
   const wheel = project.screens[0].elements.find((element) => element.type === 'carousel');
   wheel.variable = 'wheel_choice';
-  wheel.carouselSelectedColor = '#ff8800';
-  wheel.carouselTextColor = '#abcdef';
+  wheel.carouselSelectedColor = '#ff880080';
+  wheel.carouselTextColor = '#abcdef40';
   wheel.interactions = [
     {
       id: 'wheel-change',
@@ -866,6 +866,24 @@ try {
   );
   project.screens[0].elements.push({
     ...model.starterProject.screens[0].elements[0],
+    id: 'alpha-switch',
+    name: 'Alpha switch',
+    type: 'switch',
+    parentId: frame.id,
+    x: 600,
+    y: 270,
+    w: 64,
+    h: 32,
+    fill: '#11223380',
+    stroke: '#00000000',
+    onFill: '#22334440',
+    knobFill: '#33445520',
+    activeKnobFill: '#44556610',
+    opacity: 1,
+    visible: true,
+  });
+  project.screens[0].elements.push({
+    ...model.starterProject.screens[0].elements[0],
     id: 'compile-ellipse',
     name: 'Compile ellipse',
     type: 'circle',
@@ -990,6 +1008,15 @@ int main(void) {
     lv_obj_t * initial = lv_screen_active();
     lv_obj_t * arc = find_class(initial, &lv_arc_class);
     lv_obj_t * slider = find_class(initial, &lv_slider_class);
+    lv_obj_t * alpha_switch = find_class(initial, &lv_switch_class);
+    assert(alpha_switch);
+    assert(lv_obj_get_style_bg_opa(alpha_switch, LV_PART_MAIN) == 128);
+    assert(lv_obj_get_style_bg_opa(alpha_switch, LV_PART_KNOB) == 32);
+    lv_style_value_t switch_style;
+    assert(lv_obj_get_local_style_prop(alpha_switch, LV_STYLE_BG_OPA, &switch_style, LV_PART_INDICATOR | LV_STATE_CHECKED) == LV_STYLE_RES_FOUND);
+    assert(switch_style.num == 64);
+    assert(lv_obj_get_local_style_prop(alpha_switch, LV_STYLE_BG_OPA, &switch_style, LV_PART_KNOB | LV_STATE_CHECKED) == LV_STYLE_RES_FOUND);
+    assert(switch_style.num == 16);
     lv_obj_t * button = find_class(initial, &lv_button_class);
     assert(arc && slider && button);
     assert(!lv_obj_has_flag(arc, LV_OBJ_FLAG_CLICKABLE));
@@ -1045,6 +1072,7 @@ int main(void) {
     assert(wheel_label);
     assert(lv_obj_get_style_transform_scale_x(wheel_label, LV_PART_MAIN) == 256);
     assert(lv_color_eq(lv_obj_get_style_text_color(wheel_label, LV_PART_MAIN), lv_color_hex(0xFF8800)));
+    assert(lv_obj_get_style_text_opa(wheel_label, LV_PART_MAIN) == 128);
     lv_obj_t * wheel = lv_obj_get_parent(wheel_label);
     lv_area_t wheel_area;
     lv_obj_get_coords(wheel, &wheel_area);
@@ -1063,6 +1091,7 @@ int main(void) {
     assert(visualvgl_get_wheel_swiped());
     assert(!visualvgl_get_wheel_tapped());
     assert(lv_color_eq(lv_obj_get_style_text_color(wheel_label, LV_PART_MAIN), lv_color_hex(0xABCDEF)));
+    assert(lv_obj_get_style_text_opa(wheel_label, LV_PART_MAIN) == 46);
     visualvgl_set_wheel_choice(2);
     assert(visualvgl_get_wheel_choice() == 2);
     assert(lv_obj_get_style_transform_scale_x(wheel_label, LV_PART_MAIN) == 174);
