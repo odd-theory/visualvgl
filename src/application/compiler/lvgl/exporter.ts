@@ -7,6 +7,7 @@ import {
 } from '../../project/schema';
 import { validateExport } from './exportValidation';
 import { triangulatePolygon } from '../../common/geometry/triangulate';
+import { flattenBezierPath } from '../../common/geometry/flattenBezier';
 import { lowerPrototypeProject, prototypeTargets } from '../../features/prototype/targets';
 import { resolveComponentElement } from '../../features/components/componentLibrary';
 import { extendSquareLineCaps } from '../../features/canvas/strokeGeometry';
@@ -179,8 +180,8 @@ const triangleStatements = (
   `VISUALVGL_TRIANGLE_OPA(triangle, (lv_opa_t)((${Math.round(opacity * 255)}u * lv_obj_get_style_opa_recursive(obj, LV_PART_MAIN)) / 255u));`,
   ...triangles.flatMap((points) => [
     ...points.flatMap((point, index) => [
-      `triangle.p[${index}].x = area.x1 + ${numeric(point.x)};`,
-      `triangle.p[${index}].y = area.y1 + ${numeric(point.y)};`,
+      `triangle.p[${index}].x = area.x1 + ${Math.round(point.x)};`,
+      `triangle.p[${index}].y = area.y1 + ${Math.round(point.y)};`,
     ]),
     'lv_draw_triangle(layer, &triangle);',
   ]),
@@ -630,6 +631,20 @@ export function generateLvgl(project: Project) {
           outX: node.outgoing.x - minX + pad,
           outY: node.outgoing.y - minY + pad,
         }));
+        const flattened = flattenBezierPath(nodes, !!element.closed);
+        if (!flattened) {
+          warnings.push(
+            `Vector path ${element.name} is omitted because its geometry exceeds the safe LVGL sampling limits.`,
+          );
+          continue;
+        }
+        warnings.push(
+          `Vector path ${element.name} is adaptively sampled and rounded to LVGL pixels${flattened.tolerance > 0.35 ? ` (sampling tolerance increased to ${flattened.tolerance.toFixed(2)} px to limit complexity)` : ''}.`,
+        );
+        if (flattened.depthLimited)
+          warnings.push(
+            `Vector path ${element.name} reached the maximum subdivision depth; its approximation may be less accurate.`,
+          );
         callbackDeclarations.push(`static void ${fn}(lv_event_t * e);`);
         const drawLines: string[] = [
           'lv_obj_t * obj = lv_event_get_target(e);',
@@ -644,41 +659,19 @@ export function generateLvgl(project: Project) {
           'dsc.round_start = 1;',
           'dsc.round_end = 1;',
         ];
+        const pathToken = element.fillVariable
+          ? project.variables.find((variable) => variable.name === element.fillVariable)?.value
+          : undefined;
+        const pathFill = typeof pathToken === 'string' ? pathToken : element.fill;
         if (
           element.closed &&
-          element.fill !== '#00000000' &&
-          element.fill.toLowerCase() !== 'transparent'
+          pathFill !== '#00000000' &&
+          pathFill.toLowerCase() !== 'transparent'
         ) {
-          const sampled = nodes.flatMap((a, index) => {
-              const b = nodes[(index + 1) % nodes.length];
-              return Array.from({ length: 8 }, (_, step) => {
-                const t = step / 8,
-                  u = 1 - t;
-                return {
-                  x:
-                    u * u * u * a.x +
-                    3 * u * u * t * a.outX +
-                    3 * u * t * t * b.inX +
-                    t * t * t * b.x,
-                  y:
-                    u * u * u * a.y +
-                    3 * u * u * t * a.outY +
-                    3 * u * t * t * b.inY +
-                    t * t * t * b.y,
-                };
-              });
-            }),
-            triangles = triangulatePolygon(sampled);
+          const triangles = triangulatePolygon(flattened.points.slice(0, -1));
           if (triangles) {
-            const token = element.fillVariable
-              ? project.variables.find((variable) => variable.name === element.fillVariable)?.value
-              : undefined;
             drawLines.push(
-              ...triangleStatements(
-                triangles,
-                color(typeof token === 'string' ? token : element.fill, element.name),
-                element.opacity,
-              ),
+              ...triangleStatements(triangles, color(pathFill, element.name), element.opacity),
             );
             warnings.push(
               `Fill on ${element.name} uses a sampled Bézier contour and triangles; its shape may differ and antialiasing can leave visible seams.`,
@@ -688,29 +681,16 @@ export function generateLvgl(project: Project) {
               `Fill on ${element.name} is omitted because its contour is self-intersecting, degenerate, or too complex to triangulate.`,
             );
         }
-        const segments = nodes.length - 1 + (element.closed ? 1 : 0);
-        for (let i = 0; i < segments; i++) {
-          const a = nodes[i % nodes.length],
-            b = nodes[(i + 1) % nodes.length];
-          for (let step = 0; step < 8; step++) {
-            const t0 = step / 8,
-              t1 = (step + 1) / 8;
-            const cubic = (t: number, p0: number, p1: number, p2: number, p3: number) => {
-              const u = 1 - t;
-              return u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3;
-            };
-            const p0x = i === 0 && step === 0 ? a.x : cubic(t0, a.x, a.outX, b.inX, b.x),
-              p0y = i === 0 && step === 0 ? a.y : cubic(t0, a.y, a.outY, b.inY, b.y),
-              p1x = cubic(t1, a.x, a.outX, b.inX, b.x),
-              p1y = cubic(t1, a.y, a.outY, b.inY, b.y);
-            drawLines.push(
-              `dsc.p1.x = area.x1 + ${numeric(p0x)};`,
-              `dsc.p1.y = area.y1 + ${numeric(p0y)};`,
-              `dsc.p2.x = area.x1 + ${numeric(p1x)};`,
-              `dsc.p2.y = area.y1 + ${numeric(p1y)};`,
-              'lv_draw_line(layer, &dsc);',
-            );
-          }
+        for (let i = 0; i < flattened.points.length - 1; i++) {
+          const from = flattened.points[i],
+            to = flattened.points[i + 1];
+          drawLines.push(
+            `dsc.p1.x = area.x1 + ${Math.round(from.x)};`,
+            `dsc.p1.y = area.y1 + ${Math.round(from.y)};`,
+            `dsc.p2.x = area.x1 + ${Math.round(to.x)};`,
+            `dsc.p2.y = area.y1 + ${Math.round(to.y)};`,
+            'lv_draw_line(layer, &dsc);',
+          );
         }
         callbackDefinitions.push(
           `static void ${fn}(lv_event_t * e) {`,

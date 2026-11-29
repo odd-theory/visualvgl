@@ -945,7 +945,7 @@ int main(void) {
     assert(visualvgl_get_loaded());
     lv_refr_now(display);
     assert(pixels[200 * 480 + 60] == lv_color_to_u16(lv_color_hex(0x0088FF)));
-    assert(pixels[60 * 480 + 90] == lv_color_to_u16(lv_color_hex(0xAA5522)));
+    assert(pixels[65 * 480 + 75] == lv_color_to_u16(lv_color_hex(0xAA5522)));
     assert(pixels[330 * 480 + 415] == lv_color_to_u16(lv_color_hex(0xFF0080)));
     assert(pixels[300 * 480 + 380] != lv_color_to_u16(lv_color_hex(0xFF0080)));
     uint16_t gradient_left = pixels[40 * 480 + 385];

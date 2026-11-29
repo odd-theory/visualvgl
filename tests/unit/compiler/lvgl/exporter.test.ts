@@ -523,6 +523,16 @@ describe('LVGL source export', () => {
     expect(source).toContain('lv_color_hex(0x0088FF)');
     expect(source).toContain('lv_color_hex(0xAA5522)');
     expect(result.warnings.join(' ')).toContain('sampled Bézier contour');
+    project.variables.push({
+      name: 'pathColor',
+      type: 'string',
+      category: 'token',
+      tokenType: 'color',
+      value: '#123456',
+    });
+    project.screens[0].elements[1].fill = '#00000000';
+    project.screens[0].elements[1].fillVariable = 'pathColor';
+    expect(generateLvgl(project).files['visualvgl_ui.c']).toContain('lv_color_hex(0x123456)');
   });
   it('reports unsupported self-intersecting fills', () => {
     const project = structuredClone(starterProject),
