@@ -306,6 +306,7 @@ try {
     { name: 'wheel_changed', type: 'boolean', value: false },
     { name: 'wheel_tapped', type: 'boolean', value: false },
     { name: 'wheel_swiped', type: 'boolean', value: false },
+    { name: 'wheel_selected_action', type: 'boolean', value: false },
     { name: 'wheel_limited', type: 'integer', value: 0, min: 0, max: 0 },
     { name: 'wheel_limited_event', type: 'boolean', value: false },
   );
@@ -331,6 +332,12 @@ try {
       trigger: 'swipe',
       conditions: [],
       actions: [{ type: 'setVariable', variable: 'wheel_swiped', value: true }],
+    },
+    {
+      id: 'wheel-item-action',
+      trigger: 'tap',
+      conditions: [{ variable: 'wheel_choice', operator: 'eq', value: 2 }],
+      actions: [{ type: 'setVariable', variable: 'wheel_selected_action', value: true }],
     },
   ];
   project.screens[0].elements.push({
@@ -1154,6 +1161,7 @@ int main(void) {
     assert(visualvgl_get_wheel_changed());
     assert(visualvgl_get_wheel_swiped());
     assert(!visualvgl_get_wheel_tapped());
+    assert(!visualvgl_get_wheel_selected_action());
     assert(lv_color_eq(lv_obj_get_style_text_color(wheel_label, LV_PART_MAIN), lv_color_hex(0xABCDEF)));
     assert(lv_obj_get_style_text_opa(wheel_label, LV_PART_MAIN) == 46);
     visualvgl_set_wheel_choice(2);
@@ -1170,6 +1178,7 @@ int main(void) {
     touch_state = LV_INDEV_STATE_RELEASED;
     lv_indev_read(touch);
     assert(visualvgl_get_wheel_tapped());
+    assert(visualvgl_get_wheel_selected_action());
     assert(!visualvgl_get_wheel_changed());
     visualvgl_set_wheel_tapped(false);
     touch_state = LV_INDEV_STATE_PRESSED;

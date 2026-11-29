@@ -8,6 +8,37 @@ import { instantiateComponent } from '../../../../src/application/features/compo
 import { swipeDirectionFromDelta } from '../../../../src/application/features/simulation/gestures';
 
 describe('typed interaction runtime', () => {
+  it('executes a wheel item action only when its bound selection matches', () => {
+    const project = structuredClone(starterProject);
+    const base = project.screens[0].elements[0];
+    project.variables.push({ name: 'choice', type: 'integer', value: 1, min: 0, max: 2 });
+    const wheel = {
+      ...base,
+      id: 'wheel',
+      type: 'carousel' as const,
+      variable: 'choice',
+      interactions: [
+        {
+          id: 'open',
+          trigger: 'tap' as const,
+          conditions: [{ variable: 'choice', operator: 'eq' as const, value: 2 }],
+          actions: [{ type: 'setVariable' as const, variable: 'level', value: 42 }],
+        },
+      ],
+    };
+    project.screens[0].elements.push(wheel);
+    expect(
+      executeInteractions(project, 'screen-1', 'wheel', 'tap').project.variables.find(
+        (item) => item.name === 'level',
+      )!.value,
+    ).toBe(68);
+    const selected = projectRuntimeState(project, { choice: 2 }, {});
+    expect(
+      executeInteractions(selected, 'screen-1', 'wheel', 'tap').project.variables.find(
+        (item) => item.name === 'level',
+      )!.value,
+    ).toBe(42);
+  });
   it('dispatches only matching directional and any-direction swipe flows', () => {
     const project = structuredClone(starterProject);
     const button = project.screens[0].elements.find((item) => item.type === 'button')!;

@@ -555,6 +555,10 @@ export function EditorInspector({
                     change({ carouselItems: event.target.value.split('\n').filter(Boolean) })
                   }
                 />
+                <p className="field-label">
+                  Bind an integer variable, then add tap interactions with conditions on its
+                  zero-based selection value to give items different actions.
+                </p>
                 <div className="field-row" style={{ marginTop: 8 }}>
                   <div>
                     <span className="field-label">Selected text</span>
