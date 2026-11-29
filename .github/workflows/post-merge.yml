@@ -1,7 +1,8 @@
 name: Post-merge quality
 
 on:
-  push:
+  pull_request:
+    types: [closed]
     branches: [dev, main]
 
 permissions:
@@ -13,10 +14,13 @@ env:
 jobs:
   checks:
     name: Post-merge checks
+    if: github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
       - uses: actions/checkout@v4
         with:
           repository: lvgl/lvgl
