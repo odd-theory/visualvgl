@@ -30,6 +30,10 @@ Next.js can be deployed to Vercel. Projects remain in the browser unless exporte
 
 Run `npm test` for the unit and IndexedDB integration suites, `npm run lint` for ESLint, `npm run format:check` for Prettier, and `npm run typecheck` for TypeScript. To run the browser scenarios locally, install Chromium with `npx playwright install chromium`, then run `npm run test:e2e`; the Playwright server starts automatically. CI runs these checks and browser scenarios separately.
 
+`npm install` or `npm ci` installs the local Git hooks for a development checkout. The pre-commit hook checks formatting and lint for staged files without rewriting them; it handles partially staged files. The pre-push hook runs formatting, lint, typecheck, unit tests, integration tests, end-to-end tests, and the production build. Install Playwright Chromium before the first push as described above. Generated-C checks against both pinned LVGL versions run in GitHub Actions; they can also be run locally using the fixture instructions below. CI and production installs do not install Git hooks.
+
+Pull requests run formatting, lint, typecheck, unit, integration, end-to-end, build, and each LVGL version as separate checks. Pushes to `dev` or `main` run the same checks in one post-merge job, including direct pushes to those branches. Configure repository branch protection or rulesets separately if these checks should be required before merging.
+
 With a pinned LVGL 9.6.0 checkout available, run:
 
 ```sh
