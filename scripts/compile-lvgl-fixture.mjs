@@ -709,7 +709,7 @@ try {
       w: 30,
       h: 30,
       opacity: 1,
-      fill: '#ff0000',
+      fill: '#ff000080',
       stroke: '#00000000',
       polygonPoints: [
         { x: 0, y: 0 },
@@ -959,6 +959,7 @@ int main(void) {
     uint16_t translucent_polygon = pixels[405 * 480 + 65];
     assert((translucent_polygon & 0xF800) > (pixels[440 * 480 + 65] & 0xF800));
     assert((translucent_polygon & 0xF800) < (lv_color_to_u16(lv_color_hex(0xFF0000)) & 0xF800));
+    assert((translucent_polygon & 0xF800) < (translucent_red & 0xF800));
     assert(pixels[410 * 480 + 120] == lv_color_to_u16(lv_color_hex(0x0000FF)));
     assert((pixels[410 * 480 + 155] & 0xF800) > (pixels[410 * 480 + 205] & 0xF800));
     assert((pixels[410 * 480 + 205] & 0x001F) > (pixels[410 * 480 + 155] & 0x001F));

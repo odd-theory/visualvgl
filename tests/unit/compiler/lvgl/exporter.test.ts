@@ -3,6 +3,51 @@ import { generateLvgl } from '../../../../src/application/compiler/lvgl/exporter
 import { starterProject } from '../../../../src/application/project/schema';
 
 describe('LVGL source export', () => {
+  it('applies per-color alpha to polygon and path fills and strokes', () => {
+    const project = structuredClone(starterProject),
+      base = project.screens[0].elements[0];
+    project.screens[0].elements = [
+      {
+        ...base,
+        id: 'alpha-poly',
+        name: 'Alpha poly',
+        type: 'polygon',
+        opacity: 0.5,
+        fill: '#ff000080',
+        stroke: '#00ff0040',
+        polygonPoints: [
+          { x: 0, y: 0 },
+          { x: 20, y: 0 },
+          { x: 10, y: 20 },
+        ],
+      },
+      {
+        ...base,
+        id: 'alpha-path',
+        name: 'Alpha path',
+        type: 'path',
+        opacity: 0.5,
+        fill: '#ff000080',
+        stroke: '#00ff0040',
+        closed: true,
+        pathNodes: [
+          { x: 0, y: 0, inX: 0, inY: 0, outX: 0, outY: 0, smooth: false },
+          { x: 20, y: 0, inX: 20, inY: 0, outX: 20, outY: 0, smooth: false },
+          { x: 10, y: 20, inX: 10, inY: 20, outX: 10, outY: 20, smooth: false },
+        ],
+      },
+    ];
+    const result = generateLvgl(project),
+      source = result.files['visualvgl_ui.c'];
+    expect(source).toContain('lv_obj_set_style_line_opa(alpha_poly, 32, LV_PART_MAIN)');
+    expect(source).toContain('dsc.opa = (lv_opa_t)((32u *');
+    expect(source.match(/VISUALVGL_TRIANGLE_OPA\(triangle, \(lv_opa_t\)\(\(64u \*/g)).toHaveLength(
+      2,
+    );
+    expect(result.warnings.some((warning) => warning.includes('Alpha channel on Alpha'))).toBe(
+      false,
+    );
+  });
   it('preserves zero-width vector strokes and diagnoses fractional widths', () => {
     const project = structuredClone(starterProject);
     const base = project.screens[0].elements[0];

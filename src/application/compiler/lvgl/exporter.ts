@@ -104,6 +104,11 @@ const cString = (value: string) =>
     /\\u00([0-9a-f]{2})/gi,
     (_, hex: string) => '\\' + parseInt(hex, 16).toString(8).padStart(3, '0'),
   );
+const colorAlpha = (value: string) => {
+  const normalized = value.trim();
+  if (normalized.toLowerCase() === 'transparent') return 0;
+  return /^#[\da-f]{8}$/i.test(normalized) ? parseInt(normalized.slice(7), 16) / 255 : 1;
+};
 /** LVGL's simple background gradient supports two opaque stops on a horizontal or vertical axis. */
 function simpleGradient(element: Project['screens'][number]['elements'][number]) {
   const gradient = element.fillGradient;
@@ -297,12 +302,13 @@ export function generateLvgl(project: Project) {
     runtimeVariables.map((variable) => variable.name),
     'Variable',
   );
-  const color = (value: string, context: string) => {
+  const color = (value: string, context: string, supportsAlpha = false) => {
     const normalized = value.trim();
-    if (normalized === '#00000000') return '0x000000';
+    if (normalized === '#00000000' || (supportsAlpha && normalized.toLowerCase() === 'transparent'))
+      return '0x000000';
     if (/^#[\da-f]{6}$/i.test(normalized)) return `0x${normalized.slice(1).toUpperCase()}`;
     if (/^#[\da-f]{8}$/i.test(normalized)) {
-      if (normalized.slice(7).toLowerCase() !== 'ff')
+      if (!supportsAlpha && normalized.slice(7).toLowerCase() !== 'ff')
         warnings.push(`Alpha channel on ${context} is not included; set opacity on the element.`);
       return `0x${normalized.slice(1, 7).toUpperCase()}`;
     }
@@ -597,7 +603,7 @@ export function generateLvgl(project: Project) {
           continue;
         }
         const fn = `draw_path_${sn}_${elementId}`,
-          stroke = color(element.stroke, element.name);
+          stroke = color(element.stroke, element.name, true);
         if (element.fillGradient)
           warnings.push(
             `Gradient on vector path ${element.name} is not emitted; a solid fill is used.`,
@@ -660,7 +666,7 @@ export function generateLvgl(project: Project) {
           'lv_draw_line_dsc_init(&dsc);',
           `dsc.color = lv_color_hex(${stroke});`,
           `dsc.width = ${Math.max(0, Math.round(element.strokeWidth))};`,
-          `dsc.opa = (lv_opa_t)((${element.stroke === '#00000000' ? 0 : Math.round(element.opacity * 255)}u * lv_obj_get_style_opa_recursive(obj, LV_PART_MAIN)) / 255u);`,
+          `dsc.opa = (lv_opa_t)((${Math.round(element.opacity * colorAlpha(element.stroke) * 255)}u * lv_obj_get_style_opa_recursive(obj, LV_PART_MAIN)) / 255u);`,
           'dsc.round_start = 1;',
           'dsc.round_end = 1;',
         ];
@@ -668,15 +674,15 @@ export function generateLvgl(project: Project) {
           ? project.variables.find((variable) => variable.name === element.fillVariable)?.value
           : undefined;
         const pathFill = typeof pathToken === 'string' ? pathToken : element.fill;
-        if (
-          element.closed &&
-          pathFill !== '#00000000' &&
-          pathFill.toLowerCase() !== 'transparent'
-        ) {
+        if (element.closed && colorAlpha(pathFill) > 0) {
           const triangles = triangulatePolygon(flattened.points.slice(0, -1));
           if (triangles) {
             drawLines.push(
-              ...triangleStatements(triangles, color(pathFill, element.name), element.opacity),
+              ...triangleStatements(
+                triangles,
+                color(pathFill, element.name, true),
+                element.opacity * colorAlpha(pathFill),
+              ),
             );
             warnings.push(
               `Fill on ${element.name} uses a sampled Bézier contour and triangles; its shape may differ and antialiasing can leave visible seams.`,
@@ -781,8 +787,12 @@ export function generateLvgl(project: Project) {
       const tokenValue = element.fillVariable
           ? project.variables.find((variable) => variable.name === element.fillVariable)?.value
           : undefined,
-        fill = color(typeof tokenValue === 'string' ? tokenValue : element.fill, element.name),
-        stroke = color(element.stroke, element.name);
+        fill = color(
+          typeof tokenValue === 'string' ? tokenValue : element.fill,
+          element.name,
+          element.type === 'polygon',
+        ),
+        stroke = color(element.stroke, element.name, element.type === 'polygon');
       const gradient = simpleGradient(element);
       if (element.fillGradient && !gradient)
         warnings.push(
@@ -837,7 +847,7 @@ export function generateLvgl(project: Project) {
           `    lv_obj_set_pos(${en}, ${Math.round(element.x + minX - pad)}, ${Math.round(element.y + minY - pad)});`,
           `    lv_obj_set_style_line_color(${en}, lv_color_hex(${stroke}), LV_PART_MAIN);`,
           `    lv_obj_set_style_line_width(${en}, ${Math.max(0, Math.round(element.strokeWidth))}, LV_PART_MAIN);`,
-          `    lv_obj_set_style_line_opa(${en}, ${element.stroke === '#00000000' ? 0 : Math.round(element.opacity * 255)}, LV_PART_MAIN);`,
+          `    lv_obj_set_style_line_opa(${en}, ${Math.round(element.opacity * colorAlpha(element.stroke) * 255)}, LV_PART_MAIN);`,
           `    lv_obj_set_style_line_rounded(${en}, true, LV_PART_MAIN);`,
           ...(dash
             ? [
@@ -851,7 +861,7 @@ export function generateLvgl(project: Project) {
             `Dashed polygon ${element.name} restarts its dash pattern at each LVGL line segment; joins and spacing may differ from the canvas.`,
           );
         const polygonFill = typeof tokenValue === 'string' ? tokenValue : element.fill;
-        if (polygonFill !== '#00000000' && polygonFill.toLowerCase() !== 'transparent') {
+        if (colorAlpha(polygonFill) > 0) {
           const triangles = triangulatePolygon(
             source.map((point) => ({ x: point.x - minX + pad, y: point.y - minY + pad })),
           );
@@ -865,7 +875,7 @@ export function generateLvgl(project: Project) {
                 'lv_layer_t * layer = lv_event_get_layer(e);',
                 'lv_area_t area;',
                 'lv_obj_get_coords(obj, &area);',
-                ...triangleStatements(triangles, fill, element.opacity),
+                ...triangleStatements(triangles, fill, element.opacity * colorAlpha(polygonFill)),
               ];
             callbackDeclarations.push(`static void ${fn}(lv_event_t * e);`);
             callbackDefinitions.push(
