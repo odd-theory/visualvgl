@@ -1,9 +1,13 @@
 'use client';
+import { sliderValueAtPoint } from '@/application/features/simulation/sliderPreview';
 import { clamp } from '@/application/common/numbers';
 import type { DrawTool } from '@/application/types/editor';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Element } from '@/application/project/schema';
-import { resolveComponentElement } from '@/application/features/components/componentLibrary';
+import {
+  componentEditPatch,
+  resolveComponentElement,
+} from '@/application/features/components/componentLibrary';
 import { findPrototypeTarget } from '@/application/features/prototype/targets';
 import { layersInRenderOrder, reparentToFrames, subtreeIds } from '@/application/project/layerTree';
 import { mapNumeric, formatNumeric } from '@/application/features/simulation/numericBinding';
@@ -157,6 +161,20 @@ export function SvgArtboard({
   const panning = useRef<{ x: number; y: number; pan: { x: number; y: number } } | null>(null);
   const spaceHeld = useRef(false);
   const [drawPreview, setDrawPreview] = useState<typeof drawing.current>(null);
+  const currentLayer = (id: string) => {
+    const state = useEditor.getState();
+    const raw = state.project.screens
+      .find((page) => page.id === state.screenId)
+      ?.elements.find((item) => item.id === id);
+    return raw ? resolveComponentElement(state.project, raw) : undefined;
+  };
+  const updateVector = (id: string, patch: Partial<Element>) => {
+    const state = useEditor.getState();
+    const raw = state.project.screens
+      .find((page) => page.id === state.screenId)
+      ?.elements.find((item) => item.id === id);
+    if (raw) state.updateElement(id, componentEditPatch(raw, patch));
+  };
   const [guides, setGuides] = useState<AlignmentGuide[]>([]);
   const [pressed, setPressed] = useState<string | null>(null);
   const [selectedPoint, setSelectedPoint] = useState<{
@@ -200,8 +218,9 @@ export function SvgArtboard({
         event.target.matches('input,textarea,select,[contenteditable="true"]')
       )
         return;
-      const element = screen?.elements.find((item) => item.id === selectedPoint.id);
-      if (!element || effectivelyLocked(element)) return;
+      const raw = screen?.elements.find((item) => item.id === selectedPoint.id);
+      if (!raw || effectivelyLocked(raw)) return;
+      const element = resolveComponentElement(project, raw);
       if (event.key === '4') {
         if (selectedPoint.kind !== 'path' || !element.pathNodes) return;
         const nodes = straightenPathSegment(
@@ -212,7 +231,7 @@ export function SvgArtboard({
         if (nodes !== element.pathNodes) {
           event.preventDefault();
           event.stopImmediatePropagation();
-          editor.updateElement(element.id, {
+          updateVector(element.id, {
             pathNodes: nodes,
             pathData: pathFromNodes(nodes, element.closed),
           });
@@ -227,7 +246,7 @@ export function SvgArtboard({
         const nodes = element.pathNodes.map((node, index) =>
           index === selectedPoint.index ? setNodeHandleMode(node, mode) : node,
         );
-        editor.updateElement(element.id, {
+        updateVector(element.id, {
           pathNodes: nodes,
           pathData: pathFromNodes(nodes, element.closed),
         });
@@ -241,7 +260,7 @@ export function SvgArtboard({
         element.pathNodes.length > (element.closed ? 3 : 2)
       ) {
         const nodes = element.pathNodes.filter((_, i) => i !== selectedPoint.index);
-        editor.updateElement(element.id, {
+        updateVector(element.id, {
           pathNodes: nodes,
           pathData: pathFromNodes(nodes, element.closed),
         });
@@ -251,7 +270,7 @@ export function SvgArtboard({
         element.polygonPoints &&
         element.polygonPoints.length > 3
       ) {
-        editor.updateElement(element.id, {
+        updateVector(element.id, {
           polygonPoints: element.polygonPoints.filter((_, i) => i !== selectedPoint.index),
         });
         setSelectedPoint(null);
@@ -259,7 +278,7 @@ export function SvgArtboard({
     };
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
-  }, [selectedPoint, tool, preview, screen, editor, effectivelyLocked]);
+  }, [selectedPoint, tool, preview, screen, editor, effectivelyLocked, project]);
   const toDesign = (e: { clientX: number; clientY: number }) => {
     const svg = svgRef.current,
       ctm = svg?.getScreenCTM();
@@ -756,7 +775,7 @@ export function SvgArtboard({
     }
     if (nodeDrag.current) {
       const drag = nodeDrag.current,
-        element = screen?.elements.find((item) => item.id === drag.id);
+        element = currentLayer(drag.id);
       if (!element?.pathNodes) return;
       const local = nodeLocal(e, element);
       if (!local) return;
@@ -779,7 +798,7 @@ export function SvgArtboard({
           snap: e.shiftKey,
         });
       }
-      editor.updateElement(element.id, {
+      updateVector(element.id, {
         pathNodes: nodes,
         pathData: pathFromNodes(nodes, element.closed),
       });
@@ -793,7 +812,7 @@ export function SvgArtboard({
           ((Math.atan2(local.y - drag.base.h / 2, local.x - drag.base.w / 2) * 180) / Math.PI +
             360) %
           360;
-        editor.updateElement(
+        updateVector(
           drag.id,
           drag.handle === 'start'
             ? { arcStartAngle: Math.round(angle) }
@@ -804,12 +823,12 @@ export function SvgArtboard({
     }
     if (polygonDrag.current) {
       const drag = polygonDrag.current,
-        element = screen?.elements.find((item) => item.id === drag.id),
+        element = currentLayer(drag.id),
         local = element && polygonLocal(e, element);
       if (element?.polygonPoints && local) {
         const points = element.polygonPoints.map((point) => ({ ...point }));
         points[drag.index] = local;
-        editor.updateElement(element.id, { polygonPoints: points });
+        updateVector(element.id, { polygonPoints: points });
       }
       return;
     }
@@ -830,7 +849,7 @@ export function SvgArtboard({
                     (local.y - (metrics.startY + metrics.endY) / 2) *
                       ((metrics.endX - metrics.startX) / (metrics.length || 1)),
                 };
-        editor.updateElement(drag.id, lineGeometryPatch(drag.base, options));
+        updateVector(drag.id, lineGeometryPatch(drag.base, options));
       }
       return;
     }
@@ -851,9 +870,11 @@ export function SvgArtboard({
         const variable = project.variables.find((item) => item.name === element.variable),
           min = variable?.min ?? 0,
           max = variable?.max ?? 100,
-          raw = min + clamp((p.x - element.x) / Math.max(1, element.w), 0, 1) * (max - min);
-        editor.setVariable(element.variable, variable?.type === 'integer' ? Math.round(raw) : raw);
-        fireInteraction(element, 'valueChanged');
+          rawValue = sliderValueAtPoint(element, p, min, max, variable?.type === 'integer');
+        const before = useEditor.getState().runtimeVariables[element.variable];
+        editor.setVariable(element.variable, rawValue);
+        if (useEditor.getState().runtimeVariables[element.variable] !== before)
+          fireInteraction(element, 'valueChanged');
       }
       return;
     }
@@ -1618,7 +1639,7 @@ export function SvgArtboard({
                   transform={`translate(${element.x} ${element.y}) rotate(${element.rotation} ${element.w / 2} ${element.h / 2})`}
                   opacity={
                     effectiveOpacity(visual) *
-                    (workspace
+                    (workspace || preview
                       ? 1
                       : element.x + element.w < 0 ||
                           element.y + element.h < 0 ||
@@ -1714,7 +1735,7 @@ export function SvgArtboard({
                             ),
                         );
                         if (result) {
-                          editor.updateElement(element.id, {
+                          updateVector(element.id, {
                             pathNodes: result.nodes,
                             pathData: pathFromNodes(result.nodes, visual.closed),
                           });
@@ -1735,7 +1756,7 @@ export function SvgArtboard({
                       if (point) {
                         const result = insertPolygonPoint(visual.polygonPoints, point, 12 / zoom);
                         if (result) {
-                          editor.updateElement(element.id, { polygonPoints: result.points });
+                          updateVector(element.id, { polygonPoints: result.points });
                           setSelectedPoint({
                             id: element.id,
                             index: result.index,
@@ -2065,7 +2086,7 @@ export function SvgArtboard({
                                     )
                                   : node,
                               );
-                              editor.updateElement(visual.id, {
+                              updateVector(visual.id, {
                                 pathNodes: nodes,
                                 pathData: pathFromNodes(nodes, visual.closed),
                               });

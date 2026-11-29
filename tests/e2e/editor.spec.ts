@@ -148,6 +148,7 @@ test('updates fill controls when selecting another layer and undoing a fill chan
   await page.locator('.layers').getByText('Open Settings', { exact: true }).click();
   await expect(page.locator('.fill-editor select')).toHaveValue('linear');
   await page.getByRole('button', { name: /Undo/ }).click();
+  await page.locator('.layers').getByText('Open Settings', { exact: true }).click();
   await expect(page.locator('.fill-editor select')).toHaveValue('solid');
 });
 

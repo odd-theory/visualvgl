@@ -44,7 +44,10 @@ import {
   lowerPrototypeProject,
 } from '@/application/features/prototype/targets';
 import { AppDialogProvider, useAppDialog } from '../dialogs/AppDialog';
-import { resolveComponentElement } from '@/application/features/components/componentLibrary';
+import {
+  componentEditPatch,
+  resolveComponentElement,
+} from '@/application/features/components/componentLibrary';
 import { SvgArtboard } from '../canvas/SvgArtboard';
 import { readSavedProject } from '@/application/persistence/persistence';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -417,18 +420,7 @@ function Editor() {
   const addScreen = () => state.addScreen('workspace');
   const change = (patch: Partial<Element>) => {
     if (!element) return;
-    if (!element.componentId) {
-      state.updateElement(element.id, patch);
-      return;
-    }
-    const geometry: Partial<Element> = {},
-      overrides = { ...(element.overrides || {}) };
-    for (const [key, value] of Object.entries(patch)) {
-      if (['x', 'y', 'w', 'h', 'rotation', 'visible', 'name', 'frameRole'].includes(key))
-        (geometry as Record<string, unknown>)[key] = value;
-      else overrides[key] = value;
-    }
-    state.updateElement(element.id, { ...geometry, overrides });
+    state.updateElement(element.id, componentEditPatch(element, patch));
   };
 
   const groupSelection = useCallback(() => {

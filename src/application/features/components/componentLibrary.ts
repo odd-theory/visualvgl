@@ -2,6 +2,19 @@ import { InteractionSchema, type Element, type Project } from '../../project/sch
 import { subtreeIds } from '../../project/layerTree';
 import { componentFieldValue } from '../../project/componentProperty';
 
+/** Store per-instance appearance edits as overrides while keeping placement on the instance. */
+export function componentEditPatch(element: Element, patch: Partial<Element>): Partial<Element> {
+  if (!element.componentId) return patch;
+  const geometry: Partial<Element> = {},
+    overrides = { ...element.overrides };
+  for (const [key, value] of Object.entries(patch)) {
+    if (['x', 'y', 'w', 'h', 'rotation', 'visible', 'name', 'frameRole'].includes(key))
+      (geometry as Record<string, unknown>)[key] = value;
+    else overrides[key] = value;
+  }
+  return { ...geometry, overrides };
+}
+
 /** Resolve instance appearance while preserving its document identity and placement. */
 export function resolveComponentElement(project: Project, element: Element): Element {
   const definition = element.componentId

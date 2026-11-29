@@ -102,6 +102,8 @@ export const useEditor = create<EditorState>((set, get) => ({
       screenId: project.screens[0]?.id || '',
       selected: null,
       selectedIds: [],
+      preview: false,
+      previewFrameId: null,
       runtimeVariables: Object.fromEntries(
         project.variables.map((variable) => [variable.name, variable.value]),
       ),

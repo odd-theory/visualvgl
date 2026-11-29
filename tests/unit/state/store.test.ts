@@ -4,6 +4,13 @@ import { useEditor } from '../../../src/application/state/store';
 
 describe('editor transactions and selection', () => {
   beforeEach(() => useEditor.getState().setProject(structuredClone(starterProject)));
+  it('exits preview and clears its frame when opening another project', () => {
+    const state = useEditor.getState();
+    state.setPreview(true);
+    state.setPreviewTarget('screen-1', 'old-frame');
+    state.setProject(structuredClone(starterProject));
+    expect(useEditor.getState()).toMatchObject({ preview: false, previewFrameId: null });
+  });
   it('creates frameless workspaces by default and device screens explicitly', () => {
     const editor = useEditor.getState();
     editor.addScreen();

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { starterProject } from '../../../../src/application/project/schema';
 import {
   addImportedComponent,
+  componentEditPatch,
   createComponentFromSelection,
   detachComponent,
   detachComponentInstance,
@@ -14,6 +15,25 @@ import {
 import { generateLvgl } from '../../../../src/application/compiler/lvgl/exporter';
 
 describe('component resolution', () => {
+  it('persists vector edits as instance overrides without losing placement or existing overrides', () => {
+    const project = structuredClone(starterProject);
+    const base = project.screens[0].elements[0];
+    const component = {
+      id: 'shape',
+      name: 'Shape',
+      element: { ...base, id: 'source', type: 'line' as const, lineEndX: 10 },
+      properties: {},
+    };
+    const [instance] = instantiateComponent(component, 0, 0, () => 'instance', 'Instance');
+    instance.overrides = { stroke: '#ff0000' };
+    project.components.push(component);
+    const patch = componentEditPatch(instance, { x: 20, lineEndX: 45 });
+    const updated = { ...instance, ...patch };
+    expect(updated.x).toBe(20);
+    expect(updated.overrides).toMatchObject({ stroke: '#ff0000', lineEndX: 45 });
+    expect(resolveComponentElement(project, updated).lineEndX).toBe(45);
+    expect(component.element.lineEndX).toBe(10);
+  });
   it('preserves resized path instance scales when resolving the definition', () => {
     const project = structuredClone(starterProject);
     const base = project.screens[0].elements[0];
