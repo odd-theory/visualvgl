@@ -217,6 +217,11 @@ export const ComponentSchema = z
                 'onFill',
                 'knobFill',
                 'activeKnobFill',
+                'carouselItemSpacing',
+                'carouselScaleFalloff',
+                'carouselOpacityFalloff',
+                'carouselSelectedColor',
+                'carouselTextColor',
               ]),
             })
             .optional(),
@@ -260,6 +265,11 @@ export const ComponentSchema = z
         onFill: 'color',
         knobFill: 'color',
         activeKnobFill: 'color',
+        carouselItemSpacing: 'number',
+        carouselScaleFalloff: 'number',
+        carouselOpacityFalloff: 'number',
+        carouselSelectedColor: 'color',
+        carouselTextColor: 'color',
       } as const;
       if (
         !target ||
@@ -275,7 +285,8 @@ export const ComponentSchema = z
           target.type !== 'arc') ||
         (property.target.field === 'pressedFill' && target.type !== 'button') ||
         (['onFill', 'knobFill', 'activeKnobFill'].includes(property.target.field) &&
-          target.type !== 'switch')
+          target.type !== 'switch') ||
+        (property.target.field.startsWith('carousel') && target.type !== 'carousel')
       )
         ctx.addIssue({
           code: 'custom',

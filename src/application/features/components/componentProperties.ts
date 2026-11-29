@@ -22,6 +22,11 @@ const propertyTypes = {
   onFill: 'color',
   knobFill: 'color',
   activeKnobFill: 'color',
+  carouselItemSpacing: 'number',
+  carouselScaleFalloff: 'number',
+  carouselOpacityFalloff: 'number',
+  carouselSelectedColor: 'color',
+  carouselTextColor: 'color',
 } as const;
 function effectiveFill(project: Project, element: Element): string {
   const token = element.fillVariable
@@ -75,6 +80,8 @@ export function exposeComponentProperty(
     throw new Error('Pressed fill can only be exposed on a button.');
   if (['onFill', 'knobFill', 'activeKnobFill'].includes(field) && target.type !== 'switch')
     throw new Error('Switch colors can only be exposed on a switch.');
+  if (field.startsWith('carousel') && target.type !== 'carousel')
+    throw new Error('Wheel properties can only be exposed on a wheel selector.');
   if (field === 'fill' && target.fillGradient)
     throw new Error('Remove the gradient before exposing a solid fill color.');
   if (

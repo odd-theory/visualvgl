@@ -377,6 +377,8 @@ export function updateComponentFromInstance(
         target.type !== 'switch'
       )
         throw new Error(`The exposed property ${name} no longer targets a switch.`);
+      if (property.target.field.startsWith('carousel') && target.type !== 'carousel')
+        throw new Error(`The exposed property ${name} no longer targets a wheel selector.`);
       if (property.target.field === 'fill' && target.fillGradient)
         throw new Error(
           `Remove the exposed property ${name} before adding a gradient to its target.`,

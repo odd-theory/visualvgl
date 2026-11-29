@@ -20,6 +20,18 @@ import { ColorField } from '../controls/ColorField';
 import { NumberScrub } from '../controls/NumberScrub';
 import { useAppDialog } from '../dialogs/AppDialog';
 
+const numericLabels: Partial<Record<ExposedField, string>> = {
+  opacity: 'Opacity',
+  fontSize: 'Font size',
+  strokeWidth: 'Stroke width',
+  arcStartAngle: 'Start angle',
+  arcEndAngle: 'End angle',
+  arcLineWidth: 'Arc width',
+  carouselItemSpacing: 'Item spacing',
+  carouselScaleFalloff: 'Scale falloff',
+  carouselOpacityFalloff: 'Opacity falloff',
+};
+
 export function ComponentProperties({
   project,
   screenId,
@@ -144,34 +156,34 @@ export function ComponentProperties({
               </label>
             ) : property.type === 'number' && typeof value === 'number' ? (
               <NumberScrub
-                label={
-                  property.target?.field === 'opacity'
-                    ? 'Opacity'
-                    : property.target?.field === 'fontSize'
-                      ? 'Font size'
-                      : property.target?.field === 'arcStartAngle'
-                        ? 'Start angle'
-                        : property.target?.field === 'arcEndAngle'
-                          ? 'End angle'
-                          : property.target?.field === 'arcLineWidth'
-                            ? 'Arc width'
-                            : 'Stroke width'
-                }
+                label={numericLabels[property.target!.field] ?? propertyName}
                 value={value}
                 min={
-                  property.target?.field === 'fontSize' || property.target?.field === 'arcLineWidth'
+                  property.target?.field === 'fontSize' ||
+                  property.target?.field === 'arcLineWidth' ||
+                  property.target?.field === 'carouselItemSpacing'
                     ? 0.01
                     : 0
                 }
                 max={
-                  property.target?.field === 'opacity'
+                  ['opacity', 'carouselScaleFalloff', 'carouselOpacityFalloff'].includes(
+                    property.target!.field,
+                  )
                     ? 1
                     : property.target?.field === 'arcStartAngle' ||
                         property.target?.field === 'arcEndAngle'
                       ? 360
-                      : 8192
+                      : property.target?.field === 'carouselItemSpacing'
+                        ? 32767
+                        : 8192
                 }
-                step={property.target?.field === 'opacity' ? 0.01 : 1}
+                step={
+                  ['opacity', 'carouselScaleFalloff', 'carouselOpacityFalloff'].includes(
+                    property.target!.field,
+                  )
+                    ? 0.01
+                    : 1
+                }
                 onChange={(next) => setValue(propertyName, next)}
                 onScrubStart={state.beginTransaction}
                 onScrubEnd={state.commitTransaction}
@@ -248,6 +260,15 @@ export function ComponentProperties({
                 <option value="onFill">On fill</option>
                 <option value="knobFill">Knob fill</option>
                 <option value="activeKnobFill">Active knob fill</option>
+              </>
+            )}
+            {target.type === 'carousel' && (
+              <>
+                <option value="carouselItemSpacing">Item spacing</option>
+                <option value="carouselScaleFalloff">Scale falloff</option>
+                <option value="carouselOpacityFalloff">Opacity falloff</option>
+                <option value="carouselSelectedColor">Selected item color</option>
+                <option value="carouselTextColor">Other item color</option>
               </>
             )}
           </select>

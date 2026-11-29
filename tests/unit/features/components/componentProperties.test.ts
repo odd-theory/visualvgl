@@ -17,6 +17,80 @@ import {
 } from '../../../../src/application/features/components/componentVariants';
 
 describe('exposed component properties', () => {
+  it('supports reusable wheel spacing, falloff, and colors through variants and LVGL export', () => {
+    let project = structuredClone(starterProject);
+    const base = project.screens[0].elements[0];
+    const component = {
+      id: 'wheel-component',
+      name: 'Wheel',
+      element: {
+        ...base,
+        id: 'wheel-root',
+        type: 'carousel' as const,
+        variable: undefined,
+        carouselItems: ['One', 'Two', 'Three'],
+      },
+      properties: {},
+    };
+    project.components = [component];
+    const [root] = instantiateComponent(component, 0, 0, () => 'wheel-instance', 'Wheel instance');
+    project.screens[0].frameMode = 'implicit';
+    project.screens[0].elements = [root];
+    project = exposeComponentProperty(
+      project,
+      component.id,
+      'Spacing',
+      'wheel-root',
+      'carouselItemSpacing',
+    );
+    project = exposeComponentProperty(
+      project,
+      component.id,
+      'Scale',
+      'wheel-root',
+      'carouselScaleFalloff',
+    );
+    project = exposeComponentProperty(
+      project,
+      component.id,
+      'Fade',
+      'wheel-root',
+      'carouselOpacityFalloff',
+    );
+    project = exposeComponentProperty(
+      project,
+      component.id,
+      'Selected',
+      'wheel-root',
+      'carouselSelectedColor',
+    );
+    project = exposeComponentProperty(
+      project,
+      component.id,
+      'Other',
+      'wheel-root',
+      'carouselTextColor',
+    );
+    expect(readComponentProperty(project, 'screen-1', root.id, 'Spacing')).toBe(38);
+    project = setComponentProperty(project, 'screen-1', root.id, 'Spacing', 54);
+    project = setComponentProperty(project, 'screen-1', root.id, 'Scale', 0.25);
+    project = setComponentProperty(project, 'screen-1', root.id, 'Fade', 0.4);
+    project = setComponentProperty(project, 'screen-1', root.id, 'Selected', '#123456');
+    project = setComponentProperty(project, 'screen-1', root.id, 'Other', '#abcdef');
+    project = saveComponentVariant(project, 'screen-1', root.id, 'Large', 'large');
+    project = resetComponentProperty(project, 'screen-1', root.id, 'Spacing');
+    project = applyComponentVariant(project, 'screen-1', root.id, 'large');
+    project = parseProject(JSON.parse(JSON.stringify(project)));
+    const source = generateLvgl(project).files['visualvgl_ui.c'];
+    expect(source).toContain('distance * 54');
+    expect(source).toContain('magnitude * 250');
+    expect(source).toContain('magnitude * 400');
+    expect(source).toContain('0x123456');
+    expect(source).toContain('0xABCDEF');
+    expect(() => setComponentProperty(project, 'screen-1', root.id, 'Fade', 1.1)).toThrow(
+      'invalid',
+    );
+  });
   it('exposes state colors on button and switch instances with LVGL output', () => {
     let project = structuredClone(starterProject);
     const base = project.screens[0].elements[0];
