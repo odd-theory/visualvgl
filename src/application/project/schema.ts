@@ -241,6 +241,12 @@ export const ComponentSchema = z
   .superRefine((component, ctx) => {
     const all = [component.element, ...(component.elements || [])],
       byId = new Map(all.map((item) => [item.id, item]));
+    if (component.element.componentId)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['element', 'componentId'],
+        message: 'A component definition root cannot itself be an instance; wrap it in a group.',
+      });
     if (byId.size !== all.length)
       ctx.addIssue({
         code: 'custom',
@@ -435,6 +441,24 @@ export const ProjectSchema = ProjectBaseSchema.superRefine((project, ctx) => {
         message: 'Component IDs must be unique.',
       });
     componentIds.add(component.id);
+  }
+  const definitions = new Map(project.components.map((component) => [component.id, component]));
+  for (const component of project.components) {
+    for (const child of component.elements || []) {
+      if (!child.componentId) continue;
+      const nested = definitions.get(child.componentId);
+      if (
+        !nested ||
+        nested.id === component.id ||
+        (nested.elements?.length ?? 0) > 0 ||
+        (component.elements || []).some((item) => item.parentId === child.id)
+      )
+        ctx.addIssue({
+          code: 'custom',
+          path: ['components', component.id, 'elements', child.id],
+          message: 'Nested components must reference an existing single-layer component.',
+        });
+    }
   }
   const variableNames = new Set<string>();
   for (const variable of project.variables) {

@@ -52,11 +52,12 @@ export function exposeComponentProperty(
   field: ExposedField,
 ): Project {
   const component = project.components.find((item) => item.id === componentId);
-  const target =
+  const source =
     component && componentPropertyTargets(component).find((item) => item.id === targetId);
   const trimmed = name.trim();
-  if (!component || !target || !trimmed)
+  if (!component || !source || !trimmed)
     throw new Error('Choose a layer, field and property name.');
+  const target = source.componentId ? resolveComponentElement(project, source) : source;
   if (Object.keys(component.properties).some((key) => key.toLowerCase() === trimmed.toLowerCase()))
     throw new Error('A property with that name already exists.');
   if (
@@ -131,9 +132,10 @@ export function readComponentProperty(
             item.componentInstanceId === root.id && item.componentSourceId === target.elementId,
         );
   if (!element) return undefined;
+  const resolved = resolveComponentElement(project, element);
   return target.field === 'fill'
-    ? effectiveFill(project, element)
-    : componentFieldValue(element, target.field);
+    ? effectiveFill(project, resolved)
+    : componentFieldValue(resolved, target.field);
 }
 
 export function setComponentProperty(
@@ -164,16 +166,13 @@ export function setComponentProperty(
           element.componentInstanceId === root.id && element.componentSourceId === target.elementId,
       );
   if (!item) throw new Error('The component property target layer is missing from this instance.');
-  if (
-    target.field === 'fill' &&
-    (isRoot ? resolveComponentElement(project, item) : item).fillGradient
-  )
+  if (target.field === 'fill' && resolveComponentElement(project, item).fillGradient)
     throw new Error('Remove the instance gradient before setting its exposed solid fill.');
   const patch: Partial<Element> =
-    isRoot && target.field !== 'visible'
+    (isRoot || item.componentId) && target.field !== 'visible'
       ? {
           overrides: {
-            ...root.overrides,
+            ...item.overrides,
             [target.field]: value,
             ...(target.field === 'fill' ? { fillVariable: '' } : {}),
           },
@@ -220,10 +219,16 @@ export function resetComponentProperty(
   if (!definition || !instance)
     throw new Error('The component property target layer is missing from this instance.');
   let patch: Partial<Element>;
-  if (isRoot && target.field !== 'visible') {
-    const overrides = { ...root.overrides };
-    delete overrides[target.field];
-    if (target.field === 'fill') delete overrides.fillVariable;
+  if ((isRoot || instance.componentId) && target.field !== 'visible') {
+    const overrides = { ...instance.overrides };
+    if (!isRoot && Object.hasOwn(definition.overrides || {}, target.field))
+      overrides[target.field] = definition.overrides![target.field];
+    else delete overrides[target.field];
+    if (target.field === 'fill') {
+      if (!isRoot && Object.hasOwn(definition.overrides || {}, 'fillVariable'))
+        overrides.fillVariable = definition.overrides!.fillVariable;
+      else delete overrides.fillVariable;
+    }
     patch = { overrides };
   } else {
     patch = {

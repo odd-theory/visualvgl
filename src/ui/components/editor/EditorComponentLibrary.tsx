@@ -129,7 +129,14 @@ export function EditorComponentLibrary() {
                   }))
                 )
                   return;
-                state.mutate((p) => removeComponent(p, c.id));
+                try {
+                  state.mutate((p) => removeComponent(p, c.id));
+                } catch (error) {
+                  void dialog.notice({
+                    title: 'Cannot remove component',
+                    message: error instanceof Error ? error.message : String(error),
+                  });
+                }
               }}
             >
               <Trash2 size={12} />

@@ -1,4 +1,4 @@
-import type { Element, Project } from '../../project/schema';
+import { InteractionSchema, type Element, type Project } from '../../project/schema';
 import { subtreeIds } from '../../project/layerTree';
 import { componentFieldValue } from '../../project/componentProperty';
 
@@ -22,6 +22,8 @@ export function resolveComponentElement(project: Project, element: Element): Ele
     name: element.name,
     parentId: element.parentId,
     componentId: element.componentId,
+    componentInstanceId: element.componentInstanceId,
+    componentSourceId: element.componentSourceId,
     overrides: element.overrides,
     x: element.x,
     y: element.y,
@@ -66,6 +68,15 @@ export function detachComponentInstance(
 
 /** Remove a definition while retaining independent instances and their linked child layers. */
 export function removeComponent(project: Project, componentId: string): Project {
+  const dependent = project.components.find(
+    (component) =>
+      component.id !== componentId &&
+      (component.elements || []).some((element) => element.componentId === componentId),
+  );
+  if (dependent)
+    throw new Error(
+      `Remove the nested instance from ${dependent.name} before deleting this component.`,
+    );
   let result = project;
   for (const screen of project.screens)
     for (const root of screen.elements.filter(
@@ -94,23 +105,50 @@ export function removeComponent(project: Project, componentId: string): Project 
 
 /** Rewrite references to layers copied as part of a component tree. */
 export function remapLayerReferences(element: Element, ids: Map<string, string>): Element {
-  return {
-    ...element,
-    interactions: element.interactions?.map((flow) => ({
+  const remap = (flows: NonNullable<Element['interactions']>) =>
+    flows.map((flow) => ({
       ...flow,
       actions: flow.actions.map((action) =>
         action.type === 'setVisibility' && ids.has(action.elementId)
           ? { ...action, elementId: ids.get(action.elementId)! }
           : action,
       ),
-    })),
+    }));
+  const parsed = InteractionSchema.array().safeParse(element.overrides?.interactions);
+  return {
+    ...element,
+    interactions: element.interactions && remap(element.interactions),
+    overrides: parsed.success
+      ? { ...element.overrides, interactions: remap(parsed.data) }
+      : element.overrides,
   };
+}
+
+function assertNestableLeaf(
+  components: Project['components'],
+  nested: Element,
+  elements: Element[],
+  forbidden?: string,
+) {
+  const definition = components.find((item) => item.id === nested.componentId);
+  if (!definition) throw new Error(`Component definition for ${nested.name} is missing.`);
+  if (definition.id === forbidden) throw new Error('A component cannot contain itself.');
+  if (definition.elements?.length || elements.some((item) => item.parentId === nested.id))
+    throw new Error(
+      `Nested component ${nested.name} has child layers. Detach it first; nested multi-layer components are not supported yet.`,
+    );
 }
 
 /** A reusable definition cannot safely retain document-local visibility targets. */
 function validateComponentInteractionTargets(elements: Element[], allowed: Set<string>) {
   for (const element of elements)
-    for (const flow of element.interactions || [])
+    for (const flow of [
+      ...(element.interactions || []),
+      ...(() => {
+        const parsed = InteractionSchema.array().safeParse(element.overrides?.interactions);
+        return parsed.success ? parsed.data : [];
+      })(),
+    ])
       for (const action of flow.actions)
         if (action.type === 'setVisibility' && !allowed.has(action.elementId))
           throw new Error(
@@ -142,6 +180,19 @@ export function propagateComponentChildren(
     'y',
   ]);
   const equal = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const mergeOverrides = (
+    current: Element['overrides'],
+    old: Element['overrides'],
+    next: Element['overrides'],
+  ) => {
+    const result = { ...current };
+    for (const key of new Set([...Object.keys(old || {}), ...Object.keys(next || {})])) {
+      if (!equal(current?.[key], old?.[key])) continue;
+      if (next && Object.hasOwn(next, key)) result[key] = next[key];
+      else delete result[key];
+    }
+    return Object.keys(result).length ? result : undefined;
+  };
   return {
     ...project,
     components: project.components.map((item) =>
@@ -225,6 +276,13 @@ export function propagateComponentChildren(
                 )
               )
                 patch[key] = (nextResolved as unknown as Record<string, unknown>)[key];
+            if (item.componentId === oldResolved.componentId)
+              patch.componentId = nextResolved.componentId;
+            patch.overrides = mergeOverrides(
+              item.overrides,
+              oldResolved.overrides,
+              nextResolved.overrides,
+            );
             if (item.x === root.x + old.x) patch.x = root.x + next.x;
             if (item.y === root.y + old.y) patch.y = root.y + next.y;
             const oldParent =
@@ -246,11 +304,11 @@ export function propagateComponentChildren(
               source.parentId === component.element.id
                 ? root.id
                 : ids.get(source.parentId || '') || root.id,
-            componentId: undefined,
+            componentId: source.componentId,
             componentSourceId: source.id,
             componentInstanceId: root.id,
             designOnly: root.designOnly,
-            overrides: undefined,
+            overrides: remapLayerReferences(source, ids).overrides,
           }));
         if (additions.length) {
           const index = elements.reduce(
@@ -272,6 +330,9 @@ export function addImportedComponent(
   component: Project['components'][number],
   makeId: () => string,
 ): Project {
+  for (const child of component.elements || [])
+    if (child.componentId)
+      assertNestableLeaf(project.components, child, component.elements || [], component.id);
   if (!project.components.some((item) => item.id === component.id))
     return { ...project, components: [...project.components, component] };
   const id = makeId();
@@ -318,10 +379,16 @@ export function updateComponentFromInstance(
     [element, ...children],
     new Set([element.id, ...descendantIds]),
   );
-  if (children.some((item) => item.componentId))
+  const dependent = project.components.find(
+    (item) =>
+      item.id !== base.id && (item.elements || []).some((child) => child.componentId === base.id),
+  );
+  if (dependent && children.length)
     throw new Error(
-      'Updating a component containing another component instance is not supported yet. Detach the nested instance first; the component has not been changed.',
+      `Remove the nested instance from ${dependent.name} before adding child layers to this component.`,
     );
+  for (const child of children)
+    if (child.componentId) assertNestableLeaf(project.components, child, children, base.id);
   const ids = new Map<string, string>([[element.id, base.element.id]]);
   for (const child of children) ids.set(child.id, child.componentSourceId || makeId());
   const source = {
@@ -342,11 +409,11 @@ export function updateComponentFromInstance(
     x: item.x - element.x,
     y: item.y - element.y,
     parentId: ids.get(item.parentId || '') || source.id,
-    componentId: undefined,
+    componentId: item.componentId,
     componentSourceId: undefined,
     componentInstanceId: undefined,
     designOnly: undefined,
-    overrides: undefined,
+    overrides: item.componentId ? remapLayerReferences(item, ids).overrides : undefined,
   }));
   const properties = Object.fromEntries(
     Object.entries(base.properties).map(([name, property]) => {
@@ -354,39 +421,40 @@ export function updateComponentFromInstance(
       const target = [source, ...updated].find((item) => item.id === property.target!.elementId);
       if (!target)
         throw new Error(`Remove the exposed property ${name} before deleting its target layer.`);
+      const effective = target.componentId ? resolveComponentElement(project, target) : target;
       if (
         ['text', 'fontSize'].includes(property.target.field) &&
-        target.type !== 'text' &&
-        target.type !== 'button'
+        effective.type !== 'text' &&
+        effective.type !== 'button'
       )
         throw new Error(`The exposed property ${name} no longer targets a text layer.`);
       if (
         property.target.field === 'strokeWidth' &&
-        !['rect', 'circle', 'line', 'path', 'polygon'].includes(target.type)
+        !['rect', 'circle', 'line', 'path', 'polygon'].includes(effective.type)
       )
         throw new Error(`The exposed property ${name} no longer targets a supported stroke.`);
       if (
         ['arcStartAngle', 'arcEndAngle', 'arcLineWidth'].includes(property.target.field) &&
-        target.type !== 'arc'
+        effective.type !== 'arc'
       )
         throw new Error(`The exposed property ${name} no longer targets an arc.`);
-      if (property.target.field === 'pressedFill' && target.type !== 'button')
+      if (property.target.field === 'pressedFill' && effective.type !== 'button')
         throw new Error(`The exposed property ${name} no longer targets a button.`);
       if (
         ['onFill', 'knobFill', 'activeKnobFill'].includes(property.target.field) &&
-        target.type !== 'switch'
+        effective.type !== 'switch'
       )
         throw new Error(`The exposed property ${name} no longer targets a switch.`);
-      if (property.target.field.startsWith('carousel') && target.type !== 'carousel')
+      if (property.target.field.startsWith('carousel') && effective.type !== 'carousel')
         throw new Error(`The exposed property ${name} no longer targets a wheel selector.`);
-      if (property.target.field === 'fill' && target.fillGradient)
+      if (property.target.field === 'fill' && effective.fillGradient)
         throw new Error(
           `Remove the exposed property ${name} before adding a gradient to its target.`,
         );
-      const token = target.fillVariable
+      const token = effective.fillVariable
         ? project.variables.find(
             (variable) =>
-              variable.name === target.fillVariable &&
+              variable.name === effective.fillVariable &&
               variable.category === 'token' &&
               variable.tokenType === 'color',
           )
@@ -394,7 +462,7 @@ export function updateComponentFromInstance(
       const value =
         property.target.field === 'fill' && typeof token?.value === 'string'
           ? token.value
-          : componentFieldValue(target, property.target.field);
+          : componentFieldValue(effective, property.target.field);
       return [name, { ...property, default: value }];
     }),
   );
@@ -425,6 +493,7 @@ export function createComponentFromSelection(
   selectedIds: string[],
   name: string,
   makeId: () => string,
+  components: Project['components'] = [],
 ): Project['components'][number] {
   const selected = new Set(selectedIds);
   let changed = true;
@@ -439,16 +508,14 @@ export function createComponentFromSelection(
   const members = elements.filter((item) => selected.has(item.id));
   if (!members.length) throw new Error('Select at least one layer.');
   validateComponentInteractionTargets(members, new Set(members.map((item) => item.id)));
-  if (members.some((item) => item.componentId))
-    throw new Error(
-      'Detach component instances before saving them as part of another component. Nested component instances are not supported yet.',
-    );
+  for (const member of members)
+    if (member.componentId) assertNestableLeaf(components, member, members);
   const x = Math.min(...members.map((item) => item.x)),
     y = Math.min(...members.map((item) => item.y)),
     right = Math.max(...members.map((item) => item.x + item.w)),
     bottom = Math.max(...members.map((item) => item.y + item.h));
   const id = makeId();
-  if (members.length === 1) {
+  if (members.length === 1 && !members[0].componentId) {
     const item = members[0],
       rootId = makeId();
     return {
@@ -498,11 +565,11 @@ export function createComponentFromSelection(
     x: item.x - x,
     y: item.y - y,
     parentId: item.parentId && ids.has(item.parentId) ? ids.get(item.parentId) : root.id,
-    componentId: undefined,
+    componentId: item.componentId,
     componentSourceId: undefined,
     componentInstanceId: undefined,
     designOnly: undefined,
-    overrides: undefined,
+    overrides: item.componentId ? remapLayerReferences(item, ids).overrides : undefined,
   }));
   return { id, name, element: root, elements: children, properties: {} };
 }
@@ -535,11 +602,11 @@ export function instantiateComponent(
     y: y + item.y,
     parentId:
       item.parentId === component.element.id ? root.id : ids.get(item.parentId || '') || root.id,
-    componentId: undefined,
+    componentId: item.componentId,
     componentSourceId: item.id,
     componentInstanceId: root.id,
     designOnly: undefined,
-    overrides: undefined,
+    overrides: remapLayerReferences(item, ids).overrides,
   }));
   return [root, ...children];
 }

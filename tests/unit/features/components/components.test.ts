@@ -409,7 +409,7 @@ describe('component resolution', () => {
         'Outer',
         () => 'new',
       ),
-    ).toThrow('Nested component instances');
+    ).toThrow('definition for Welcome is missing');
   });
   it('uses definition changes and instance overrides in preview, detach and export', () => {
     const project = structuredClone(starterProject),

@@ -37,6 +37,7 @@ export function useComponentLibrary() {
         selectedIds,
         name.trim(),
         uid,
+        project.components,
       );
       state.mutate((p) => ({ ...p, components: [...p.components, component] }));
     } catch (error) {
@@ -100,10 +101,13 @@ export function useComponentLibrary() {
       try {
         const component = ComponentSchema.parse(JSON.parse(String(reader.result)));
         state.mutate((p) => addImportedComponent(p, component, uid));
-      } catch {
+      } catch (error) {
         void dialog.notice({
           title: 'Invalid component file',
-          message: 'This file is not a valid VisuaLGVL component.',
+          message:
+            error instanceof Error
+              ? error.message
+              : 'This file is not a valid VisuaLGVL component.',
         });
       }
     };

@@ -864,6 +864,65 @@ try {
       'fixture-variant',
     ),
   );
+  const nestedLeaf = {
+    id: 'nested-fixture-leaf',
+    name: 'Nested fixture leaf',
+    element: {
+      ...model.starterProject.screens[0].elements[0],
+      id: 'nested-fixture-leaf-root',
+      type: 'button',
+      text: 'Nested default',
+      visible: true,
+    },
+    properties: {},
+  };
+  project.components.push(nestedLeaf);
+  let nestedId = 0;
+  const nestedUid = () => `nested-fixture-${++nestedId}`;
+  const [nestedOriginal] = componentLibrary.instantiateComponent(
+    nestedLeaf,
+    0,
+    0,
+    nestedUid,
+    'Nested original',
+  );
+  const nestedTarget = {
+    ...model.starterProject.screens[0].elements[0],
+    id: 'nested-target',
+    name: 'Nested target',
+    x: 150,
+    y: 0,
+    text: 'Nested target',
+    visible: true,
+  };
+  nestedOriginal.overrides = {
+    text: 'Nested runtime',
+    interactions: [
+      {
+        id: 'nested-hide',
+        trigger: 'tap',
+        conditions: [],
+        actions: [{ type: 'setVisibility', elementId: nestedTarget.id, visible: false }],
+      },
+    ],
+  };
+  const nestedOuter = componentLibrary.createComponentFromSelection(
+    [nestedOriginal, nestedTarget],
+    [nestedOriginal.id, nestedTarget.id],
+    'Nested fixture outer',
+    nestedUid,
+    project.components,
+  );
+  project.components.push(nestedOuter);
+  const nestedLayers = componentLibrary.instantiateComponent(
+    nestedOuter,
+    620,
+    300,
+    nestedUid,
+    'Nested fixture instance',
+  );
+  nestedLayers[0].parentId = frame.id;
+  project.screens[0].elements.push(...nestedLayers);
   project.screens[0].elements.push({
     ...model.starterProject.screens[0].elements[0],
     id: 'alpha-switch',
@@ -1036,6 +1095,11 @@ int main(void) {
     assert(find_label(initial, "100"));
     assert(find_label(initial, "rpm"));
     assert(find_label(initial, "Property override"));
+    lv_obj_t * nested_caption = find_label(initial, "Nested runtime");
+    lv_obj_t * nested_target = find_label(initial, "Nested target");
+    assert(nested_caption && nested_target);
+    assert(lv_obj_send_event(lv_obj_get_parent(nested_caption), LV_EVENT_CLICKED, NULL) == LV_RESULT_OK);
+    assert(lv_obj_has_flag(nested_target, LV_OBJ_FLAG_HIDDEN));
     assert(lv_obj_get_style_radius(button, LV_PART_MAIN) == 8);
     lv_obj_t * title = find_label(initial, "Welcome");
     lv_obj_t * message = find_label(initial, "Ready");
