@@ -188,4 +188,81 @@ describe('vector geometry', () => {
     expect(changed.h).toBeGreaterThan(40);
     expect(changed.lineCurve).toBe(20);
   });
+  it('keeps line endpoints stationary while recalculating fractional curve bounds', () => {
+    const line = {
+      ...element(),
+      type: 'line' as const,
+      x: 13.4,
+      y: 27.7,
+      w: 120,
+      h: 80,
+      lineStartX: 3.2,
+      lineStartY: 4.1,
+      lineEndX: 108.6,
+      lineEndY: 64.3,
+      lineCurve: 28.7,
+      strokeWidth: 3,
+    };
+    let current = line;
+    for (let i = 0; i < 12; i++) current = { ...current, ...lineGeometryPatch(current, {}) };
+    expect(current.x + current.lineStartX).toBeCloseTo(line.x + line.lineStartX, 8);
+    expect(current.y + current.lineStartY).toBeCloseTo(line.y + line.lineStartY, 8);
+    expect(current.x + current.lineEndX).toBeCloseTo(line.x + line.lineEndX, 8);
+    expect(current.y + current.lineEndY).toBeCloseTo(line.y + line.lineEndY, 8);
+    const dx = current.lineEndX - current.lineStartX,
+      dy = current.lineEndY - current.lineStartY,
+      length = Math.hypot(dx, dy);
+    const cx = (current.lineStartX + current.lineEndX) / 2 - (dy / length) * current.lineCurve;
+    const cy = (current.lineStartY + current.lineEndY) / 2 + (dx / length) * current.lineCurve;
+    for (let i = 0; i <= 1000; i++) {
+      const t = i / 1000,
+        u = 1 - t;
+      const x = u * u * current.lineStartX + 2 * u * t * cx + t * t * current.lineEndX;
+      const y = u * u * current.lineStartY + 2 * u * t * cy + t * t * current.lineEndY;
+      expect(x).toBeGreaterThanOrEqual(current.strokeWidth / 2 - 1e-8);
+      expect(x).toBeLessThanOrEqual(current.w - current.strokeWidth / 2 + 1e-8);
+      expect(y).toBeGreaterThanOrEqual(current.strokeWidth / 2 - 1e-8);
+      expect(y).toBeLessThanOrEqual(current.h - current.strokeWidth / 2 + 1e-8);
+    }
+  });
+  it('preserves the rendered endpoints of rotated lines when their bounds are recalculated', () => {
+    const line = {
+      ...element(),
+      type: 'line' as const,
+      x: 13.4,
+      y: 27.7,
+      w: 120,
+      h: 80,
+      rotation: 37,
+      lineStartX: 3.2,
+      lineStartY: 4.1,
+      lineEndX: 108.6,
+      lineEndY: 64.3,
+      lineCurve: 28.7,
+      strokeWidth: 3,
+    };
+    const rendered = (item: typeof line, x: number, y: number) => {
+      const angle = (item.rotation * Math.PI) / 180,
+        dx = x - item.w / 2,
+        dy = y - item.h / 2;
+      return {
+        x: item.x + item.w / 2 + dx * Math.cos(angle) - dy * Math.sin(angle),
+        y: item.y + item.h / 2 + dx * Math.sin(angle) + dy * Math.cos(angle),
+      };
+    };
+    const before = [
+      rendered(line, line.lineStartX, line.lineStartY),
+      rendered(line, line.lineEndX, line.lineEndY),
+    ];
+    let current = line;
+    for (let i = 0; i < 12; i++) current = { ...current, ...lineGeometryPatch(current, {}) };
+    const after = [
+      rendered(current, current.lineStartX, current.lineStartY),
+      rendered(current, current.lineEndX, current.lineEndY),
+    ];
+    for (let i = 0; i < 2; i++) {
+      expect(after[i].x).toBeCloseTo(before[i].x, 8);
+      expect(after[i].y).toBeCloseTo(before[i].y, 8);
+    }
+  });
 });

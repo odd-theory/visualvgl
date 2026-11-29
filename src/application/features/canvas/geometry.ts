@@ -59,9 +59,14 @@ export function lineGeometryPatch(
     lineLength = Math.hypot(dx, dy) || 1,
     cx = (start.x + end.x) / 2 - (dy / lineLength) * curve,
     cy = (start.y + end.y) / 2 + (dx / lineLength) * curve;
-  const points = Array.from({ length: 25 }, (_, index) => {
-      const t = index / 24,
-        u = 1 - t;
+  const extrema = (a: number, b: number, c: number) => {
+    const denominator = a - 2 * b + c;
+    if (denominator === 0) return [];
+    const t = (a - b) / denominator;
+    return t > 0 && t < 1 ? [t] : [];
+  };
+  const points = [0, 1, ...extrema(start.x, cx, end.x), ...extrema(start.y, cy, end.y)].map((t) => {
+      const u = 1 - t;
       return {
         x: u * u * start.x + 2 * u * t * cx + t * t * end.x,
         y: u * u * start.y + 2 * u * t * cy + t * t * end.y,
@@ -72,17 +77,24 @@ export function lineGeometryPatch(
     minY = Math.min(...points.map((p) => p.y)) - pad,
     maxX = Math.max(...points.map((p) => p.x)) + pad,
     maxY = Math.max(...points.map((p) => p.y)) + pad,
-    originX = element.x + minX,
-    originY = element.y + minY;
+    originX = Math.floor(element.x + minX),
+    originY = Math.floor(element.y + minY),
+    width = Math.max(1, Math.ceil(element.x + maxX) - originX),
+    height = Math.max(1, Math.ceil(element.y + maxY) - originY),
+    angle = (element.rotation * Math.PI) / 180,
+    centerDx = element.x + element.w / 2 - (originX + width / 2),
+    centerDy = element.y + element.h / 2 - (originY + height / 2),
+    shiftX = centerDx - (centerDx * Math.cos(angle) - centerDy * Math.sin(angle)),
+    shiftY = centerDy - (centerDx * Math.sin(angle) + centerDy * Math.cos(angle));
   return {
-    x: Math.floor(originX),
-    y: Math.floor(originY),
-    w: Math.max(1, Math.ceil(maxX - minX)),
-    h: Math.max(1, Math.ceil(maxY - minY)),
-    lineStartX: start.x - minX,
-    lineStartY: start.y - minY,
-    lineEndX: end.x - minX,
-    lineEndY: end.y - minY,
+    x: originX + shiftX,
+    y: originY + shiftY,
+    w: width,
+    h: height,
+    lineStartX: element.x + start.x - originX,
+    lineStartY: element.y + start.y - originY,
+    lineEndX: element.x + end.x - originX,
+    lineEndY: element.y + end.y - originY,
     lineCurve: curve,
   };
 }
