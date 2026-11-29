@@ -18,6 +18,22 @@ afterEach(() => {
 });
 
 describe('canvas design token fills', () => {
+  it('renders the authored outline width of primitives', () => {
+    const project = structuredClone(starterProject);
+    const base = project.screens[0].elements[0];
+    project.screens[0].elements = [
+      { ...base, id: 'outlined', type: 'rect', stroke: '#abcdef', strokeWidth: 7 },
+    ];
+    useEditor.setState({
+      project,
+      screenId: project.screens[0].id,
+      selected: null,
+      selectedIds: [],
+      preview: false,
+    });
+    const markup = renderToStaticMarkup(createElement(SvgArtboard));
+    expect(markup).toContain('stroke="#abcdef" stroke-width="7"');
+  });
   it('renders the current inherited component gradient after its definition changes', () => {
     const project = structuredClone(starterProject);
     const base = project.screens[0].elements[0];

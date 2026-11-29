@@ -1116,7 +1116,7 @@ export function SvgArtboard({
     const base = {
       fill: e.fillGradient ? `url(#gradient-${e.id.replace(/[^a-zA-Z0-9_-]/g, '')})` : fill,
       stroke: e.stroke === '#00000000' ? 'none' : e.stroke,
-      strokeWidth: 1.2,
+      strokeWidth: e.strokeWidth,
     };
     if (e.type === 'text')
       return (
@@ -1331,6 +1331,7 @@ export function SvgArtboard({
           }
           fill={e.frameShape ? base.fill : 'transparent'}
           stroke={e.frameShape ? e.stroke : 'none'}
+          strokeWidth={e.strokeWidth}
           pointerEvents="all"
         />
       );
