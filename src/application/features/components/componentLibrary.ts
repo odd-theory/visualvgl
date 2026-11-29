@@ -107,6 +107,17 @@ export function remapLayerReferences(element: Element, ids: Map<string, string>)
   };
 }
 
+/** A reusable definition cannot safely retain document-local visibility targets. */
+function validateComponentInteractionTargets(elements: Element[], allowed: Set<string>) {
+  for (const element of elements)
+    for (const flow of element.interactions || [])
+      for (const action of flow.actions)
+        if (action.type === 'setVisibility' && !allowed.has(action.elementId))
+          throw new Error(
+            `Interaction on ${element.name} targets a layer outside the component. Include that layer or move the interaction to the instance.`,
+          );
+}
+
 /** Reconcile linked layer trees while retaining per-instance property edits. */
 export function propagateComponentChildren(
   project: Project,
@@ -303,6 +314,10 @@ export function updateComponentFromInstance(
           throw new Error(
             `Interaction on ${item.name} targets a missing layer. Repair it before updating the component.`,
           );
+  validateComponentInteractionTargets(
+    [element, ...children],
+    new Set([element.id, ...descendantIds]),
+  );
   if (children.some((item) => item.componentId))
     throw new Error(
       'Updating a component containing another component instance is not supported yet. Detach the nested instance first; the component has not been changed.',
@@ -421,6 +436,7 @@ export function createComponentFromSelection(
   }
   const members = elements.filter((item) => selected.has(item.id));
   if (!members.length) throw new Error('Select at least one layer.');
+  validateComponentInteractionTargets(members, new Set(members.map((item) => item.id)));
   if (members.some((item) => item.componentId))
     throw new Error(
       'Detach component instances before saving them as part of another component. Nested component instances are not supported yet.',

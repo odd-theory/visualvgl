@@ -14,6 +14,40 @@ import {
 import { generateLvgl } from '../../../../src/application/compiler/lvgl/exporter';
 
 describe('component resolution', () => {
+  it('rejects reusable visibility interactions targeting layers outside the component', () => {
+    const project = structuredClone(starterProject);
+    const base = project.screens[0].elements[0];
+    const source = {
+      ...base,
+      id: 'source',
+      interactions: [
+        {
+          id: 'hide',
+          trigger: 'tap' as const,
+          conditions: [],
+          actions: [{ type: 'setVisibility' as const, elementId: 'outside', visible: false }],
+        },
+      ],
+    };
+    const outside = { ...base, id: 'outside' };
+    expect(() =>
+      createComponentFromSelection([source, outside], ['source'], 'Reusable', () => 'new'),
+    ).toThrow('outside the component');
+    const component = {
+      id: 'c',
+      name: 'C',
+      element: { ...base, id: 'root', type: 'group' as const },
+      elements: [],
+      properties: {},
+    };
+    const [root] = instantiateComponent(component, 0, 0, () => 'instance', 'Instance');
+    root.overrides = { interactions: source.interactions };
+    project.components = [component];
+    project.screens[0].elements = [root, outside];
+    expect(() => updateComponentFromInstance(project, 'screen-1', root.id, () => 'new')).toThrow(
+      'outside the component',
+    );
+  });
   it('rejects updating a component whose source interaction targets a deleted layer', () => {
     const project = structuredClone(starterProject);
     const base = project.screens[0].elements[0];
