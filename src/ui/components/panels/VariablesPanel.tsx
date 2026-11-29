@@ -133,7 +133,12 @@ function VariableRow({
   onDelete: () => void;
 }) {
   const [name, setName] = useState(variable.name);
+  const [optionsDraft, setOptionsDraft] = useState((variable.options || []).join(', '));
   useEffect(() => setName(variable.name), [variable.name]);
+  useEffect(
+    () => setOptionsDraft((variable.options || []).join(', ')),
+    [variable.name, variable.options],
+  );
   const state = useEditor();
   const update = (patch: Partial<Variable>) =>
     state.mutate((project) => ({
@@ -316,12 +321,14 @@ function VariableRow({
             <label className="field-label">Enum options (comma-separated)</label>
             <input
               className="field"
-              value={(variable.options || []).join(', ')}
-              onChange={(event) => {
-                const options = event.target.value
+              value={optionsDraft}
+              onChange={(event) => setOptionsDraft(event.target.value)}
+              onBlur={() => {
+                const options = optionsDraft
                   .split(',')
                   .map((option) => option.trim())
                   .filter(Boolean);
+                setOptionsDraft(options.join(', '));
                 update({
                   options,
                   value: options.includes(String(variable.value))

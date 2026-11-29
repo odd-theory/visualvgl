@@ -8,6 +8,7 @@ describe('wheel conversion', () => {
     const wheel = {
       ...base,
       type: 'carousel' as const,
+      opacity: 0.5,
       carouselItems: ['First', 'Second', 'Third'],
       variable: 'choice',
       interactions: [
@@ -35,7 +36,9 @@ describe('wheel conversion', () => {
         .slice(1)
         .every((child) => child.parentId === wheel.id && !child.interactions && !child.componentId),
     ).toBe(true);
-    expect(result[3]).toMatchObject({ text: 'Second', fill: '#b5ec64' });
+    expect(result[0].opacity).toBe(0.5);
+    expect(result[1].opacity).toBe(1);
+    expect(result[3]).toMatchObject({ text: 'Second', fill: '#b5ec64', opacity: 1 });
     expect(wheel.interactions).toHaveLength(2);
   });
   it('refuses to break component links implicitly', () => {

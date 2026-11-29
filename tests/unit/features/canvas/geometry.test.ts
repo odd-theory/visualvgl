@@ -134,6 +134,42 @@ describe('vector geometry', () => {
     expect(result.w).toBe(e.w - 20);
     expect((result.x || 0) + (result.w || 0)).toBe(e.x + e.w);
   });
+  it('keeps line and polygon geometry attached to the opposite resize edge', () => {
+    for (const shape of [
+      {
+        ...element(),
+        type: 'line' as const,
+        x: 0,
+        y: 0,
+        w: 100,
+        h: 100,
+        lineStartX: 0,
+        lineStartY: 0,
+        lineEndX: 100,
+        lineEndY: 100,
+      },
+      {
+        ...element(),
+        type: 'polygon' as const,
+        x: 0,
+        y: 0,
+        w: 100,
+        h: 100,
+        polygonPoints: [
+          { x: 0, y: 0 },
+          { x: 100, y: 100 },
+        ],
+      },
+    ]) {
+      const resized = transformElement(
+        { mode: 'resize', element: shape, start: { x: 0, y: 0 }, handle: 'nw', startAngle: 0 },
+        { x: 20, y: 20 },
+      );
+      expect(resized).toMatchObject({ x: 20, y: 20, w: 80, h: 80 });
+      if (shape.type === 'line') expect(resized).toMatchObject({ lineEndX: 80, lineEndY: 80 });
+      else expect(resized.polygonPoints?.[1]).toEqual({ x: 80, y: 80 });
+    }
+  });
   it('resizes rotated shapes in their local coordinate system', () => {
     const e = { ...element(), rotation: 90 },
       op = {

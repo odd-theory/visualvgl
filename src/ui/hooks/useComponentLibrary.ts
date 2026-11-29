@@ -1,5 +1,6 @@
 'use client';
 import { useRef } from 'react';
+import { reparentToFrames } from '@/application/project/layerTree';
 import { useEditor } from '@/application/state/store';
 import { ComponentSchema, type Element, type Project } from '@/application/project/schema';
 import {
@@ -58,13 +59,29 @@ export function useComponentLibrary() {
   const addComponentInstance = (component: Project['components'][number]) => {
     const instanceNumber =
       (screen?.elements.filter((e) => e.componentId === component.id).length || 0) + 1;
-    const x = Math.round((project.display.width - component.element.w) / 2),
-      y = Math.round((project.display.height - component.element.h) / 2),
+    let anchor = screen?.elements.find((item) => item.id === selected);
+    while (anchor && !anchor.frameShape && anchor.parentId)
+      anchor = screen?.elements.find((item) => item.id === anchor?.parentId);
+    const frame = anchor?.frameShape ? anchor : undefined;
+    const x = Math.round(
+        (frame?.x ?? 0) + ((frame?.w ?? project.display.width) - component.element.w) / 2,
+      ),
+      y = Math.round(
+        (frame?.y ?? 0) + ((frame?.h ?? project.display.height) - component.element.h) / 2,
+      ),
       elements = instantiateComponent(component, x, y, uid, `${component.name} ${instanceNumber}`);
+    if (frame) elements[0] = { ...elements[0], parentId: frame.id };
     state.mutate((p) => ({
       ...p,
       screens: p.screens.map((s) =>
-        s.id === screenId ? { ...s, elements: [...s.elements, ...elements] } : s,
+        s.id === screenId
+          ? {
+              ...s,
+              elements: frame
+                ? [...s.elements, ...elements]
+                : reparentToFrames([...s.elements, ...elements], [elements[0].id]),
+            }
+          : s,
       ),
     }));
     state.select(elements[0].id);

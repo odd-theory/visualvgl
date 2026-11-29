@@ -33,6 +33,17 @@ describe('editor transactions and selection', () => {
       .project.screens[0].elements.find((item) => item.id === 'frame')!;
     expect([result.x, result.y, result.w, result.h]).toEqual([0, 0, 400, 300]);
   });
+  it('starts preview from the current variable defaults', () => {
+    useEditor.getState().mutate((project) => ({
+      ...project,
+      variables: project.variables.map((variable) =>
+        variable.name === 'level' ? { ...variable, value: 42 } : variable,
+      ),
+    }));
+    useEditor.getState().setPreview(true);
+    expect(useEditor.getState().runtimeVariables.level).toBe(42);
+    useEditor.getState().setPreview(false);
+  });
   it('clamps simulation changes and rejects non-finite values', () => {
     useEditor.getState().setVariable('level', 300);
     expect(useEditor.getState().runtimeVariables.level).toBe(100);

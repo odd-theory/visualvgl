@@ -294,14 +294,10 @@ export const useEditor = create<EditorState>((set, get) => ({
       selected: null,
       selectedIds: [],
       runtimeDiagnostics: [],
-      ...(preview
-        ? {}
-        : {
-            runtimeVariables: Object.fromEntries(
-              get().project.variables.map((variable) => [variable.name, variable.value]),
-            ),
-            runtimeVisibility: {},
-          }),
+      runtimeVariables: Object.fromEntries(
+        get().project.variables.map((variable) => [variable.name, variable.value]),
+      ),
+      runtimeVisibility: {},
     }),
   setZoom: (zoom) => set({ zoom }),
   setPan: (pan) => set({ pan }),

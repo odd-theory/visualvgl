@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useEditor } from '../state/store';
-import { findPrototypeTarget, frameMembers } from '../features/prototype/targets';
+import { findPrototypeTarget, frameBehaviorMembers } from '../features/prototype/targets';
 import { resolveComponentElement } from '../features/components/componentLibrary';
 import { dispatchPreviewInteraction } from '../features/simulation/previewDispatch';
 
@@ -18,7 +18,7 @@ export function usePreviewLifecycle() {
     previous.current = key;
     const target = findPrototypeTarget(project, screenId, previewFrameId || undefined);
     if (!target) return;
-    for (const element of frameMembers(project, target)) {
+    for (const element of frameBehaviorMembers(project, target)) {
       if (
         resolveComponentElement(project, element).interactions?.some(
           (flow) => flow.trigger === 'screenLoaded',
@@ -32,7 +32,7 @@ export function usePreviewLifecycle() {
     const target = findPrototypeTarget(project, screenId, previewFrameId || undefined);
     if (!target) return;
     const timers: ReturnType<typeof setInterval>[] = [];
-    for (const element of frameMembers(project, target)) {
+    for (const element of frameBehaviorMembers(project, target)) {
       const flows = resolveComponentElement(project, element).interactions || [];
       for (const flow of flows)
         if (flow.trigger === 'timer')

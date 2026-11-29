@@ -5,7 +5,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Element } from '@/application/project/schema';
 import { resolveComponentElement } from '@/application/features/components/componentLibrary';
 import { findPrototypeTarget } from '@/application/features/prototype/targets';
-import { reparentToFrames, subtreeIds } from '@/application/project/layerTree';
+import { layersInRenderOrder, reparentToFrames, subtreeIds } from '@/application/project/layerTree';
 import { mapNumeric, formatNumeric } from '@/application/features/simulation/numericBinding';
 import { useEditor } from '@/application/state/store';
 import { dispatchPreviewInteraction } from '@/application/features/simulation/previewDispatch';
@@ -81,6 +81,7 @@ export function SvgArtboard({
       : undefined;
   const previewMembers = activeFrame ? subtreeIds(screen?.elements || [], [activeFrame.id]) : null;
   const workspace = !preview && (screen?.kind === 'workspace' || screen?.frameMode === 'none');
+  const renderElements = layersInRenderOrder(screen?.elements || []);
   const effectivelyVisible = (element: Element) => {
     if (preview && (element.designOnly || (previewMembers && !previewMembers.has(element.id))))
       return false;
@@ -1080,6 +1081,13 @@ export function SvgArtboard({
   ) => dispatchPreviewInteraction(project, screenId, element.id, trigger, undefined, direction);
   const activate = (element: Element) => {
     const explicit = (element.interactions || []).some((flow) => flow.trigger === 'tap');
+    if (element.type === 'switch' && element.variable) {
+      const current = variableValue(element);
+      if (typeof current === 'boolean') {
+        editor.setVariable(element.variable, !current);
+        fireInteraction(element, 'valueChanged');
+      }
+    }
     if (explicit) fireInteraction(element, 'tap');
     if (!explicit && element.type === 'button' && element.action) {
       const destination = project.screens.find((s) => s.name === element.action);
@@ -1091,9 +1099,6 @@ export function SvgArtboard({
             `Navigation target ${destination.name} is missing or ambiguous.`,
           ]);
       }
-    } else if (!explicit && element.type === 'switch' && element.variable) {
-      const current = variableValue(element);
-      if (typeof current === 'boolean') editor.setVariable(element.variable, !current);
     }
   };
   const drawWidget = (element: Element) => {
@@ -1581,7 +1586,7 @@ export function SvgArtboard({
             </g>
           )}
           <g data-display-content clipPath={preview ? `url(#${clipId})` : undefined}>
-            {(screen?.elements || []).filter(effectivelyVisible).map((element) => {
+            {renderElements.filter(effectivelyVisible).map((element) => {
               const visual = resolve(element);
               const isSelected = selectedIds.includes(element.id) && !preview;
               const isPrimary = selected === element.id && !preview;
@@ -1880,7 +1885,11 @@ export function SvgArtboard({
                                 event.preventDefault();
                                 event.stopPropagation();
                                 editor.beginTransaction();
-                                arcDrag.current = { id: visual.id, handle: 'start', base: visual };
+                                arcDrag.current = {
+                                  id: visual.id,
+                                  handle: 'start',
+                                  base: visual,
+                                };
                                 svgRef.current?.setPointerCapture(event.pointerId);
                               }}
                             />

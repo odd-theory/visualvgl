@@ -1,3 +1,4 @@
+import { layersInRenderOrder } from '../../project/layerTree';
 import {
   Interaction,
   Project,
@@ -497,21 +498,7 @@ export function generateLvgl(project: Project) {
               `visibility_${id(sn)}_${visibilityTargets.size}`,
             );
     for (const ref of visibilityTargets.values()) bindingRefs.push(`static lv_obj_t * ${ref};`);
-    // Emit parents before their children while preserving each sibling's document order.
-    const children = new Map<string | undefined, typeof screen.elements>();
-    for (const element of screen.elements) {
-      const siblings = children.get(element.parentId) || [];
-      siblings.push(element);
-      children.set(element.parentId, siblings);
-    }
-    const visible: typeof screen.elements = [];
-    const visit = (parentId: string | undefined) => {
-      for (const element of children.get(parentId) || []) {
-        visible.push(element);
-        visit(element.id);
-      }
-    };
-    visit(undefined);
+    const visible = layersInRenderOrder(screen.elements);
     const symbols = allocateObjectIdentifiers(visible);
     const elementIds = allocateIdentifiers(visible.map((element) => element.id));
     c.push(
@@ -613,8 +600,8 @@ export function generateLvgl(project: Project) {
             `Opacity on vector path ${element.name} is approximated on its stroke; the LVGL draw API does not provide SVG compositing parity.`,
           );
         const angle = (element.rotation * Math.PI) / 180,
-          cx = (element.w * element.scaleX) / 2,
-          cy = (element.h * element.scaleY) / 2,
+          cx = element.w / 2,
+          cy = element.h / 2,
           transform = (x: number, y: number) => {
             const sx = x * element.scaleX - cx,
               sy = y * element.scaleY - cy;

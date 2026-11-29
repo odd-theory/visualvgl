@@ -753,6 +753,33 @@ describe('LVGL source export', () => {
     expect(source).toContain('draw_path_home_vector_path');
     expect(source).not.toContain('not emitted to C');
   });
+  it('rotates resized paths about the same unscaled bounds center as the canvas', () => {
+    const project = structuredClone(starterProject);
+    const base = project.screens[0].elements[0];
+    project.screens[0].elements = [
+      {
+        ...base,
+        id: 'rotated-path',
+        name: 'Rotated path',
+        type: 'path',
+        x: 20,
+        y: 30,
+        w: 200,
+        h: 100,
+        scaleX: 2,
+        scaleY: 1,
+        rotation: 90,
+        strokeWidth: 0,
+        pathNodes: [
+          { x: 0, y: 0, inX: 0, inY: 0, outX: 0, outY: 0, smooth: false },
+          { x: 100, y: 0, inX: 100, inY: 0, outX: 100, outY: 0, smooth: false },
+        ],
+      },
+    ];
+    expect(generateLvgl(project).files['visualvgl_ui.c']).toContain(
+      'lv_obj_set_pos(rotated_path, 168, -22)',
+    );
+  });
   it('emits polygon and closed-path fills as LVGL triangles', () => {
     const project = structuredClone(starterProject),
       base = project.screens[0].elements[0];

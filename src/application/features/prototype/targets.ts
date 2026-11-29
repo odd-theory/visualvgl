@@ -58,6 +58,11 @@ export function frameMembers(project: Project, target: PrototypeTarget): Element
   });
 }
 
+/** Include the device frame itself when dispatching its lifecycle and hardware behavior. */
+export function frameBehaviorMembers(project: Project, target: PrototypeTarget): Element[] {
+  return [...(target.frame ? [target.frame] : []), ...frameMembers(project, target)];
+}
+
 /** Keep legacy name-based links consistent while documents are migrated to ID-based interactions. */
 export function renamePage(project: Project, id: string, name: string): Project {
   const normalized = name.trim(),
@@ -150,6 +155,15 @@ export function lowerPrototypeProject(project: Project, strict = true): Project 
       );
     const members = frameMembers(project, target),
       memberIds = new Set(members.map((item) => item.id));
+    const needsFrameObject =
+      !!(frame.interactions?.length || frame.action) ||
+      members.some((item) =>
+        resolveComponentElement(project, item).interactions?.some((flow) =>
+          flow.actions.some(
+            (action) => action.type === 'setVisibility' && action.elementId === frame.id,
+          ),
+        ),
+      );
     return {
       id: ids.get(key(target.pageId, target.frameId))!,
       name: `${target.name} · ${index + 1}`,
@@ -163,12 +177,36 @@ export function lowerPrototypeProject(project: Project, strict = true): Project 
       prototypeHeight: frame.h,
       prototypeShape: frame.frameShape,
       prototypePosition: frame.prototypePosition,
-      elements: members.map((item) => ({
-        ...item,
-        x: item.x - frame.x,
-        y: item.y - frame.y,
-        parentId: item.parentId && memberIds.has(item.parentId) ? item.parentId : undefined,
-      })),
+      elements: [
+        ...(needsFrameObject
+          ? [
+              {
+                ...frame,
+                type: 'group' as const,
+                x: 0,
+                y: 0,
+                parentId: undefined,
+                frameShape: undefined,
+                frameRole: undefined,
+                fill: '#00000000',
+                stroke: '#00000000',
+                opacity: 1,
+                designOnly: false,
+              },
+            ]
+          : []),
+        ...members.map((item) => ({
+          ...item,
+          x: item.x - frame.x,
+          y: item.y - frame.y,
+          parentId:
+            item.parentId && memberIds.has(item.parentId)
+              ? item.parentId
+              : needsFrameObject && item.parentId === frame.id
+                ? frame.id
+                : undefined,
+        })),
+      ],
     };
   });
   const loweredScreens = screens.map((page) => ({

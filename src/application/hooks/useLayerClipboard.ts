@@ -1,6 +1,6 @@
 import { useCallback, useRef } from 'react';
 import { useEditor } from '../state/store';
-import { deleteLayers } from '../project/layerTree';
+import { deleteLayers, reparentToFrames } from '../project/layerTree';
 import { findLayerDeletionReferences } from '../features/canvas/layerReferences';
 import { captureLayers, cloneLayers, type LayerClipboard } from '../features/canvas/layerClipboard';
 
@@ -21,10 +21,34 @@ export function useLayerClipboard(confirmDeletion: (references: string[]) => Pro
     (offset = 16) => {
       if (!clipboardRef.current || !screen) return;
       const copy = cloneLayers(clipboardRef.current, offset, () => crypto.randomUUID(), screenId);
+      const clipboard = clipboardRef.current;
       state.mutate((project) => ({
         ...project,
         screens: project.screens.map((page) =>
-          page.id === screenId ? { ...page, elements: [...page.elements, ...copy.elements] } : page,
+          page.id === screenId
+            ? (() => {
+                const spatialRoots: string[] = [];
+                const elements = copy.elements.map((item) => {
+                  const rootIndex = copy.roots.indexOf(item.id);
+                  if (rootIndex < 0 || item.frameShape) return item;
+                  const source = clipboard.elements.find(
+                    (layer) => layer.id === clipboard.roots[rootIndex],
+                  );
+                  if (
+                    clipboard.sourceScreenId === screenId &&
+                    source?.parentId &&
+                    page.elements.some((layer) => layer.id === source.parentId)
+                  )
+                    return { ...item, parentId: source.parentId };
+                  spatialRoots.push(item.id);
+                  return item;
+                });
+                return {
+                  ...page,
+                  elements: reparentToFrames([...page.elements, ...elements], spatialRoots),
+                };
+              })()
+            : page,
         ),
       }));
       state.selectMany(copy.roots);

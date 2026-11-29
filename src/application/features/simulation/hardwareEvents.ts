@@ -1,5 +1,5 @@
 import type { Project } from '../../project/schema';
-import { findPrototypeTarget, frameMembers } from '../prototype/targets';
+import { findPrototypeTarget, frameBehaviorMembers } from '../prototype/targets';
 import { resolveComponentElement } from '../components/componentLibrary';
 import { dispatchPreviewInteraction } from './previewDispatch';
 
@@ -13,7 +13,7 @@ export function dispatchPreviewHardwareEvent(
   const target = findPrototypeTarget(project, screenId, frameId || undefined);
   if (!target) return 0;
   let count = 0;
-  for (const element of frameMembers(project, target)) {
+  for (const element of frameBehaviorMembers(project, target)) {
     for (const flow of resolveComponentElement(project, element).interactions || []) {
       if (flow.trigger !== 'hardwareEvent' || (flow.eventName ?? 'button_a') !== name) continue;
       dispatchPreviewInteraction(project, screenId, element.id, 'hardwareEvent', flow.id);

@@ -306,18 +306,18 @@ export function transformElement(
   const line =
     e.type === 'line'
       ? {
-          lineStartX: (((e.lineStartX ?? 0) - x) * w) / e.w,
-          lineStartY: (((e.lineStartY ?? 0) - y) * h) / e.h,
-          lineEndX: (((e.lineEndX ?? e.w) - x) * w) / e.w,
-          lineEndY: (((e.lineEndY ?? e.h) - y) * h) / e.h,
+          lineStartX: ((e.lineStartX ?? 0) * w) / e.w,
+          lineStartY: ((e.lineStartY ?? 0) * h) / e.h,
+          lineEndX: ((e.lineEndX ?? e.w) * w) / e.w,
+          lineEndY: ((e.lineEndY ?? e.h) * h) / e.h,
         }
       : {};
   const polygon =
     e.type === 'polygon'
       ? {
           polygonPoints: (e.polygonPoints || []).map((point) => ({
-            x: ((point.x - x) * w) / e.w,
-            y: ((point.y - y) * h) / e.h,
+            x: (point.x * w) / e.w,
+            y: (point.y * h) / e.h,
           })),
         }
       : {};

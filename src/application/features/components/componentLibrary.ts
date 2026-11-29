@@ -29,6 +29,8 @@ export function resolveComponentElement(project: Project, element: Element): Ele
     y: element.y,
     w: element.w,
     h: element.h,
+    scaleX: element.scaleX,
+    scaleY: element.scaleY,
     rotation: element.rotation,
     locked: element.locked,
     visible: element.visible,

@@ -38,7 +38,13 @@ export function convertWheelToLayers(
     action: undefined,
     parentId: group.id,
   };
-  const background: Element = { ...childBase, id: makeId(), name: 'Background', type: 'rect' };
+  const background: Element = {
+    ...childBase,
+    id: makeId(),
+    name: 'Background',
+    type: 'rect',
+    opacity: 1,
+  };
   const labels: Element[] = items.map((text, index) => {
     const distance = index - selectedIndex;
     const scale = Math.max(0.55, 1 - Math.abs(distance) * scaleFalloff);
@@ -53,7 +59,7 @@ export function convertWheelToLayers(
       h: 32,
       text,
       fontSize: Math.round(element.fontSize * scale),
-      opacity: element.opacity * Math.max(0.16, 1 - Math.abs(distance) * opacityFalloff),
+      opacity: Math.max(0.16, 1 - Math.abs(distance) * opacityFalloff),
       fill:
         index === selectedIndex
           ? (element.carouselSelectedColor ?? '#b5ec64')

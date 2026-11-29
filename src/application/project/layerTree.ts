@@ -1,5 +1,51 @@
 import type { Element } from './schema';
 
+/** Flatten the layer hierarchy in back-to-front sibling order. */
+export function layersInRenderOrder(elements: Element[]): Element[] {
+  const children = new Map<string | undefined, Element[]>();
+  for (const element of elements) {
+    const siblings = children.get(element.parentId) || [];
+    siblings.push(element);
+    children.set(element.parentId, siblings);
+  }
+  const ordered: Element[] = [];
+  const visit = (parentId: string | undefined) => {
+    for (const element of children.get(parentId) || []) {
+      ordered.push(element);
+      visit(element.id);
+    }
+  };
+  visit(undefined);
+  return ordered;
+}
+
+/** Align selected roots and translate their document-coordinate descendants with them. */
+export function alignLayers(
+  elements: Element[],
+  ids: readonly string[],
+  axis: 'x' | 'y',
+  edge: 'start' | 'center' | 'end',
+): Element[] {
+  const roots = selectionRoots(elements, ids);
+  if (roots.length < 2) return elements;
+  const size = (item: Element) => (axis === 'x' ? item.w : item.h);
+  const start = Math.min(...roots.map((item) => item[axis]));
+  const end = Math.max(...roots.map((item) => item[axis] + size(item)));
+  const changes = new Map<string, number>();
+  for (const root of roots) {
+    const target =
+      edge === 'start'
+        ? start
+        : edge === 'end'
+          ? end - size(root)
+          : Math.round((start + end - size(root)) / 2);
+    for (const id of subtreeIds(elements, [root.id])) changes.set(id, target - root[axis]);
+  }
+  return elements.map((item) =>
+    changes.has(item.id) ? { ...item, [axis]: item[axis] + changes.get(item.id)! } : item,
+  );
+}
+
 /** Return selected roots in document order, excluding children of selected groups. */
 export function selectionRoots(elements: Element[], ids: readonly string[]): Element[] {
   const selected = new Set(ids),

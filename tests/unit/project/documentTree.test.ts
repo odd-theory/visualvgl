@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { starterProject, ProjectSchema } from '../../../src/application/project/schema';
 import {
+  alignLayers,
+  layersInRenderOrder,
   deleteLayers,
   groupLayers,
   reorderLayer,
@@ -9,6 +11,27 @@ import {
 } from '../../../src/application/project/layerTree';
 
 describe('document hierarchy commands', () => {
+  it('renders grouped siblings in hierarchy order and aligns descendants with their roots', () => {
+    const base = structuredClone(starterProject.screens[0].elements[0]);
+    const group = {
+      ...base,
+      id: 'group',
+      type: 'group' as const,
+      parentId: undefined,
+      x: 10,
+      y: 0,
+      w: 10,
+    };
+    const a = { ...base, id: 'a', parentId: 'group', x: 11 };
+    const b = { ...base, id: 'b', parentId: undefined, x: 30, w: 10 };
+    const c = { ...base, id: 'c', parentId: 'group', x: 12 };
+    const elements = [group, a, b, c];
+    expect(layersInRenderOrder(elements).map((item) => item.id)).toEqual(['group', 'a', 'c', 'b']);
+    const aligned = alignLayers(elements, ['group', 'a', 'b'], 'x', 'end');
+    expect(aligned.find((item) => item.id === 'group')?.x).toBe(30);
+    expect(aligned.find((item) => item.id === 'a')?.x).toBe(31);
+    expect(aligned.find((item) => item.id === 'c')?.x).toBe(32);
+  });
   it('reorders only among siblings and moves group descendants as one block', () => {
     const base = structuredClone(starterProject.screens[0].elements[0]),
       group = { ...base, id: 'group', type: 'group' as const },

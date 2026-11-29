@@ -29,7 +29,12 @@ import { VariablesPanel } from '../panels/VariablesPanel';
 import { PrototypeCanvas } from '../canvas/PrototypeCanvas';
 import { ScreensPanel } from '../panels/ScreensPanel';
 import { PanelResizeHandle } from '../controls/PanelResizeHandle';
-import { groupLayers, reparentToFrames, ungroupLayer } from '@/application/project/layerTree';
+import {
+  alignLayers,
+  groupLayers,
+  reparentToFrames,
+  ungroupLayer,
+} from '@/application/project/layerTree';
 import { ExportDialog } from '../dialogs/ExportDialog';
 import { ProjectLibrary } from '../dialogs/ProjectLibrary';
 import { CreateProjectDialog } from '../dialogs/CreateProjectDialog';
@@ -483,30 +488,13 @@ function Editor() {
     }
   }, [screen, element, screenId, state, dialog, project]);
   const alignSelection = (axis: 'x' | 'y', edge: 'start' | 'center' | 'end') => {
-    const items = (screen?.elements || []).filter((item) => selectedIds.includes(item.id));
-    if (items.length < 2) return;
-    const start = Math.min(...items.map((item) => item[axis]));
-    const end = Math.max(...items.map((item) => item[axis] + (axis === 'x' ? item.w : item.h)));
-    const center = (start + end) / 2;
     state.mutate((project) => ({
       ...project,
-      screens: project.screens.map((page) => {
-        if (page.id !== screenId) return page;
-        return {
-          ...page,
-          elements: page.elements.map((item) => {
-            if (!selectedIds.includes(item.id)) return item;
-            const size = axis === 'x' ? item.w : item.h;
-            const value =
-              edge === 'start'
-                ? start
-                : edge === 'center'
-                  ? Math.round(center - size / 2)
-                  : end - size;
-            return axis === 'x' ? { ...item, x: value } : { ...item, y: value };
-          }),
-        };
-      }),
+      screens: project.screens.map((page) =>
+        page.id === screenId
+          ? { ...page, elements: alignLayers(page.elements, selectedIds, axis, edge) }
+          : page,
+      ),
     }));
   };
 
@@ -556,7 +544,15 @@ function Editor() {
           return;
         }
       }
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        e.key.toLowerCase() === 'z' &&
+        !(
+          e.target instanceof HTMLElement &&
+          e.target.closest('input,textarea,select,[contenteditable="true"]')
+        ) &&
+        !document.querySelector('[role=dialog],[role=alertdialog],.modal-backdrop')
+      ) {
         e.preventDefault();
         if (e.shiftKey) state.redo();
         else state.undo();
@@ -665,24 +661,27 @@ function Editor() {
         page.id === source.pageId
           ? {
               ...page,
-              elements: page.elements.map((layer) =>
-                layer.id === elementId
-                  ? {
-                      ...layer,
-                      interactions: [
-                        ...(layer.interactions || []),
-                        {
-                          id: uid(),
-                          trigger: 'tap',
-                          conditions: [],
-                          actions: [
-                            { type: 'navigate', screenId: target.pageId, frameId: target.frameId },
-                          ],
-                        },
-                      ],
-                    }
-                  : layer,
-              ),
+              elements: page.elements.map((layer) => {
+                if (layer.id !== elementId) return layer;
+                const interactions = [
+                  ...(resolveComponentElement(p, layer).interactions || []),
+                  {
+                    id: uid(),
+                    trigger: 'tap' as const,
+                    conditions: [],
+                    actions: [
+                      {
+                        type: 'navigate' as const,
+                        screenId: target.pageId,
+                        frameId: target.frameId,
+                      },
+                    ],
+                  },
+                ];
+                return layer.componentId
+                  ? { ...layer, overrides: { ...layer.overrides, interactions } }
+                  : { ...layer, interactions };
+              }),
             }
           : page,
       ),

@@ -14,6 +14,21 @@ import {
 import { generateLvgl } from '../../../../src/application/compiler/lvgl/exporter';
 
 describe('component resolution', () => {
+  it('preserves resized path instance scales when resolving the definition', () => {
+    const project = structuredClone(starterProject);
+    const base = project.screens[0].elements[0];
+    const component = {
+      id: 'path-component',
+      name: 'Path',
+      element: { ...base, id: 'source', type: 'path' as const, scaleX: 1, scaleY: 1 },
+      properties: {},
+    };
+    const [instance] = instantiateComponent(component, 0, 0, () => 'instance', 'Path instance');
+    instance.scaleX = 2;
+    instance.scaleY = 3;
+    project.components.push(component);
+    expect(resolveComponentElement(project, instance)).toMatchObject({ scaleX: 2, scaleY: 3 });
+  });
   it('rejects reusable visibility interactions targeting layers outside the component', () => {
     const project = structuredClone(starterProject);
     const base = project.screens[0].elements[0];

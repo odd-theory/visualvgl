@@ -1,15 +1,42 @@
 import { describe, expect, it } from 'vitest';
 import { parseProject, starterProject } from '../../../../src/application/project/schema';
 import { executeInteractions } from '../../../../src/application/features/simulation/interactionRuntime';
+import { dispatchPreviewInteraction } from '../../../../src/application/features/simulation/previewDispatch';
+import { useEditor } from '../../../../src/application/state/store';
 import { generateLvgl } from '../../../../src/application/compiler/lvgl/exporter';
 import {
   findPrototypeTarget,
   frameMembers,
+  frameBehaviorMembers,
   lowerPrototypeProject,
   prototypeTargets,
 } from '../../../../src/application/features/prototype/targets';
 
 describe('prototype frame target model', () => {
+  it('retains frame lifecycle behavior in preview and generated code', () => {
+    const project = parseProject(structuredClone(starterProject));
+    const page = project.screens[0];
+    const frame = page.elements.find((item) => item.frameShape)!;
+    frame.interactions = [
+      {
+        id: 'load',
+        trigger: 'screenLoaded',
+        conditions: [],
+        actions: [{ type: 'setVariable', variable: 'level', value: 23 }],
+      },
+    ];
+    const target = prototypeTargets(project).find((item) => item.frameId === frame.id)!;
+    expect(frameBehaviorMembers(project, target).map((item) => item.id)).toContain(frame.id);
+    useEditor.getState().setProject(project);
+    dispatchPreviewInteraction(project, page.id, frame.id, 'screenLoaded');
+    expect(useEditor.getState().runtimeVariables.level).toBe(23);
+    const lowered = lowerPrototypeProject(project);
+    expect(lowered.screens[0].elements.find((item) => item.id === frame.id)?.interactions).toEqual(
+      frame.interactions,
+    );
+    expect(lowered.screens[0].elements.some((item) => item.parentId === frame.id)).toBe(true);
+    expect(generateLvgl(project).files['visualvgl_ui.c']).toContain('LV_EVENT_SCREEN_LOADED');
+  });
   it('uses frame color tokens and reports unsupported frame gradients', () => {
     const project = parseProject(structuredClone(starterProject));
     const frame = project.screens[0].elements.find((item) => item.frameShape)!;
