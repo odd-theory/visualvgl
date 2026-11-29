@@ -1,0 +1,80 @@
+name: Post-merge quality
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+env:
+  HUSKY: '0'
+
+jobs:
+  checks:
+    name: Post-merge checks
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+      - uses: actions/checkout@v4
+        with:
+          repository: lvgl/lvgl
+          ref: 80ca777e37a2b176770726a02e07a6fb79ef0b39
+          path: .deps/lvgl-9.6.0
+      - uses: actions/checkout@v4
+        with:
+          repository: lvgl/lvgl
+          ref: 7f07a129e8d77f4984fff8e623fd5be18ff42e74
+          path: .deps/lvgl-9.2.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - id: install
+        run: npm ci
+      - name: Formatting
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run format:check
+      - name: Lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run lint
+      - name: Typecheck
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run typecheck
+      - name: Unit tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run test:unit
+      - name: Integration tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run test:integration
+      - name: Install Chromium
+        id: browser
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npx playwright install --with-deps chromium
+      - name: End-to-end tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.browser.outcome == 'success' }}
+        run: npm run test:e2e
+      - name: Production build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run build
+      - name: LVGL 9.6.0
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run test:lvgl
+        env:
+          LVGL_ROOT: .deps/lvgl-9.6.0
+      - name: LVGL 9.2.2
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run test:lvgl
+        env:
+          LVGL_ROOT: .deps/lvgl-9.2.2
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-results-post-merge
+          path: test-results/
+          if-no-files-found: ignore
