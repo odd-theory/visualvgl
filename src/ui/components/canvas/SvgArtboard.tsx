@@ -1214,9 +1214,9 @@ export function SvgArtboard({
             height={Math.max(0, e.h - 2)}
             rx={radius}
             fill={
-              on ? e.onFill || '#b5ec64' : e.switchVariant === 'outline' ? 'transparent' : e.fill
+              on ? e.onFill || '#b5ec64' : e.switchVariant === 'outline' ? 'transparent' : tokenFill
             }
-            stroke={e.stroke === '#00000000' ? (on ? e.onFill || '#b5ec64' : e.fill) : e.stroke}
+            stroke={e.stroke === '#00000000' ? (on ? e.onFill || '#b5ec64' : tokenFill) : e.stroke}
             strokeWidth={Math.max(1, e.stroke === '#00000000' ? 0 : 1.2)}
           />
           <circle
@@ -1253,13 +1253,13 @@ export function SvgArtboard({
             width={e.w * ratio}
             height={e.h * 0.24}
             rx={e.h * 0.12}
-            fill={e.fill}
+            fill={tokenFill}
           />
           <circle
             cx={e.w * ratio}
             cy={e.h / 2}
             r={r}
-            fill={e.fill}
+            fill={tokenFill}
             stroke="#f5f7f1"
             strokeWidth="1"
           />

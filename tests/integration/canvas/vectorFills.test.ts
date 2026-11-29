@@ -1,0 +1,58 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { starterProject } from '../../../src/application/project/schema';
+import { useEditor } from '../../../src/application/state/store';
+import { SvgArtboard } from '../../../src/ui/components/canvas/SvgArtboard';
+
+vi.mock('@/application/state/store', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../../src/application/state/store')>();
+  return { useEditor: Object.assign(() => original.useEditor.getState(), original.useEditor) };
+});
+
+const initialState = useEditor.getState();
+afterEach(() => {
+  vi.restoreAllMocks();
+  useEditor.setState(initialState, true);
+});
+
+describe('canvas design token fills', () => {
+  it('renders the resolved fill on paths, polygons, sliders and switches', () => {
+    const project = structuredClone(starterProject);
+    const base = project.screens[0].elements[0];
+    project.variables.push({
+      name: 'accent',
+      type: 'string',
+      category: 'token',
+      tokenType: 'color',
+      value: '#123456',
+    });
+    project.screens[0].elements = [
+      {
+        ...base,
+        id: 'path',
+        type: 'path',
+        closed: true,
+        fill: '#00000000',
+        fillVariable: 'accent',
+        pathNodes: [
+          { x: 0, y: 0, inX: 0, inY: 0, outX: 0, outY: 0, smooth: false },
+          { x: 20, y: 0, inX: 20, inY: 0, outX: 20, outY: 0, smooth: false },
+          { x: 10, y: 20, inX: 10, inY: 20, outX: 10, outY: 20, smooth: false },
+        ],
+      },
+      { ...base, id: 'polygon', type: 'polygon', fill: '#00000000', fillVariable: 'accent' },
+      { ...base, id: 'slider', type: 'slider', fillVariable: 'accent' },
+      { ...base, id: 'switch', type: 'switch', fillVariable: 'accent' },
+    ];
+    useEditor.setState({
+      project,
+      screenId: project.screens[0].id,
+      selected: null,
+      selectedIds: [],
+      preview: false,
+    });
+    const markup = renderToStaticMarkup(createElement(SvgArtboard));
+    expect((markup.match(/fill="#123456"/g) || []).length).toBe(5);
+  });
+});
