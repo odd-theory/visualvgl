@@ -787,12 +787,12 @@ export function generateLvgl(project: Project) {
       const tokenValue = element.fillVariable
           ? project.variables.find((variable) => variable.name === element.fillVariable)?.value
           : undefined,
-        fill = color(
-          typeof tokenValue === 'string' ? tokenValue : element.fill,
-          element.name,
-          element.type === 'polygon',
+        fillValue = typeof tokenValue === 'string' ? tokenValue : element.fill,
+        alphaCapable = ['polygon', 'rect', 'circle', 'line', 'text', 'button'].includes(
+          element.type,
         ),
-        stroke = color(element.stroke, element.name, element.type === 'polygon');
+        fill = color(fillValue, element.name, alphaCapable),
+        stroke = color(element.stroke, element.name, alphaCapable);
       const gradient = simpleGradient(element);
       if (element.fillGradient && !gradient)
         warnings.push(
@@ -946,7 +946,7 @@ export function generateLvgl(project: Project) {
           `    lv_obj_set_pos(${en}, ${Math.round(element.x + minX - pad)}, ${Math.round(element.y + minY - pad)});`,
           `    lv_obj_set_style_line_color(${en}, lv_color_hex(${lineStroke}), LV_PART_MAIN);`,
           `    lv_obj_set_style_line_width(${en}, ${Math.max(0, Math.round(element.strokeWidth))}, LV_PART_MAIN);`,
-          `    lv_obj_set_style_line_opa(${en}, ${Math.round(element.opacity * 255)}, LV_PART_MAIN);`,
+          `    lv_obj_set_style_line_opa(${en}, ${Math.round(element.opacity * colorAlpha(element.stroke === '#00000000' ? fillValue : element.stroke) * 255)}, LV_PART_MAIN);`,
           `    lv_obj_set_style_line_rounded(${en}, ${!element.lineCap || element.lineCap === 'round' ? 'true' : 'false'}, LV_PART_MAIN);`,
           ...(dash
             ? [
@@ -994,7 +994,7 @@ export function generateLvgl(project: Project) {
         c.push(
           `    lv_obj_set_pos(${en}, ${Math.round(element.x)}, ${Math.round(element.y + element.h / 2)} - lv_font_get_line_height(lv_obj_get_style_text_font(${en}, LV_PART_MAIN)) / 2);`,
           `    lv_obj_set_style_text_color(${en}, lv_color_hex(${fill}), 0);`,
-          `    lv_obj_set_style_text_opa(${en}, ${Math.round(element.opacity * 255)}, 0);`,
+          `    lv_obj_set_style_text_opa(${en}, ${Math.round(element.opacity * colorAlpha(fillValue) * 255)}, 0);`,
         );
         warnings.push(`Text on ${element.name} clips to the layer width in LVGL.`);
         if (live && variable.type === 'float' && !element.numberFormat)
@@ -1016,12 +1016,13 @@ export function generateLvgl(project: Project) {
           `    lv_obj_set_style_radius(${en}, ${Math.max(0, Math.round(element.radius))}, LV_PART_MAIN);`,
           `    lv_obj_set_style_border_color(${en}, lv_color_hex(${stroke}), LV_PART_MAIN);`,
           `    lv_obj_set_style_border_width(${en}, ${element.stroke === '#00000000' ? 0 : Math.max(0, Math.round(element.strokeWidth))}, LV_PART_MAIN);`,
-          `    lv_obj_set_style_border_opa(${en}, ${Math.round(element.opacity * 255)}, LV_PART_MAIN);`,
+          `    lv_obj_set_style_border_opa(${en}, ${Math.round(element.opacity * colorAlpha(element.stroke) * 255)}, LV_PART_MAIN);`,
           `    lv_obj_set_size(${en}, ${Math.max(1, Math.round(element.w))}, ${Math.max(1, Math.round(element.h))});`,
           `    lv_obj_set_pos(${en}, ${Math.round(element.x)}, ${Math.round(element.y)});`,
           `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${fill}), 0);`,
-          `    lv_obj_set_style_bg_opa(${en}, ${Math.round(element.opacity * 255)}, 0);`,
-          `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${color(element.pressedFill || element.fill, element.name)}), LV_STATE_PRESSED);`,
+          `    lv_obj_set_style_bg_opa(${en}, ${Math.round(element.opacity * colorAlpha(fillValue) * 255)}, 0);`,
+          `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${color(element.pressedFill || fillValue, element.name, true)}), LV_STATE_PRESSED);`,
+          `    lv_obj_set_style_bg_opa(${en}, ${Math.round(element.opacity * colorAlpha(element.pressedFill || fillValue) * 255)}, LV_STATE_PRESSED);`,
           `    lv_obj_t * ${en}_label = lv_label_create(${en});`,
           `    lv_label_set_text(${en}_label, ${cString(element.text)});`,
         );
@@ -1061,10 +1062,10 @@ export function generateLvgl(project: Project) {
           `    lv_obj_set_pos(${en}, ${Math.round(element.x)}, ${Math.round(element.y)});`,
           `    lv_obj_set_style_radius(${en}, ${radius}, LV_PART_MAIN);`,
           `    lv_obj_set_style_bg_color(${en}, lv_color_hex(${fill}), LV_PART_MAIN);`,
-          `    lv_obj_set_style_bg_opa(${en}, ${(typeof tokenValue === 'string' ? tokenValue : element.fill) === '#00000000' ? 0 : Math.round(element.opacity * 255)}, LV_PART_MAIN);`,
+          `    lv_obj_set_style_bg_opa(${en}, ${Math.round(element.opacity * colorAlpha(fillValue) * 255)}, LV_PART_MAIN);`,
           `    lv_obj_set_style_border_color(${en}, lv_color_hex(${stroke}), LV_PART_MAIN);`,
           `    lv_obj_set_style_border_width(${en}, ${element.stroke === '#00000000' ? 0 : Math.max(0, Math.round(element.strokeWidth))}, LV_PART_MAIN);`,
-          `    lv_obj_set_style_border_opa(${en}, ${Math.round(element.opacity * 255)}, LV_PART_MAIN);`,
+          `    lv_obj_set_style_border_opa(${en}, ${Math.round(element.opacity * colorAlpha(element.stroke) * 255)}, LV_PART_MAIN);`,
         );
         if (element.type === 'circle' && element.w !== element.h)
           warnings.push(

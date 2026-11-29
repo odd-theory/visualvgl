@@ -682,7 +682,7 @@ try {
       h: 30,
       radius: 0,
       opacity: 1,
-      fill: '#ff0000',
+      fill: '#ff000080',
       stroke: '#00000000',
       visible: true,
     },
@@ -709,7 +709,7 @@ try {
       w: 30,
       h: 30,
       opacity: 1,
-      fill: '#ff000080',
+      fill: '#ff000040',
       stroke: '#00000000',
       polygonPoints: [
         { x: 0, y: 0 },

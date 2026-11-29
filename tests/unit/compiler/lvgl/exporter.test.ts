@@ -3,6 +3,44 @@ import { generateLvgl } from '../../../../src/application/compiler/lvgl/exporter
 import { starterProject } from '../../../../src/application/project/schema';
 
 describe('LVGL source export', () => {
+  it('emits independent color alpha for primitives and button states', () => {
+    const project = structuredClone(starterProject),
+      base = project.screens[0].elements[0];
+    project.screens[0].elements = [
+      {
+        ...base,
+        id: 'rect',
+        name: 'Alpha rect',
+        type: 'rect',
+        opacity: 0.5,
+        fill: '#ff000080',
+        stroke: '#00ff0040',
+      },
+      { ...base, id: 'text', name: 'Alpha text', type: 'text', opacity: 0.5, fill: '#ff000080' },
+      { ...base, id: 'line', name: 'Alpha line', type: 'line', opacity: 0.5, stroke: '#00ff0040' },
+      {
+        ...base,
+        id: 'button',
+        name: 'Alpha button',
+        type: 'button',
+        opacity: 0.5,
+        fill: '#ff000080',
+        pressedFill: '#0000ff40',
+        stroke: '#00ff0040',
+      },
+    ];
+    const result = generateLvgl(project),
+      source = result.files['visualvgl_ui.c'];
+    expect(source).toContain('lv_obj_set_style_bg_opa(alpha_rect, 64, LV_PART_MAIN)');
+    expect(source).toContain('lv_obj_set_style_border_opa(alpha_rect, 32, LV_PART_MAIN)');
+    expect(source).toContain('lv_obj_set_style_text_opa(alpha_text, 64, 0)');
+    expect(source).toContain('lv_obj_set_style_line_opa(alpha_line, 32, LV_PART_MAIN)');
+    expect(source).toContain('lv_obj_set_style_bg_opa(alpha_button, 64, 0)');
+    expect(source).toContain('lv_obj_set_style_bg_opa(alpha_button, 32, LV_STATE_PRESSED)');
+    expect(result.warnings.some((warning) => warning.includes('Alpha channel on Alpha'))).toBe(
+      false,
+    );
+  });
   it('applies per-color alpha to polygon and path fills and strokes', () => {
     const project = structuredClone(starterProject),
       base = project.screens[0].elements[0];
